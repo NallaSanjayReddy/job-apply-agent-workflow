@@ -1,0 +1,20 @@
+# Private candidate profile (NEVER commit personal PII)
+config/candidate_profile.json
+config/wdautofill_personal/
+
+# Local untracked caches & runtime scraped/matched/tracked job data
+repos/
+bin/
+data/
+
+# Python / OS / IDE artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.env
+*.log

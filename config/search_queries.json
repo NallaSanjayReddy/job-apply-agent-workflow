@@ -1,0 +1,129 @@
+{
+  "google_jobs_queries": [
+    {
+      "query": "Senior Software Engineer Java Spring Boot",
+      "location": "Bengaluru, India",
+      "days_ago": 7,
+      "limit": 25
+    },
+    {
+      "query": "SDE 2 Java Distributed Systems Kafka",
+      "location": "Bengaluru, India",
+      "days_ago": 7,
+      "limit": 25
+    },
+    {
+      "query": "Senior Backend Engineer Java Microservices",
+      "location": "Hyderabad, India",
+      "days_ago": 7,
+      "limit": 25
+    },
+    {
+      "query": "Software Engineer Agentic AI RAG Python Java",
+      "location": "Bengaluru, India",
+      "days_ago": 14,
+      "limit": 20
+    },
+    {
+      "query": "Backend Software Engineer Java Spring Boot remote",
+      "location": "India",
+      "days_ago": 7,
+      "limit": 20
+    }
+  ],
+  "direct_career_portals": {
+    "note": "Public read-only direct company career portal JSON endpoints (zero CAPTCHA, zero login).",
+    "greenhouse": [
+      "stripe",
+      "datadog",
+      "cloudflare",
+      "databricks",
+      "anthropic",
+      "rubrik",
+      "airbnb",
+      "coinbase",
+      "figma",
+      "mongodb"
+    ],
+    "lever": [
+      "cred"
+    ],
+    "ashby": [
+      "linear",
+      "perplexity",
+      "ramp"
+    ],
+    "smartrecruiters": [
+      "Visa",
+      "ServiceNow"
+    ],
+    "workday": [
+      { "company": "NVIDIA", "host": "nvidia.wd5.myworkdayjobs.com", "tenant": "nvidia", "site": "NVIDIAExternalCareerSite", "search_text": "Software Engineer" },
+      { "company": "Cisco", "host": "cisco.wd5.myworkdayjobs.com", "tenant": "cisco", "site": "Cisco_Careers", "search_text": "Software Engineer Java" },
+      { "company": "PayPal", "host": "paypal.wd1.myworkdayjobs.com", "tenant": "paypal", "site": "jobs", "search_text": "Software Engineer" },
+      { "company": "Salesforce", "host": "salesforce.wd12.myworkdayjobs.com", "tenant": "salesforce", "site": "External_Career_Site", "search_text": "Software Engineer" }
+    ],
+    "amazon_queries": [
+      { "keyword": "Software Development Engineer Java", "city": "Bengaluru", "limit": 15 },
+      { "keyword": "Software Development Engineer", "city": "Hyderabad", "limit": 12 }
+    ]
+  },
+  "allowed_ats_domains": [
+    "myworkdayjobs.com",
+    "workday.com",
+    "greenhouse.io",
+    "boards.greenhouse.io",
+    "job-boards.greenhouse.io",
+    "lever.co",
+    "jobs.lever.co",
+    "ashbyhq.com",
+    "jobs.ashbyhq.com",
+    "smartrecruiters.com",
+    "jobs.smartrecruiters.com",
+    "icims.com",
+    "bamboohr.com",
+    "jobvite.com",
+    "taleo.net",
+    "successfactors.com",
+    "successfactors.eu",
+    "ultipro.com",
+    "recruitee.com",
+    "breezy.hr",
+    "workable.com",
+    "apply.workable.com",
+    "oraclecloud.com",
+    "eightfold.ai",
+    "phenompeople.com",
+    "careers.google.com",
+    "amazon.jobs",
+    "careers.microsoft.com",
+    "metacareers.com",
+    "jobs.apple.com",
+    "jobs.netflix.com",
+    "uber.com",
+    "atlassian.com"
+  ],
+  "blocked_aggregator_domains": [
+    "indeed.com",
+    "glassdoor.com",
+    "glassdoor.co.in",
+    "ziprecruiter.com",
+    "simplyhired.com",
+    "monster.com",
+    "foundit.in",
+    "shine.com",
+    "timesjobs.com",
+    "jooble.org",
+    "talent.com",
+    "adzuna.com",
+    "adzuna.in",
+    "whatjobs.com",
+    "lensa.com",
+    "jobrapido.com",
+    "bebee.com",
+    "learn4good.com",
+    "workopolis.com",
+    "careerjet.co.in",
+    "linkedin.com"
+  ]
+}

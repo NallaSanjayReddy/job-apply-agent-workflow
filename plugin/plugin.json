@@ -1,0 +1,11 @@
+{
+  "name": "sde-job-workflow",
+  "displayName": "SDE Direct Career Portal Workflow",
+  "version": "1.0.0",
+  "description": "100% self-contained SDE job-hunting workflow with direct career portal discovery (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Amazon + Google Jobs), an explainable 0-100 Job Role Matcher, prompt-injection JD guard, built-in stdio MCP server, and safe human-in-the-loop autofill.",
+  "suggestedPrompts": [
+    "Run the SDE job discovery and role matcher pipeline in dry-run mode",
+    "Run the parallel AI tailoring workflow on my top HIGH-relevance SDE jobs",
+    "Open the top 5 direct company career portals from my latest SDE job match report"
+  ]
+}

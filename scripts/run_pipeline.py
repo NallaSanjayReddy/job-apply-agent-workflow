@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""
+Master CLI Orchestrator for the Self-Contained SDE Direct-Career-Portal Workflow:
+  Stage 1: Discover jobs (Direct Company Portals JSON APIs + optional Google Jobs Chrome Playwright)
+  Stage 2: Deduplicate & keep ONLY direct employer / ATS links (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, etc.)
+  Stage 3: SDE Job Role Matcher (0-100 relevance scoring + pending queue + Markdown scorecard)
+  Stage 4: Generate per-job prep packets + safe human-in-the-loop autofill / portal opener (manual Submit always)
+"""
+
+from __future__ import annotations
+
+import argparse
+import pathlib
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+
+
+def run_step(label: str, cmd: list[str]) -> None:
+    print(f"\n==================== {label} ====================")
+    res = subprocess.run(cmd, cwd=str(ROOT))
+    if res.returncode != 0:
+        raise SystemExit(f"{label} failed with exit code {res.returncode}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained SDE Direct Career Portal workflow.")
+    parser.add_argument("--source", choices=("portals", "google", "all"), default="all")
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--limit-per-board", type=int, default=40)
+    parser.add_argument("--min-score", type=int, default=70)
+    parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill"), default="dry-run")
+    parser.add_argument("--max-apply", type=int, default=10)
+    parser.add_argument("--skip-discover", action="store_true", help="Reuse existing data/raw/discovered_jobs.json")
+    parser.add_argument("--include-already-tracked", action="store_true")
+    args = parser.parse_args()
+
+    py = sys.executable
+
+    if not args.skip_discover:
+        s1_cmd = [
+            py,
+            str(SCRIPTS / "01_discover_jobs.py"),
+            "--source", args.source,
+            "--limit-per-board", str(args.limit_per_board),
+        ]
+        if args.headless:
+            s1_cmd.append("--headless")
+        run_step("STAGE 1: DISCOVER JOBS", s1_cmd)
+
+    run_step("STAGE 2: DEDUPE & FILTER DIRECT ATS LINKS", [py, str(SCRIPTS / "02_dedupe_and_filter_ats.py")])
+
+    run_step(
+        "STAGE 3: SDE JOB ROLE MATCHER",
+        [py, str(SCRIPTS / "03_job_role_matcher.py"), "--min-score", str(args.min_score)],
+    )
+
+    s4_cmd = [
+        py,
+        str(SCRIPTS / "04_prepare_and_autofill.py"),
+        "--mode", args.mode,
+        "--max-apply", str(args.max_apply),
+    ]
+    if args.include_already_tracked:
+        s4_cmd.append("--include-already-tracked")
+    run_step("STAGE 4: PREPARE PACKETS & SAFE AUTOFILL", s4_cmd)
+
+    print("\nPipeline complete!")
+    print(f"  Scorecard:      {ROOT / 'data' / 'matched' / 'match_report.md'}")
+    print(f"  Pending Queue:  {ROOT / 'data' / 'matched' / 'pending_queue.md'}")
+    print(f"  Autofill URLs:  {ROOT / 'data' / 'matched' / 'autofill_urls.txt'}")
+    print(f"  Tracker:        {ROOT / 'data' / 'applications_tracker.md'}")
+
+
+if __name__ == "__main__":
+    main()

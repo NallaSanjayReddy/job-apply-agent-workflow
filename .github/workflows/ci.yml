@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Syntax-check all Python modules & tests
+        run: |
+          python -m py_compile scripts/setup.py scripts/01_discover_jobs.py scripts/02_dedupe_and_filter_ats.py scripts/03_job_role_matcher.py scripts/04_prepare_and_autofill.py scripts/ats_autofill.py scripts/posting_guard.py scripts/mcp_server.py scripts/run_pipeline.py tests/test_pipeline.py
+
+      - name: Validate committed JSON configuration files
+        run: |
+          python -c "import json, pathlib; [json.loads(p.read_text(encoding='utf-8')) for p in [pathlib.Path('config/candidate_profile.example.json'), pathlib.Path('config/search_queries.json'), pathlib.Path('plugin/plugin.json'), pathlib.Path('plugin/mcp_config.example.json')]]; print('All JSON configs valid')"
+
+      - name: Run unit test suite
+        run: python tests/test_pipeline.py
