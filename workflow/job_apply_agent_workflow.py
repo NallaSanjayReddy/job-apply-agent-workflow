@@ -16,7 +16,7 @@ import sys
 
 ROOT = pathlib.Path(
     args.get("workflow_root")
-    or os.environ.get("SDE_JOB_WORKFLOW_ROOT")
+    or os.environ.get("JOB_APPLY_WORKFLOW_ROOT")
     or pathlib.Path(__file__).resolve().parent.parent
 )
 PROFILE_PATH = ROOT / "config" / "candidate_profile.json"

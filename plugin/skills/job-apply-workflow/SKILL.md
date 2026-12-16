@@ -1,9 +1,9 @@
 ---
-name: sde-job-workflow
-description: Run the self-contained 4-stage SDE Direct Career Portal workflow (direct Workday/Greenhouse/Lever/Ashby/SmartRecruiters/Amazon APIs + optional Google Jobs Chrome discovery -> deduplicate & direct-ATS filter -> 0-100 SDE Job Role Matcher -> prompt-injection guard, tailored prep packets & safe human-in-the-loop autofill).
+name: job-apply-workflow
+description: Run the self-contained 4-stage Google Jobs & Direct Career Portal application workflow (active Google Jobs Chrome/SerpApi search + direct Workday/Greenhouse/Lever/Ashby/SmartRecruiters/Amazon APIs -> deduplicate & direct-ATS filter -> 0-100 Role Matcher -> prompt-injection guard, tailored prep packets & safe human-in-the-loop autofill).
 ---
 
-# SDE Direct Career Portal Agentic Workflow (`sde-job-workflow`)
+# Google Jobs & Direct Portal Agentic Workflow (`job-apply-workflow`)
 
 ## Safety Guardrails (Mandatory)
 1. **Default to `--mode dry-run`** first so the user inspects `data/matched/match_report.md` and `data/matched/packets/*.md`.
@@ -30,4 +30,4 @@ python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-
 
 ### 3. Built-In MCP Server & Multi-Agent Tailoring
 - Start stdio MCP server: `python scripts/mcp_server.py` (exposes `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).
-- Run parallel AI tailoring workflow (`run_workflow`): `workflow/sde_job_agent_workflow.py` with `Args: {"source": "all", "min_score": 70, "max_jobs": 5}`.
+- Run parallel AI tailoring workflow (`run_workflow`): `workflow/job_apply_agent_workflow.py` with `Args: {"source": "all", "min_score": 70, "max_jobs": 5}`.

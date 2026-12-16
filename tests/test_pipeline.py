@@ -234,7 +234,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             r_list = json.loads(proc.stdout.readline())
             r_call = json.loads(proc.stdout.readline())
 
-            self.assertEqual(r_init["result"]["serverInfo"]["name"], "sde-job-agent-workflow")
+            self.assertEqual(r_init["result"]["serverInfo"]["name"], "job-apply-agent-workflow")
             tool_names = [t["name"] for t in r_list["result"]["tools"]]
             self.assertIn("search_google_jobs", tool_names)
             self.assertIn("discover_direct_jobs", tool_names)

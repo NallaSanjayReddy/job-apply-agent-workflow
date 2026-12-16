@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "sde-job-agent-workflow": {
+    "job-apply-agent-workflow": {
       "command": "python",
       "args": [
-        "/ABSOLUTE/PATH/TO/sde-job-agent-workflow/scripts/mcp_server.py"
+        "/ABSOLUTE/PATH/TO/job-apply-agent-workflow/scripts/mcp_server.py"
       ]
     }
   }

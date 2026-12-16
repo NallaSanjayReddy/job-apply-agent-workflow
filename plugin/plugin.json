@@ -1,11 +1,11 @@
 {
-  "name": "sde-job-workflow",
-  "displayName": "SDE Direct Career Portal Workflow",
+  "name": "job-apply-workflow",
+  "displayName": "Google Jobs & Direct Portal Apply Workflow",
   "version": "1.0.0",
-  "description": "100% self-contained SDE job-hunting workflow with direct career portal discovery (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Amazon + Google Jobs), an explainable 0-100 Job Role Matcher, prompt-injection JD guard, built-in stdio MCP server, and safe human-in-the-loop autofill.",
+  "description": "100% self-contained job application workflow powered by active Google Jobs search + direct career portal APIs (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Amazon), an explainable 0-100 Job Role Matcher, prompt-injection JD guard, built-in stdio MCP server, and safe human-in-the-loop ATS autofill.",
   "suggestedPrompts": [
-    "Run the SDE job discovery and role matcher pipeline in dry-run mode",
-    "Run the parallel AI tailoring workflow on my top HIGH-relevance SDE jobs",
-    "Open the top 5 direct company career portals from my latest SDE job match report"
+    "Search Google Jobs for Senior Java Backend roles in Bengaluru and score matches in dry-run mode",
+    "Run the full Google Jobs + direct portals AI tailoring workflow on my top HIGH-relevance jobs",
+    "Open the top 5 direct company career portals from my latest job match report"
   ]
 }

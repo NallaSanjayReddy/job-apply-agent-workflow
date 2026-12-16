@@ -42,7 +42,7 @@ def _load_google_jobs_module():
     spec.loader.exec_module(mod)
     return mod
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SDE-Job-Agent-Workflow/1.0"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Job-Apply-Agent-Workflow/1.0"
 TAG_RE = re.compile(r"<[^>]+>")
 WS_RE = re.compile(r"\s+")
 

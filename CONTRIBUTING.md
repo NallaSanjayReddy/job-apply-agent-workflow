@@ -1,4 +1,4 @@
-# Contributing to `sde-job-agent-workflow`
+# Contributing to `job-apply-agent-workflow`
 
 Contributions that improve direct-ATS link accuracy, matcher explainability, cross-platform compatibility, or safety guardrails are welcome!
 

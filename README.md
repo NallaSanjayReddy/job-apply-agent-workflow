@@ -1,16 +1,17 @@
 <p align="center">
-  <img src="./assets/logo.svg" alt="SDE Job Agent Workflow Logo" width="110" />
+  <img src="./assets/logo.svg" alt="Job Apply Agent Workflow Logo" width="110" />
 </p>
 
-<h1 align="center">sde-job-agent-workflow</h1>
+<h1 align="center">job-apply-agent-workflow</h1>
 
 <p align="center">
-  <strong>100% self-contained, local-first multi-agent workflow to discover direct company career portals, score SDE role relevance (0–100), sanitize untrusted job descriptions, generate tailored prep packets, and safely autofill repetitive ATS forms — while keeping final Submit strictly under your control.</strong>
+  <strong>100% self-contained, local-first multi-agent job application workflow powered by active Google Jobs search + direct company career portals — scores role relevance (0–100), sanitizes untrusted job descriptions, generates tailored prep packets, and safely autofills repetitive ATS forms while keeping final Submit strictly under your control.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/NallaSanjayReddy/sde-job-agent-workflow/actions/workflows/ci.yml"><img src="https://github.com/NallaSanjayReddy/sde-job-agent-workflow/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/NallaSanjayReddy/job-apply-agent-workflow/actions/workflows/ci.yml"><img src="https://github.com/NallaSanjayReddy/job-apply-agent-workflow/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/Discovery-Google%20Jobs%20%2B%20Direct%20ATS-4285F4?logo=google&logoColor=white" alt="Google Jobs + Direct ATS" />
   <img src="https://img.shields.io/badge/Python-3.11%2B%20(Zero%20Core%20Deps)-3776AB?logo=python&logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/MCP-Built--in%20Stdio%20Server-6366F1" alt="Built-in MCP Server" />
   <img src="https://img.shields.io/badge/Submit%20Policy-Human--in--the--Loop-10B981" alt="Human-in-the-Loop Submit" />
@@ -20,12 +21,12 @@
 
 ## Why This Exists
 
-Most job-search scripts rely on fragile external wrappers, scrape third-party aggregator redirects, hallucinate resume claims, or blindly auto-submit incomplete applications. **`sde-job-agent-workflow`** is a **completely independent, zero-external-repo Python codebase** designed around four deterministic + agentic stages:
+Most job-search scripts rely on fragile external wrappers, scrape third-party aggregator redirects, hallucinate resume claims, or blindly auto-submit incomplete applications. **`job-apply-agent-workflow`** is a **completely independent, zero-external-repo Python codebase** powered by **active Google Jobs search** plus direct company career portals across four deterministic + agentic stages:
 
 1. **Active Google Jobs + Direct Career Portal Discovery (`scripts/google_jobs_search.py` + `scripts/01_discover_jobs.py`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (auto `hl=en` & country `gl=`, freshness chips `today`/`3days`/`week`/`month`, left-rail infinite scroll pagination, full-description expansion, Google `/url?q=` redirect unwrapping, metadata pill parsing, human CAPTCHA pause, plus optional `SERPAPI_API_KEY` JSON backend), merged with concurrent direct career portal APIs across **Workday (CXS)**, **Greenhouse**, **Lever**, **Ashby**, **SmartRecruiters**, and **Amazon Jobs**.
 2. **Direct-ATS Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party job aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), and retains only direct employer career sites and ATS links (including embedded `?gh_jid=` Greenhouse links and direct `google.com/about/careers` links).
 3. **Explainable 0–100 SDE Job Role Matcher (`scripts/03_job_role_matcher.py`)** — scores every direct job across Title Fit, Weighted Technical Skill Overlap, Experience Band Alignment, Location Fit, and Direct ATS Readiness; automatically excludes your current employer and irrelevant titles.
-4. **Prompt-Injection Guard, Tailored Prep & Safe Autofill (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`)** — sanitizes untrusted JD text, writes per-job prep packets with a mandatory manual-review checklist, runs optional parallel AI tailoring agents (`workflow/sde_job_agent_workflow.py`), and fills only non-sensitive repetitive ATS fields — **always stopping before Submit**.
+4. **Prompt-Injection Guard, Tailored Prep & Safe Autofill (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`)** — sanitizes untrusted JD text, writes per-job prep packets with a mandatory manual-review checklist, runs optional parallel AI tailoring agents (`workflow/job_apply_agent_workflow.py`), and fills only non-sensitive repetitive ATS fields — **always stopping before Submit**.
 5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
 
 ---
@@ -69,8 +70,8 @@ flowchart LR
 
 ### 1. Clone & Set Up Active Google Jobs Search
 ```bash
-git clone https://github.com/NallaSanjayReddy/sde-job-agent-workflow.git
-cd sde-job-agent-workflow
+git clone https://github.com/NallaSanjayReddy/job-apply-agent-workflow.git
+cd job-apply-agent-workflow
 
 # Initializes git-ignored config/candidate_profile.json AND installs Playwright + Chromium for Chrome Google Jobs search
 python scripts/setup.py --install-browser
@@ -148,14 +149,14 @@ python scripts/run_pipeline.py
 ## Built-In MCP Server & Multi-Agent Plugin (`plugin/` & `workflow/`)
 
 - **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Run `python scripts/mcp_server.py` or drop [`plugin/`](./plugin/) into Antigravity, Claude Code, Codex, or Gemini CLI to expose `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting`.
-- **Parallel AI Tailoring Workflow ([`workflow/sde_job_agent_workflow.py`](./workflow/sde_job_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation & tailored-answer agents across your top HIGH-relevance roles, and writes `data/matched/ai_tailored_shortlist.md`.
+- **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3 (starting with active Google Jobs search), sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation & tailored-answer agents across your top HIGH-relevance roles, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---
 
 ## Repository Layout
 
 ```text
-sde-job-agent-workflow/
+job-apply-agent-workflow/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/                      # Bug report & feature request templates
 │   └── workflows/ci.yml                     # Cross-platform CI (Linux + Windows, Python 3.11–3.13)
@@ -178,7 +179,7 @@ sde-job-agent-workflow/
 │   ├── mcp_server.py                        # Zero-dependency stdio MCP server
 │   └── run_pipeline.py                      # Master CLI orchestrator
 ├── tests/test_pipeline.py                   # Automated unit test suite
-├── workflow/sde_job_agent_workflow.py       # Native parallel multi-agent AI tailoring workflow
+├── workflow/job_apply_agent_workflow.py     # Native parallel multi-agent AI tailoring workflow
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
 ├── LICENSE                                  # MIT

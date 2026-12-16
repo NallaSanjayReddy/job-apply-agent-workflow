@@ -1,6 +1,6 @@
 # Contributor Covenant Code of Conduct
 
-We are committed to providing a welcoming, respectful, and harassment-free experience for everyone contributing to or using `sde-job-agent-workflow`.
+We are committed to providing a welcoming, respectful, and harassment-free experience for everyone contributing to or using `job-apply-agent-workflow`.
 
 - Use welcoming and inclusive language.
 - Respect differing viewpoints and experiences.

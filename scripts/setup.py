@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Self-contained setup script for sde-job-agent-workflow.
+Self-contained setup script for job-apply-agent-workflow (Google Jobs + Direct Career Portals).
 
 Initializes private git-ignored local config from config/candidate_profile.example.json
 and ensures data/ output directories exist.
