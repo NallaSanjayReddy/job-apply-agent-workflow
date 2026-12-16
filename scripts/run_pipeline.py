@@ -27,9 +27,16 @@ def run_step(label: str, cmd: list[str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the 4-stage self-contained SDE Direct Career Portal workflow.")
-    parser.add_argument("--source", choices=("portals", "google", "all"), default="all")
+    parser.add_argument("--source", choices=("google", "portals", "all"), default="all")
+    parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
+    parser.add_argument("--google-query", default="", help="Optional ad-hoc Google Jobs query override.")
+    parser.add_argument("--google-location", default="", help="Location for --google-query.")
+    parser.add_argument("--days-ago", type=int, default=7, help="Recency filter in days for --google-query.")
+    parser.add_argument("--google-limit", type=int, default=25, help="Max Google Jobs listings for --google-query.")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--limit-per-board", type=int, default=40)
+    parser.add_argument("--catalog-portals", type=int, default=0, help="Optionally scan N extra direct portals from local config/career_pages_catalog.json.")
+    parser.add_argument("--catalog-offset", type=int, default=0)
     parser.add_argument("--min-score", type=int, default=70)
     parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill"), default="dry-run")
     parser.add_argument("--max-apply", type=int, default=10)
@@ -44,8 +51,18 @@ def main() -> None:
             py,
             str(SCRIPTS / "01_discover_jobs.py"),
             "--source", args.source,
+            "--google-backend", args.google_backend,
             "--limit-per-board", str(args.limit_per_board),
+            "--catalog-portals", str(args.catalog_portals),
+            "--catalog-offset", str(args.catalog_offset),
         ]
+        if args.google_query.strip():
+            s1_cmd.extend([
+                "--google-query", args.google_query.strip(),
+                "--google-location", args.google_location.strip(),
+                "--days-ago", str(args.days_ago),
+                "--google-limit", str(args.google_limit),
+            ])
         if args.headless:
             s1_cmd.append("--headless")
         run_step("STAGE 1: DISCOVER JOBS", s1_cmd)

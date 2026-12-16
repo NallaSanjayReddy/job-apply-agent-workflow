@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = ROOT / "config" / "search_queries.json"
+DEFAULT_CATALOG = ROOT / "config" / "career_pages_catalog.json"
 DEFAULT_INPUT = ROOT / "data" / "raw" / "discovered_jobs.json"
 DEFAULT_OUTPUT = ROOT / "data" / "filtered" / "filtered_jobs.json"
 
@@ -268,12 +269,19 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
+    allowed_domains = list(cfg.get("allowed_ats_domains", []))
+    if DEFAULT_CATALOG.exists():
+        try:
+            cat = json.loads(DEFAULT_CATALOG.read_text(encoding="utf-8"))
+            allowed_domains.extend(cat.get("direct_career_domains", []))
+        except Exception:
+            pass
     raw_data = json.loads(args.input.read_text(encoding="utf-8"))
     raw_jobs = raw_data if isinstance(raw_data, list) else raw_data.get("jobs", [])
 
     kept, stats = filter_and_dedupe(
         raw_jobs,
-        allowed_domains=cfg.get("allowed_ats_domains", []),
+        allowed_domains=allowed_domains,
         blocked_domains=cfg.get("blocked_aggregator_domains", []),
     )
 

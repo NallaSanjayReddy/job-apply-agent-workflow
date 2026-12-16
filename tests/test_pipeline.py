@@ -27,6 +27,7 @@ s2 = load_module("s2", SCRIPTS / "02_dedupe_and_filter_ats.py")
 s3 = load_module("s3", SCRIPTS / "03_job_role_matcher.py")
 s4 = load_module("s4", SCRIPTS / "04_prepare_and_autofill.py")
 pg = load_module("pg", SCRIPTS / "posting_guard.py")
+gj = load_module("gj", SCRIPTS / "google_jobs_search.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -235,6 +236,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
 
             self.assertEqual(r_init["result"]["serverInfo"]["name"], "sde-job-agent-workflow")
             tool_names = [t["name"] for t in r_list["result"]["tools"]]
+            self.assertIn("search_google_jobs", tool_names)
             self.assertIn("discover_direct_jobs", tool_names)
             self.assertIn("score_job_relevance", tool_names)
             self.assertIn("sanitize_job_posting", tool_names)
@@ -247,6 +249,38 @@ class TestSdeJobWorkflow(unittest.TestCase):
             for stream in (proc.stdin, proc.stdout, proc.stderr):
                 if stream:
                     stream.close()
+
+    def test_google_jobs_url_builder_redirect_unwrap_and_pills(self) -> None:
+        url = gj.build_google_jobs_url(
+            query="Senior Java Backend Engineer remote",
+            location="Bengaluru, India",
+            days_ago=3,
+        )
+        self.assertIn("ibp=htl%3Bjobs", url)
+        self.assertIn("hl=en", url)
+        self.assertIn("gl=in", url)
+        self.assertIn("date_posted:3days", url)
+        self.assertIn("work_from_home:1", url)
+
+        unwrapped = gj.unwrap_google_redirect(
+            "/url?q=https%3A%2F%2Fboards.greenhouse.io%2Fstripe%2Fjobs%2F12345&sa=U"
+        )
+        self.assertEqual(unwrapped, "https://boards.greenhouse.io/stripe/jobs/12345")
+
+        meta = gj.parse_metadata_pills(["2 days ago", "₹30L–₹45L a year", "Full-time"])
+        self.assertEqual(meta["posted_at"], "2 days ago")
+        self.assertIn("30L", meta["salary"])
+        self.assertEqual(meta["job_type"], "Full-time")
+
+        extracted = gj.extract_apply_links_from_anchors([
+            ("/url?q=https://www.google.com/search?q=jobs", "More jobs"),
+            ("/url?q=https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/123", "Apply on NVIDIA Workday"),
+            ("https://www.google.com/about/careers/applications/jobs/results/999", "Apply on Google Careers"),
+        ])
+        urls = [item["url"] for item in extracted]
+        self.assertEqual(len(urls), 2)
+        self.assertIn("https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/123", urls)
+        self.assertIn("https://www.google.com/about/careers/applications/jobs/results/999", urls)
 
 
 if __name__ == "__main__":

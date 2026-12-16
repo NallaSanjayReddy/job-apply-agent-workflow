@@ -35,19 +35,30 @@ _guard = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_guard)
 
 source = args.get("source", "all")
+google_backend = args.get("google_backend", "auto")
+google_query = str(args.get("google_query", "") or "")
+google_location = str(args.get("google_location", "") or "")
+days_ago = int(args.get("days_ago", 7))
 min_score = int(args.get("min_score", 70))
 max_jobs = int(args.get("max_jobs", 5))
 skip_discover = bool(args.get("skip_discover", False))
 
-phase("1. Discover, Deduplicate & Match Direct-ATS SDE Jobs")
+phase("1. Actively Search Google Jobs & Direct Portals, Deduplicate & Match")
 cmd = [
     sys.executable,
     str(ROOT / "scripts" / "run_pipeline.py"),
     "--source", source,
+    "--google-backend", google_backend,
     "--min-score", str(min_score),
     "--mode", "dry-run",
     "--max-apply", str(max_jobs),
 ]
+if google_query.strip():
+    cmd.extend([
+        "--google-query", google_query.strip(),
+        "--google-location", google_location.strip(),
+        "--days-ago", str(days_ago),
+    ])
 if skip_discover:
     cmd.append("--skip-discover")
 

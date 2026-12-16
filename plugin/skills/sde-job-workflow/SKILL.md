@@ -14,20 +14,20 @@ description: Run the self-contained 4-stage SDE Direct Career Portal workflow (d
 
 ## Quick Commands
 
-### 1. First-Time Setup
+### 1. First-Time Setup (Including Chrome Google Jobs Support)
 ```bash
-python scripts/setup.py
+python scripts/setup.py --install-browser
 ```
 
-### 2. Deterministic 4-Stage Pipeline (CLI)
+### 2. Deterministic 4-Stage Pipeline (CLI — Google Jobs Active by Default)
 ```bash
-python scripts/run_pipeline.py --source portals --min-score 70 --mode dry-run --max-apply 10
+python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10
 ```
-- `--source portals`: Queries direct Workday, Greenhouse, Lever, Ashby, SmartRecruiters, and Amazon JSON career endpoints (zero browser/CAPTCHA).
-- `--source google`: Scrapes Google Jobs in an isolated Chrome profile (Playwright required).
-- `--source all`: Runs both Google Jobs and direct career portals.
+- `--source google`: Actively searches Google Jobs in an isolated Chrome profile (or via `SERPAPI_API_KEY` with `--google-backend serpapi`) with scrolling pagination, full-description expansion, and `/url?q=` redirect unwrapping. Supports ad-hoc `--google-query` / `--google-location` / `--days-ago`.
+- `--source portals`: Queries direct Workday, Greenhouse, Lever, Ashby, SmartRecruiters, and Amazon JSON career endpoints.
+- `--source all` *(default)*: Actively searches Google Jobs FIRST, then merges direct career portals.
 - After user review, run Stage 4 with `--mode open-portals` or `--mode autofill`.
 
 ### 3. Built-In MCP Server & Multi-Agent Tailoring
-- Start stdio MCP server: `python scripts/mcp_server.py`
-- Run parallel AI tailoring workflow (`run_workflow`): `workflow/sde_job_agent_workflow.py` with `Args: {"source": "portals", "min_score": 70, "max_jobs": 5}`.
+- Start stdio MCP server: `python scripts/mcp_server.py` (exposes `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).
+- Run parallel AI tailoring workflow (`run_workflow`): `workflow/sde_job_agent_workflow.py` with `Args: {"source": "all", "min_score": 70, "max_jobs": 5}`.

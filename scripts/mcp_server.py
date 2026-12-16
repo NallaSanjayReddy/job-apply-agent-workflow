@@ -32,8 +32,25 @@ def _load(name: str, file_name: str):
 s1 = _load("s1_mod", "01_discover_jobs.py")
 s3 = _load("s3_mod", "03_job_role_matcher.py")
 guard = _load("guard_mod", "posting_guard.py")
+gjobs = _load("gjobs_mod", "google_jobs_search.py")
 
 TOOLS = [
+    {
+        "name": "search_google_jobs",
+        "description": "Actively search Google Jobs (via isolated Chrome Playwright or optional SERPAPI_API_KEY backend) and extract direct employer/ATS links.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Job role & skills query (e.g. 'Senior Java Spring Boot Engineer')"},
+                "location": {"type": "string", "default": "Bengaluru, India"},
+                "days_ago": {"type": "integer", "default": 7},
+                "limit": {"type": "integer", "default": 20},
+                "remote_only": {"type": "boolean", "default": False},
+                "backend": {"type": "string", "enum": ["auto", "chrome", "serpapi"], "default": "auto"},
+            },
+            "required": ["query"],
+        },
+    },
     {
         "name": "discover_direct_jobs",
         "description": "Discover live SDE job openings directly from company career portals (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Amazon).",
@@ -93,6 +110,22 @@ def _load_profile() -> dict[str, Any]:
 
 
 def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    if name == "search_google_jobs":
+        q = {
+            "query": str(arguments.get("query", "")).strip(),
+            "location": str(arguments.get("location", "")).strip(),
+            "days_ago": int(arguments.get("days_ago", 7)),
+            "limit": int(arguments.get("limit", 20)),
+            "remote_only": bool(arguments.get("remote_only", False)),
+        }
+        jobs, errs = gjobs.search_google_jobs(
+            [q],
+            backend=str(arguments.get("backend", "auto")),
+            headless=False,
+            pause_on_captcha=False,
+        )
+        return {"total": len(jobs), "warnings": errs, "jobs": jobs}
+
     if name == "discover_direct_jobs":
         cfg = json.loads((ROOT / "config" / "search_queries.json").read_text(encoding="utf-8"))
         jobs, errs = s1.discover_from_direct_portals(cfg, limit_per_board=int(arguments.get("limit_per_board", 20)))

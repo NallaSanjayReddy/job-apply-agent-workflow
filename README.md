@@ -22,11 +22,11 @@
 
 Most job-search scripts rely on fragile external wrappers, scrape third-party aggregator redirects, hallucinate resume claims, or blindly auto-submit incomplete applications. **`sde-job-agent-workflow`** is a **completely independent, zero-external-repo Python codebase** designed around four deterministic + agentic stages:
 
-1. **Multi-Source Direct Career Portal Discovery (`scripts/01_discover_jobs.py`)** — queries public read-only JSON career endpoints directly across **Workday (CXS)**, **Greenhouse**, **Lever**, **Ashby**, **SmartRecruiters**, and **Amazon Jobs** (concurrent stdlib fetcher, zero CAPTCHA, zero login), plus an optional built-in Playwright Chrome adapter for Google Jobs using an isolated browser profile.
+1. **Active Google Jobs + Direct Career Portal Discovery (`scripts/google_jobs_search.py` + `scripts/01_discover_jobs.py`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (auto `hl=en` & country `gl=`, freshness chips `today`/`3days`/`week`/`month`, left-rail infinite scroll pagination, full-description expansion, Google `/url?q=` redirect unwrapping, metadata pill parsing, human CAPTCHA pause, plus optional `SERPAPI_API_KEY` JSON backend), merged with concurrent direct career portal APIs across **Workday (CXS)**, **Greenhouse**, **Lever**, **Ashby**, **SmartRecruiters**, and **Amazon Jobs**.
 2. **Direct-ATS Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party job aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), and retains only direct employer career sites and ATS links (including embedded `?gh_jid=` Greenhouse links and direct `google.com/about/careers` links).
 3. **Explainable 0–100 SDE Job Role Matcher (`scripts/03_job_role_matcher.py`)** — scores every direct job across Title Fit, Weighted Technical Skill Overlap, Experience Band Alignment, Location Fit, and Direct ATS Readiness; automatically excludes your current employer and irrelevant titles.
 4. **Prompt-Injection Guard, Tailored Prep & Safe Autofill (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`)** — sanitizes untrusted JD text, writes per-job prep packets with a mandatory manual-review checklist, runs optional parallel AI tailoring agents (`workflow/sde_job_agent_workflow.py`), and fills only non-sensitive repetitive ATS fields — **always stopping before Submit**.
-5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
+5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
 
 ---
 
@@ -34,9 +34,9 @@ Most job-search scripts rely on fragile external wrappers, scrape third-party ag
 
 ```mermaid
 flowchart LR
-    subgraph S1["Stage 1 · Self-Contained Discovery"]
+    subgraph S1["Stage 1 · Active Google Jobs & Direct Portals"]
+        GJ["Active Google Jobs Search<br/>scripts/google_jobs_search.py<br/>Isolated Chrome Playwright / SerpApi"]
         DP["Direct Career Portal APIs<br/>Workday · Greenhouse · Lever<br/>Ashby · SmartRecruiters · Amazon"]
-        GJ["Google Jobs (Optional)<br/>Isolated Chrome Playwright"]
     end
 
     subgraph S2["Stage 2 · Clean & Filter"]
@@ -67,24 +67,32 @@ flowchart LR
 
 ## Quick Start (60 Seconds)
 
-### 1. Clone & Initialize Local Config
-The entire core pipeline (Stages 1–4 dry-run, direct portal discovery, role matching, prompt-injection sanitizer, and stdio MCP server) runs on **Python 3.11+ standard library only** — **zero pip installs required**:
-
+### 1. Clone & Set Up Active Google Jobs Search
 ```bash
 git clone https://github.com/NallaSanjayReddy/sde-job-agent-workflow.git
 cd sde-job-agent-workflow
 
-# Creates git-ignored config/candidate_profile.json from the example template
-python scripts/setup.py
+# Initializes git-ignored config/candidate_profile.json AND installs Playwright + Chromium for Chrome Google Jobs search
+python scripts/setup.py --install-browser
 ```
+*(Core direct-portal discovery, deduplication, role matching, sanitizer, and MCP server use Python 3.11+ stdlib only — run `python scripts/setup.py` without `--install-browser` if you only want zero-dependency direct portals or `SERPAPI_API_KEY` Google Jobs JSON mode.)*
 
 ### 2. Customize Your Private Profile (Git-Ignored)
 - Edit `config/candidate_profile.json` — set your skills, target titles, experience years, preferred locations, excluded companies (such as your current employer), and local resume path.
-- Edit `config/search_queries.json` — add or remove Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Amazon, or Google Jobs queries.
+- Edit `config/search_queries.json` — customize `google_jobs_queries` (query, location, `days_ago`, `limit`) and direct company portals.
 
-### 3. Run Your First Safe Dry-Run (Zero Browser Required)
+### 3. Run Active Google Jobs Discovery + Safe Dry-Run
 ```bash
-python scripts/run_pipeline.py --source portals --min-score 70 --mode dry-run --max-apply 10
+# Default (--source all): actively searches Google Jobs FIRST, then merges direct company portals
+python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10
+
+# Ad-hoc Google Jobs search for any role & city (extracts direct employer/ATS links!)
+python scripts/run_pipeline.py --source google --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --google-limit 25 --mode dry-run
+
+# Or run the standalone Google Jobs engine directly:
+python scripts/google_jobs_search.py --query "SDE 2 Java Kafka" --location "Hyderabad, India" --days-ago 7 --limit 25
+
+# Headless / restricted-browser fallback (optional): set SERPAPI_API_KEY and use --google-backend serpapi (or auto)
 ```
 
 Review the generated outputs:
@@ -94,15 +102,8 @@ Review the generated outputs:
 - `data/matched/autofill_urls.txt` — direct Workday / Greenhouse / Lever / Ashby URLs
 - `data/applications_tracker.md` & `.csv` — persistent tracker
 
-### 4. Optional: Enable Google Jobs (Chrome) & Safe ATS Autofill
+### 4. Autofill Repetitive ATS Fields or Open Direct Portals (Manual Submit Always)
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
-pip install playwright && playwright install chromium
-
-# Discover from both Google Jobs (isolated visible Chrome profile) + direct company portals
-python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10
-
 # Autofill repetitive non-sensitive ATS fields & upload resume (ALWAYS stops before Submit)
 python scripts/04_prepare_and_autofill.py --mode autofill --max-apply 5
 
@@ -129,7 +130,12 @@ python scripts/04_prepare_and_autofill.py --mode open-portals --max-apply 5
 
 ```text
 python scripts/run_pipeline.py
-  --source {portals,google,all}                 Discovery source (default: all)
+  --source {google,portals,all}                 Discovery source (default: all — runs Google Jobs first + direct portals)
+  --google-backend {auto,chrome,serpapi}        Google Jobs engine (default: auto — Chrome Playwright first, optional SERPAPI_API_KEY fallback)
+  --google-query TEXT                           Optional single ad-hoc Google Jobs search query override
+  --google-location TEXT                        Location for --google-query (e.g. "Bengaluru, India")
+  --days-ago INT                                Recency window in days for --google-query (default: 7)
+  --google-limit INT                            Max listings to extract for --google-query (default: 25)
   --min-score INT                               HIGH-relevance threshold (default: 70)
   --mode {dry-run,open-portals,autofill}        Stage 4 action (default: dry-run — never auto-submits)
   --max-apply INT                               Max HIGH-relevance jobs queued per run (default: 10)
@@ -141,7 +147,7 @@ python scripts/run_pipeline.py
 
 ## Built-In MCP Server & Multi-Agent Plugin (`plugin/` & `workflow/`)
 
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Run `python scripts/mcp_server.py` or drop [`plugin/`](./plugin/) into Antigravity, Claude Code, Codex, or Gemini CLI to expose `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Run `python scripts/mcp_server.py` or drop [`plugin/`](./plugin/) into Antigravity, Claude Code, Codex, or Gemini CLI to expose `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting`.
 - **Parallel AI Tailoring Workflow ([`workflow/sde_job_agent_workflow.py`](./workflow/sde_job_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation & tailored-answer agents across your top HIGH-relevance roles, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---
@@ -156,12 +162,14 @@ sde-job-agent-workflow/
 ├── assets/logo.svg                          # Vector project logo
 ├── config/
 │   ├── candidate_profile.example.json       # Copy to candidate_profile.json (git-ignored)
-│   └── search_queries.json                  # Direct career portals & Google Jobs queries
+│   └── search_queries.json                  # Google Jobs queries & direct career portals
 ├── examples/sample_match_report.md          # Sample 0-100 scorecard output
 ├── plugin/                                  # Drop-in agent skill & MCP config bundle
+├── requirements.txt                         # Playwright dependency for Chrome Google Jobs & autofill
 ├── scripts/
-│   ├── setup.py                             # Initializes local git-ignored config & data dirs
-│   ├── 01_discover_jobs.py                  # Stage 1: Direct career portal APIs + optional Google Jobs
+│   ├── setup.py                             # Initializes local config & installs Playwright/Chromium (--install-browser)
+│   ├── google_jobs_search.py                # Active Google Jobs search engine (Chrome Playwright + SerpApi backend)
+│   ├── 01_discover_jobs.py                  # Stage 1: Active Google Jobs + direct career portal APIs
 │   ├── 02_dedupe_and_filter_ats.py          # Stage 2: Deduplicate & keep direct employer/ATS links
 │   ├── 03_job_role_matcher.py               # Stage 3: Explainable 0-100 SDE Job Role Matcher
 │   ├── 04_prepare_and_autofill.py           # Stage 4: Prep packets, tracker & safe autofill/opener

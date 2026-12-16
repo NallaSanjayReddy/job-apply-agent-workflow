@@ -1,6 +1,8 @@
-# Private candidate profile (NEVER commit personal PII)
+# Private candidate profile & local custom catalogs (NEVER commit personal PII)
 config/candidate_profile.json
+config/career_pages_catalog.json
 config/wdautofill_personal/
+scripts/build_career_catalog.py
 
 # Local untracked caches & runtime scraped/matched/tracked job data
 repos/
