@@ -2,7 +2,7 @@
   <img src="./assets/logo.svg" alt="SDE Job Agent Workflow Logo" width="110" />
 </p>
 
-<h1 align="center">sde-job-agent-workflow</h1>
+<h1 align="center">job-apply-agent-workflow</h1>
 
 <p align="center">
   <strong>100% self-contained, local-first multi-agent workflow to discover direct company career portals, score SDE role relevance (0–100), sanitize untrusted job descriptions, generate tailored prep packets, and safely autofill repetitive ATS forms — while keeping final Submit strictly under your control.</strong>
