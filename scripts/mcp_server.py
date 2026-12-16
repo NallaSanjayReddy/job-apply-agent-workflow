@@ -33,6 +33,9 @@ s1 = _load("s1_mod", "01_discover_jobs.py")
 s3 = _load("s3_mod", "03_job_role_matcher.py")
 guard = _load("guard_mod", "posting_guard.py")
 gjobs = _load("gjobs_mod", "google_jobs_search.py")
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+from scrapers import scrape_all_companies as reg_scraper
 
 TOOLS = [
     {
@@ -49,6 +52,21 @@ TOOLS = [
                 "backend": {"type": "string", "enum": ["auto", "chrome", "serpapi"], "default": "auto"},
             },
             "required": ["query"],
+        },
+    },
+    {
+        "name": "scrape_company_registry",
+        "description": "Scrape direct career portals across the 600+ company registry (Microsoft, Uber, Google, Amazon, Apple, Atlassian, Groww, Flipkart, Myntra, Razorpay, Oracle, Goldman Sachs, etc.).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "companies": {"type": "array", "items": {"type": "string"}, "description": "Optional list of company names to scrape"},
+                "category": {"type": "string", "enum": ["all", "big_tech", "product", "startup", "service"], "default": "all"},
+                "keyword": {"type": "string", "default": "Software Engineer"},
+                "location": {"type": "string", "default": "India"},
+                "max_companies": {"type": "integer", "default": 30},
+                "offset": {"type": "integer", "default": 0},
+            },
         },
     },
     {
@@ -125,6 +143,17 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             pause_on_captcha=False,
         )
         return {"total": len(jobs), "warnings": errs, "jobs": jobs}
+
+    if name == "scrape_company_registry":
+        jobs, report = reg_scraper.scrape_registry(
+            companies_filter=arguments.get("companies") or None,
+            category=str(arguments.get("category", "all")),
+            keyword=str(arguments.get("keyword", "Software Engineer")),
+            location=str(arguments.get("location", "India")),
+            max_companies=int(arguments.get("max_companies", 30)),
+            offset=int(arguments.get("offset", 0)),
+        )
+        return {"report": report, "sample": jobs[:30]}
 
     if name == "discover_direct_jobs":
         cfg = json.loads((ROOT / "config" / "search_queries.json").read_text(encoding="utf-8"))

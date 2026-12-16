@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = ROOT / "config" / "search_queries.json"
+DEFAULT_REGISTRY = ROOT / "config" / "companies_registry.json"
 DEFAULT_CATALOG = ROOT / "config" / "career_pages_catalog.json"
 DEFAULT_INPUT = ROOT / "data" / "raw" / "discovered_jobs.json"
 DEFAULT_OUTPUT = ROOT / "data" / "filtered" / "filtered_jobs.json"
@@ -270,6 +271,12 @@ def main() -> None:
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     allowed_domains = list(cfg.get("allowed_ats_domains", []))
+    if DEFAULT_REGISTRY.exists():
+        try:
+            reg = json.loads(DEFAULT_REGISTRY.read_text(encoding="utf-8"))
+            allowed_domains.extend(c.get("domain", "") for c in reg.get("companies", []) if c.get("domain"))
+        except Exception:
+            pass
     if DEFAULT_CATALOG.exists():
         try:
             cat = json.loads(DEFAULT_CATALOG.read_text(encoding="utf-8"))

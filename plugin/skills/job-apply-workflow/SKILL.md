@@ -24,10 +24,11 @@ python scripts/setup.py --install-browser
 python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10
 ```
 - `--source google`: Actively searches Google Jobs in an isolated Chrome profile (or via `SERPAPI_API_KEY` with `--google-backend serpapi`) with scrolling pagination, full-description expansion, and `/url?q=` redirect unwrapping. Supports ad-hoc `--google-query` / `--google-location` / `--days-ago`.
-- `--source portals`: Queries direct Workday, Greenhouse, Lever, Ashby, SmartRecruiters, and Amazon JSON career endpoints.
+- `--source registry`: Scrapes the 602-company registry (`config/companies_registry.json`, spanning Microsoft, Uber, Google, Amazon, Apple, Atlassian, Groww, Flipkart, Myntra, Razorpay, Swiggy, Zomato, Oracle, Goldman Sachs, etc.) via `scripts/scrapers/`. Supports `--companies "..."`, `--registry-companies 650`, `--js-fallback`, and `--google-fallback`.
+- `--source portals`: Queries configured Workday, Greenhouse, Lever, Ashby, SmartRecruiters, and Amazon JSON endpoints.
 - `--source all` *(default)*: Actively searches Google Jobs FIRST, then merges direct career portals.
 - After user review, run Stage 4 with `--mode open-portals` or `--mode autofill`.
 
 ### 3. Built-In MCP Server & Multi-Agent Tailoring
-- Start stdio MCP server: `python scripts/mcp_server.py` (exposes `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).
+- Start stdio MCP server: `python scripts/mcp_server.py` (exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).
 - Run parallel AI tailoring workflow (`run_workflow`): `workflow/job_apply_agent_workflow.py` with `Args: {"source": "all", "min_score": 70, "max_jobs": 5}`.

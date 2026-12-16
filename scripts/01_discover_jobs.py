@@ -31,6 +31,7 @@ from typing import Any
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_CONFIG = ROOT / "config" / "search_queries.json"
+DEFAULT_REGISTRY = ROOT / "config" / "companies_registry.json"
 DEFAULT_CATALOG = ROOT / "config" / "career_pages_catalog.json"
 DEFAULT_OUTPUT = ROOT / "data" / "raw" / "discovered_jobs.json"
 
@@ -41,6 +42,13 @@ def _load_google_jobs_module():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _load_registry_runner():
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    from scrapers import scrape_all_companies
+    return scrape_all_companies
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Job-Apply-Agent-Workflow/1.0"
 TAG_RE = re.compile(r"<[^>]+>")
@@ -352,10 +360,11 @@ def run_google_jobs_discovery(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Discover SDE jobs actively from Google Jobs and direct company portals.")
+    parser = argparse.ArgumentParser(description="Discover SDE jobs actively from Google Jobs, direct portals, and the 600+ company registry.")
     parser.add_argument("--config", type=pathlib.Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--registry", type=pathlib.Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--source", choices=("google", "portals", "all"), default="all")
+    parser.add_argument("--source", choices=("google", "portals", "registry", "all"), default="all")
     parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
     parser.add_argument("--google-query", default="", help="Override config with a single ad-hoc Google Jobs search query.")
     parser.add_argument("--google-location", default="", help="Location for --google-query (e.g. 'Bengaluru, India').")
@@ -363,6 +372,12 @@ def main() -> None:
     parser.add_argument("--google-limit", type=int, default=25, help="Max listings to extract for --google-query.")
     parser.add_argument("--headless", action="store_true", help="Run Chrome headless (not recommended for Google Jobs).")
     parser.add_argument("--limit-per-board", type=int, default=40)
+    parser.add_argument("--companies", default="", help="Comma-separated company names from companies_registry.json (e.g. 'Uber,Microsoft,Groww,Flipkart,Myntra').")
+    parser.add_argument("--registry-category", choices=("all", "big_tech", "product", "startup", "service"), default="all")
+    parser.add_argument("--registry-companies", type=int, default=0, help="Scrape N companies from config/companies_registry.json (default: 60 when --source registry, 0 unless set in --source all).")
+    parser.add_argument("--registry-offset", type=int, default=0)
+    parser.add_argument("--js-fallback", action="store_true", help="Enable Playwright JS rendering for client-rendered SPA career sites.")
+    parser.add_argument("--google-fallback", action="store_true", help="Fall back to Google Jobs for companies whose SPA portal yields 0 jobs directly.")
     parser.add_argument("--catalog-portals", type=int, default=0, help="Optionally scan N extra portals from local config/career_pages_catalog.json.")
     parser.add_argument("--catalog-offset", type=int, default=0, help="Starting offset into local config/career_pages_catalog.json.")
     args = parser.parse_args()
@@ -391,7 +406,7 @@ def main() -> None:
         all_jobs.extend(g_jobs)
         all_errors.extend(g_err)
 
-    if args.source in ("portals", "all"):
+    if args.source in ("portals", "all") and not args.companies.strip():
         p_jobs, p_err = discover_from_direct_portals(
             cfg,
             limit_per_board=args.limit_per_board,
@@ -400,6 +415,27 @@ def main() -> None:
         )
         all_jobs.extend(p_jobs)
         all_errors.extend(p_err)
+
+    run_reg = (args.source == "registry") or bool(args.companies.strip()) or (args.registry_companies > 0)
+    if run_reg and args.registry.exists():
+        runner = _load_registry_runner()
+        comp_filter = [c.strip() for c in args.companies.split(",") if c.strip()] if args.companies.strip() else None
+        batch_n = args.registry_companies if args.registry_companies > 0 else 60
+        r_jobs, r_report = runner.scrape_registry(
+            args.registry,
+            companies_filter=comp_filter,
+            category=args.registry_category,
+            keyword=args.google_query.strip() or "Software Engineer",
+            location=args.google_location.strip() or "India",
+            limit_per_company=min(args.limit_per_board, 25),
+            max_companies=batch_n,
+            offset=args.registry_offset,
+            js_fallback=args.js_fallback,
+            google_fallback=args.google_fallback,
+            google_backend=args.google_backend,
+        )
+        all_jobs.extend(r_jobs)
+        all_errors.extend(r_report.get("errors") or [])
 
     payload = {
         "generated_at": dt.datetime.now().isoformat(timespec="seconds"),

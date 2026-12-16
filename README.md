@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/NallaSanjayReddy/job-apply-agent-workflow/actions/workflows/ci.yml"><img src="https://github.com/NallaSanjayReddy/job-apply-agent-workflow/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/Discovery-Google%20Jobs%20%2B%20Direct%20ATS-4285F4?logo=google&logoColor=white" alt="Google Jobs + Direct ATS" />
+  <img src="https://img.shields.io/badge/Discovery-Google%20Jobs%20%2B%20600%2B%20Career%20Portals-4285F4?logo=google&logoColor=white" alt="Google Jobs + 600+ Career Portals" />
   <img src="https://img.shields.io/badge/Python-3.11%2B%20(Zero%20Core%20Deps)-3776AB?logo=python&logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/MCP-Built--in%20Stdio%20Server-6366F1" alt="Built-in MCP Server" />
   <img src="https://img.shields.io/badge/Submit%20Policy-Human--in--the--Loop-10B981" alt="Human-in-the-Loop Submit" />
@@ -23,11 +23,11 @@
 
 Most job-search scripts rely on fragile external wrappers, scrape third-party aggregator redirects, hallucinate resume claims, or blindly auto-submit incomplete applications. **`job-apply-agent-workflow`** is a **completely independent, zero-external-repo Python codebase** powered by **active Google Jobs search** plus direct company career portals across four deterministic + agentic stages:
 
-1. **Active Google Jobs + Direct Career Portal Discovery (`scripts/google_jobs_search.py` + `scripts/01_discover_jobs.py`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (auto `hl=en` & country `gl=`, freshness chips `today`/`3days`/`week`/`month`, left-rail infinite scroll pagination, full-description expansion, Google `/url?q=` redirect unwrapping, metadata pill parsing, human CAPTCHA pause, plus optional `SERPAPI_API_KEY` JSON backend), merged with concurrent direct career portal APIs across **Workday (CXS)**, **Greenhouse**, **Lever**, **Ashby**, **SmartRecruiters**, and **Amazon Jobs**.
+1. **Active Google Jobs + 600+ Company Multi-Platform Career Scrapers (`scripts/google_jobs_search.py` + `scripts/scrapers/` + `config/companies_registry.json`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (auto `hl=en` & country `gl=`, freshness chips `today`/`3days`/`week`/`month`, left-rail infinite scroll pagination, full-description expansion, Google `/url?q=` redirect unwrapping, metadata pill parsing, human CAPTCHA pause, plus optional `SERPAPI_API_KEY` JSON backend), paired with **602 curated companies** (Microsoft, Uber, Google, Amazon, Apple, Meta, Netflix, Atlassian, Groww, Flipkart, Myntra, Swiggy, Zomato, Razorpay, PhonePe, Meesho, Zepto, CRED, Paytm, Oracle, Goldman Sachs, JPMorgan, NVIDIA, Adobe, Salesforce, Intuit, PayPal, Cisco, Walmart, Stripe, Databricks, and 570+ more) routed across **16 native ATS API scrapers** (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle Recruiting Cloud, Eightfold AI, Workable, BambooHR, Recruitee, Rippling, iCIMS, SAP SuccessFactors, Teamtailor, Avature, Skillate/Freshteam), **12 first-party company portal scrapers**, and a **Universal Career Website Scraper** (Auto-ATS iframe/redirect detection → Schema.org `JobPosting` JSON-LD → Next.js `__NEXT_DATA__` → HTML job links → optional Playwright JS / Google Jobs fallback).
 2. **Direct-ATS Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party job aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), and retains only direct employer career sites and ATS links (including embedded `?gh_jid=` Greenhouse links and direct `google.com/about/careers` links).
 3. **Explainable 0–100 SDE Job Role Matcher (`scripts/03_job_role_matcher.py`)** — scores every direct job across Title Fit, Weighted Technical Skill Overlap, Experience Band Alignment, Location Fit, and Direct ATS Readiness; automatically excludes your current employer and irrelevant titles.
 4. **Prompt-Injection Guard, Tailored Prep & Safe Autofill (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`)** — sanitizes untrusted JD text, writes per-job prep packets with a mandatory manual-review checklist, runs optional parallel AI tailoring agents (`workflow/job_apply_agent_workflow.py`), and fills only non-sensitive repetitive ATS fields — **always stopping before Submit**.
-5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
+5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
 
 ---
 
@@ -35,9 +35,9 @@ Most job-search scripts rely on fragile external wrappers, scrape third-party ag
 
 ```mermaid
 flowchart LR
-    subgraph S1["Stage 1 · Active Google Jobs & Direct Portals"]
+    subgraph S1["Stage 1 · Active Google Jobs & 600+ Company Portals"]
         GJ["Active Google Jobs Search<br/>scripts/google_jobs_search.py<br/>Isolated Chrome Playwright / SerpApi"]
-        DP["Direct Career Portal APIs<br/>Workday · Greenhouse · Lever<br/>Ashby · SmartRecruiters · Amazon"]
+        DP["600+ Company Scraper Suite (scripts/scrapers/)<br/>16 ATS APIs · 12 Big Tech/Unicorn Portals<br/>Universal Auto-ATS / JSON-LD / Next.js Scraper"]
     end
 
     subgraph S2["Stage 2 · Clean & Filter"]
@@ -93,6 +93,12 @@ python scripts/run_pipeline.py --source google --google-query "Senior Java Sprin
 # Or run the standalone Google Jobs engine directly:
 python scripts/google_jobs_search.py --query "SDE 2 Java Kafka" --location "Hyderabad, India" --days-ago 7 --limit 25
 
+# Scrape specific target companies from the 602-company registry (e.g. Uber, Microsoft, Groww, Flipkart, Myntra, Atlassian, Razorpay):
+python scripts/run_pipeline.py --source registry --companies "Uber,Microsoft,Google,Amazon,Atlassian,Groww,Flipkart,Myntra,Razorpay" --min-score 70 --mode dry-run
+
+# Scrape ALL 602 companies in batches (or all at once with --max-companies 650):
+python scripts/scrapers/scrape_all_companies.py --max-companies 650 --workers 12 --keyword "Software Engineer" --location "India"
+
 # Headless / restricted-browser fallback (optional): set SERPAPI_API_KEY and use --google-backend serpapi (or auto)
 ```
 
@@ -131,12 +137,17 @@ python scripts/04_prepare_and_autofill.py --mode open-portals --max-apply 5
 
 ```text
 python scripts/run_pipeline.py
-  --source {google,portals,all}                 Discovery source (default: all — runs Google Jobs first + direct portals)
+  --source {google,portals,registry,all}        Discovery source (default: all — Google Jobs first + direct portals)
   --google-backend {auto,chrome,serpapi}        Google Jobs engine (default: auto — Chrome Playwright first, optional SERPAPI_API_KEY fallback)
   --google-query TEXT                           Optional single ad-hoc Google Jobs search query override
   --google-location TEXT                        Location for --google-query (e.g. "Bengaluru, India")
   --days-ago INT                                Recency window in days for --google-query (default: 7)
   --google-limit INT                            Max listings to extract for --google-query (default: 25)
+  --companies TEXT                              Comma-separated target companies from config/companies_registry.json
+  --registry-companies INT                      Scrape N companies from the 602-company registry (set 650 for all)
+  --registry-category {all,big_tech,product,startup,service}
+  --js-fallback                                 Render client-side SPA portals via Playwright when static HTML has 0 jobs
+  --google-fallback                             Search Google Jobs automatically for SPA portals returning 0 jobs
   --min-score INT                               HIGH-relevance threshold (default: 70)
   --mode {dry-run,open-portals,autofill}        Stage 4 action (default: dry-run — never auto-submits)
   --max-apply INT                               Max HIGH-relevance jobs queued per run (default: 10)
@@ -163,6 +174,7 @@ job-apply-agent-workflow/
 ├── assets/logo.svg                          # Vector project logo
 ├── config/
 │   ├── candidate_profile.example.json       # Copy to candidate_profile.json (git-ignored)
+│   ├── companies_registry.json              # 602 curated companies (Big Tech, Product, Startups, Service) & ATS coords
 │   └── search_queries.json                  # Google Jobs queries & direct career portals
 ├── examples/sample_match_report.md          # Sample 0-100 scorecard output
 ├── plugin/                                  # Drop-in agent skill & MCP config bundle
@@ -170,7 +182,12 @@ job-apply-agent-workflow/
 ├── scripts/
 │   ├── setup.py                             # Initializes local config & installs Playwright/Chromium (--install-browser)
 │   ├── google_jobs_search.py                # Active Google Jobs search engine (Chrome Playwright + SerpApi backend)
-│   ├── 01_discover_jobs.py                  # Stage 1: Active Google Jobs + direct career portal APIs
+│   ├── scrapers/                            # Modular 600+ company career portal scraper suite
+│   │   ├── ats_platforms.py                 # 16 native ATS scrapers (Workday, GH, Lever, Ashby, Oracle, Eightfold, etc.)
+│   │   ├── company_portals.py               # 12 first-party portals (Microsoft, Uber, Google, Amazon, Apple, Atlassian, Groww, Flipkart, Myntra...)
+│   │   ├── universal_scraper.py             # Auto-ATS detector + JSON-LD + __NEXT_DATA__ + HTML + Playwright JS fallback
+│   │   └── scrape_all_companies.py          # Batch orchestrator across all 602 companies
+│   ├── 01_discover_jobs.py                  # Stage 1: Active Google Jobs + direct portals + 602-company registry
 │   ├── 02_dedupe_and_filter_ats.py          # Stage 2: Deduplicate & keep direct employer/ATS links
 │   ├── 03_job_role_matcher.py               # Stage 3: Explainable 0-100 SDE Job Role Matcher
 │   ├── 04_prepare_and_autofill.py           # Stage 4: Prep packets, tracker & safe autofill/opener

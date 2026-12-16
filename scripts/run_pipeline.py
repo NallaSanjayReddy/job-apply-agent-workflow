@@ -26,13 +26,19 @@ def run_step(label: str, cmd: list[str]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained SDE Direct Career Portal workflow.")
-    parser.add_argument("--source", choices=("google", "portals", "all"), default="all")
+    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained Google Jobs & Direct Career Portal workflow.")
+    parser.add_argument("--source", choices=("google", "portals", "registry", "all"), default="all")
     parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
     parser.add_argument("--google-query", default="", help="Optional ad-hoc Google Jobs query override.")
     parser.add_argument("--google-location", default="", help="Location for --google-query.")
     parser.add_argument("--days-ago", type=int, default=7, help="Recency filter in days for --google-query.")
     parser.add_argument("--google-limit", type=int, default=25, help="Max Google Jobs listings for --google-query.")
+    parser.add_argument("--companies", default="", help="Comma-separated target companies from the 600+ registry (e.g. 'Uber,Microsoft,Groww,Flipkart,Myntra').")
+    parser.add_argument("--registry-category", choices=("all", "big_tech", "product", "startup", "service"), default="all")
+    parser.add_argument("--registry-companies", type=int, default=0, help="Scrape N companies from config/companies_registry.json (set 650 for all 602).")
+    parser.add_argument("--registry-offset", type=int, default=0)
+    parser.add_argument("--js-fallback", action="store_true")
+    parser.add_argument("--google-fallback", action="store_true")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--limit-per-board", type=int, default=40)
     parser.add_argument("--catalog-portals", type=int, default=0, help="Optionally scan N extra direct portals from local config/career_pages_catalog.json.")
@@ -53,9 +59,18 @@ def main() -> None:
             "--source", args.source,
             "--google-backend", args.google_backend,
             "--limit-per-board", str(args.limit_per_board),
+            "--registry-category", args.registry_category,
+            "--registry-companies", str(args.registry_companies),
+            "--registry-offset", str(args.registry_offset),
             "--catalog-portals", str(args.catalog_portals),
             "--catalog-offset", str(args.catalog_offset),
         ]
+        if args.companies.strip():
+            s1_cmd.extend(["--companies", args.companies.strip()])
+        if args.js_fallback:
+            s1_cmd.append("--js-fallback")
+        if args.google_fallback:
+            s1_cmd.append("--google-fallback")
         if args.google_query.strip():
             s1_cmd.extend([
                 "--google-query", args.google_query.strip(),

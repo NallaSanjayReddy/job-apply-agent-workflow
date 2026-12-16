@@ -1,0 +1,5463 @@
+{
+  "summary": {
+    "total_companies": 602,
+    "categories": {
+      "product": 558,
+      "service": 23,
+      "startup": 12,
+      "big_tech": 9
+    },
+    "platforms": {
+      "universal": 378,
+      "smartrecruiters": 52,
+      "workday": 47,
+      "greenhouse": 30,
+      "ashby": 16,
+      "workable": 10,
+      "oracle": 10,
+      "lever": 9,
+      "eightfold": 8,
+      "bamboohr": 6,
+      "successfactors": 6,
+      "icims": 5,
+      "darwinbox": 3,
+      "rippling": 2,
+      "freshteam": 2,
+      "avature": 2,
+      "amazon": 1,
+      "apple": 1,
+      "atlassian": 1,
+      "zohorecruit": 1,
+      "skillate": 1,
+      "flipkart": 1,
+      "google": 1,
+      "groww": 1,
+      "recruitee": 1,
+      "meta": 1,
+      "microsoft": 1,
+      "myntra": 1,
+      "netflix": 1,
+      "teamtailor": 1,
+      "swiggy": 1,
+      "uber": 1
+    }
+  },
+  "companies": [
+    {
+      "name": "1 mg",
+      "category": "product",
+      "career_url": "https://www.1mg.com/jobs",
+      "domain": "1mg.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "314e Corporation",
+      "category": "product",
+      "career_url": "https://www.314e.com/",
+      "domain": "314e.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "3i Infotech",
+      "category": "product",
+      "career_url": "https://3i-infotech.com/careers/",
+      "domain": "3i-infotech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "[24]7.ai",
+      "category": "product",
+      "career_url": "https://www.247.ai/career-search",
+      "domain": "247.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Acaira",
+      "category": "product",
+      "career_url": "https://www.acaira.com/Career.aspx",
+      "domain": "acaira.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Accenture",
+      "category": "service",
+      "career_url": "https://www.accenture.com/in-en/careers",
+      "domain": "accenture.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "accenture",
+        "instance": "wd103",
+        "site": "AccentureCareers",
+        "host": "accenture.wd103.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Accolite software",
+      "category": "product",
+      "career_url": "https://www.accolite.com/careers",
+      "domain": "accolite.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "AccoliteInc"
+      }
+    },
+    {
+      "name": "Accord software",
+      "category": "product",
+      "career_url": "https://accord-global.com/careers.html",
+      "domain": "accord-global.com",
+      "platform": "ashby",
+      "api": {
+        "board": "accord"
+      }
+    },
+    {
+      "name": "Acko",
+      "category": "product",
+      "career_url": "https://acko.hirexp.com/",
+      "domain": "acko.hirexp.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Adobe",
+      "category": "product",
+      "career_url": "https://www.adobe.com/careers.html",
+      "domain": "adobe.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "adobe",
+        "instance": "wd5",
+        "site": "external_experienced",
+        "host": "adobe.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "AGC Networks",
+      "category": "product",
+      "career_url": "https://www.agcnetworks.com/career/",
+      "domain": "agcnetworks.com",
+      "platform": "bamboohr",
+      "api": {
+        "slug": "agc"
+      }
+    },
+    {
+      "name": "Agile Infoway",
+      "category": "product",
+      "career_url": "https://www.agileinfoways.com/careers/",
+      "domain": "agileinfoways.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Agile Solutions",
+      "category": "product",
+      "career_url": "http://agilesolutions.com/careers-2/",
+      "domain": "agilesolutions.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "AgileGlobalSolutionsInc"
+      }
+    },
+    {
+      "name": "Agnikul Cosmos",
+      "category": "product",
+      "career_url": "https://agnikul.in/#/career",
+      "domain": "agnikul.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Airbase",
+      "category": "product",
+      "career_url": "https://www.airbase.com/careers",
+      "domain": "airbase.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Airbnb",
+      "category": "product",
+      "career_url": "https://careers.airbnb.com/",
+      "domain": "careers.airbnb.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "airbnb"
+      }
+    },
+    {
+      "name": "Airbus",
+      "category": "product",
+      "career_url": "https://www.airbus.com/careers.html",
+      "domain": "airbus.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "AirGarage",
+      "category": "product",
+      "career_url": "https://airgara.ge/careers/",
+      "domain": "airgara.ge",
+      "platform": "ashby",
+      "api": {
+        "board": "airgarage"
+      }
+    },
+    {
+      "name": "Airtel x labs",
+      "category": "product",
+      "career_url": "https://careers.airtel.com/",
+      "domain": "careers.airtel.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ajio",
+      "category": "product",
+      "career_url": "https://www.ajio.com/ajio-careers",
+      "domain": "ajio.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Akamai",
+      "category": "product",
+      "career_url": "https://www.akamai.com/careers",
+      "domain": "akamai.com",
+      "platform": "workable",
+      "api": {
+        "account": "akamai"
+      }
+    },
+    {
+      "name": "Alibaba Group",
+      "category": "product",
+      "career_url": "https://careers.alibaba.com",
+      "domain": "careers.alibaba.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Alphabet Inc",
+      "category": "product",
+      "career_url": "https://abc.xyz",
+      "domain": "abc.xyz",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Alstom",
+      "category": "product",
+      "career_url": "https://www.alstom.com/careers",
+      "domain": "alstom.com",
+      "platform": "successfactors",
+      "api": {
+        "host": "jobsearch.alstom.com"
+      }
+    },
+    {
+      "name": "Amadeus labs",
+      "category": "product",
+      "career_url": "https://jobs.amadeus.com/",
+      "domain": "jobs.amadeus.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Amazon",
+      "category": "big_tech",
+      "career_url": "https://www.amazon.jobs/en/",
+      "domain": "amazon.jobs",
+      "platform": "amazon",
+      "api": {}
+    },
+    {
+      "name": "Amdocs",
+      "category": "product",
+      "career_url": "https://asset.amdocs.com/careers/",
+      "domain": "asset.amdocs.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "amdocs",
+        "domain": "amdocs.com"
+      }
+    },
+    {
+      "name": "American express",
+      "category": "product",
+      "career_url": "https://www.americanexpress.com/en-us/careers/",
+      "domain": "americanexpress.com",
+      "platform": "oracle",
+      "api": {
+        "host": "egug.fa.us2.oraclecloud.com",
+        "site": "CX_1",
+        "site_number": "CX_1"
+      }
+    },
+    {
+      "name": "Amway",
+      "category": "product",
+      "career_url": "https://www.amway.in/about-amway/careers",
+      "domain": "amway.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Anaxee",
+      "category": "product",
+      "career_url": "https://www.anaxee.com/career/",
+      "domain": "anaxee.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Anthropic",
+      "category": "product",
+      "career_url": "https://www.anthropic.com/careers",
+      "domain": "anthropic.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "anthropic"
+      }
+    },
+    {
+      "name": "Apex Technology",
+      "category": "product",
+      "career_url": "https://www.apextechnologies.info/job-vacancies.html",
+      "domain": "apextechnologies.info",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Apna",
+      "category": "product",
+      "career_url": "https://www.instahyre.com/jobs-at-apna/",
+      "domain": "instahyre.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "App Dynamics",
+      "category": "product",
+      "career_url": "https://www.appdynamics.com/company/careers/india",
+      "domain": "appdynamics.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Appen",
+      "category": "product",
+      "career_url": "https://appen.com/jobs/",
+      "domain": "appen.com",
+      "platform": "lever",
+      "api": {
+        "site": "appen-2"
+      }
+    },
+    {
+      "name": "AppInventiv",
+      "category": "product",
+      "career_url": "https://appinventiv.com/career/",
+      "domain": "appinventiv.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Apple",
+      "category": "big_tech",
+      "career_url": "https://jobs.apple.com/en-in/search",
+      "domain": "jobs.apple.com",
+      "platform": "apple",
+      "api": {}
+    },
+    {
+      "name": "Aptiv",
+      "category": "product",
+      "career_url": "https://jobs.aptiv.com/",
+      "domain": "jobs.aptiv.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "aptiv",
+        "instance": "wd5",
+        "site": "APTIV_CAREERS",
+        "host": "aptiv.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Arcesium",
+      "category": "product",
+      "career_url": "https://www.arcesium.com/careers.html",
+      "domain": "arcesium.com",
+      "platform": "icims",
+      "api": {
+        "host": "careers-arcesium.icims.com"
+      }
+    },
+    {
+      "name": "Ardentisys",
+      "category": "product",
+      "career_url": "https://www.ardentisys.com/about-us/careers",
+      "domain": "ardentisys.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Arista Networks",
+      "category": "product",
+      "career_url": "https://www.arista.com/en/careers",
+      "domain": "arista.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "AristaNetworks"
+      }
+    },
+    {
+      "name": "Ark Info",
+      "category": "product",
+      "career_url": "https://www.arkinfo.in/career",
+      "domain": "arkinfo.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Armaco",
+      "category": "product",
+      "career_url": "https://www.aramco.com",
+      "domain": "aramco.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Aryaka networks",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/company/aryaka-networks/jobs?originalSubdomain=in",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Asteria Aerospace Ltd",
+      "category": "product",
+      "career_url": "https://asteria.co.in/careers/",
+      "domain": "asteria.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Athena Health",
+      "category": "product",
+      "career_url": "https://www.athenahealth.com/careers",
+      "domain": "athenahealth.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "athenahealth",
+        "instance": "wd1",
+        "site": "External",
+        "host": "athenahealth.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Ather Energy",
+      "category": "product",
+      "career_url": "https://www.atherenergy.com/careers",
+      "domain": "atherenergy.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Atlan",
+      "category": "product",
+      "career_url": "https://atlan.com/careers/",
+      "domain": "atlan.com",
+      "platform": "ashby",
+      "api": {
+        "board": "atlan"
+      }
+    },
+    {
+      "name": "Atlassian",
+      "category": "product",
+      "career_url": "https://www.atlassian.com/company/careers/all-jobs",
+      "domain": "atlassian.com",
+      "platform": "atlassian",
+      "api": {}
+    },
+    {
+      "name": "Atos",
+      "category": "product",
+      "career_url": "https://atos.net/en/careers",
+      "domain": "atos.net",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Atos1"
+      }
+    },
+    {
+      "name": "Aujas",
+      "category": "product",
+      "career_url": "https://www.aujas.com/cybersecurity-careers",
+      "domain": "aujas.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Avail Finance",
+      "category": "product",
+      "career_url": "https://availfinance.in/opportunities/",
+      "domain": "availfinance.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Avaya",
+      "category": "product",
+      "career_url": "https://careers.avaya.com/",
+      "domain": "careers.avaya.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bacancy Technology",
+      "category": "product",
+      "career_url": "https://www.bacancytechnology.com/careers",
+      "domain": "bacancytechnology.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bain & Co",
+      "category": "product",
+      "career_url": "https://www.bain.com/careers/",
+      "domain": "bain.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bajaj",
+      "category": "product",
+      "career_url": "https://www.bajajgroup.org/careers",
+      "domain": "bajajgroup.org",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BankBazar",
+      "category": "product",
+      "career_url": "https://www.bankbazaar.com/careers.html",
+      "domain": "bankbazaar.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BARC India",
+      "category": "product",
+      "career_url": "https://www.barcindia.co.in/life-at-barc",
+      "domain": "barcindia.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Barclays",
+      "category": "product",
+      "career_url": "https://home.barclays/careers/",
+      "domain": "home.barclays",
+      "platform": "workday",
+      "api": {
+        "tenant": "barclays",
+        "instance": "wd3",
+        "site": "External_Career_Site_Barclays",
+        "host": "barclays.wd3.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Bazaarvoice",
+      "category": "product",
+      "career_url": "https://www.bazaarvoice.com/company/careers/",
+      "domain": "bazaarvoice.com",
+      "platform": "lever",
+      "api": {
+        "site": "bazaarvoice"
+      }
+    },
+    {
+      "name": "BearingPoint",
+      "category": "product",
+      "career_url": "https://www.bearingpoint.com/en/our-people/careers/",
+      "domain": "bearingpoint.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bellatrix Aerospace",
+      "category": "product",
+      "career_url": "http://www.bellatrixaerospace.com/",
+      "domain": "bellatrixaerospace.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Benchmark",
+      "category": "product",
+      "career_url": "https://benchmarkit.zohorecruit.com/jobs/Careers",
+      "domain": "benchmarkit.zohorecruit.com",
+      "platform": "zohorecruit",
+      "api": {
+        "base_url": "https://benchmarkit.zohorecruit.com"
+      }
+    },
+    {
+      "name": "Berkshire Hathaway Inc",
+      "category": "product",
+      "career_url": "https://www.bhhc.com/careers/career-opportunities.aspx",
+      "domain": "bhhc.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Better",
+      "category": "product",
+      "career_url": "https://better.com/about-us/careers",
+      "domain": "better.com",
+      "platform": "lever",
+      "api": {
+        "site": "better"
+      }
+    },
+    {
+      "name": "BharatPe",
+      "category": "product",
+      "career_url": "https://bharatpe.com/career",
+      "domain": "bharatpe.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BigBasket",
+      "category": "product",
+      "career_url": "https://careers.bigbasket.com/",
+      "domain": "careers.bigbasket.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Biocon",
+      "category": "product",
+      "career_url": "https://www.biocon.com/careers/",
+      "domain": "biocon.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bitrix Infotech",
+      "category": "product",
+      "career_url": "https://bitrixinfotech.com/career",
+      "domain": "bitrixinfotech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BlackBuck",
+      "category": "product",
+      "career_url": "https://www.blackbuck.com/careers.php",
+      "domain": "blackbuck.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Blackhawk",
+      "category": "product",
+      "career_url": "https://blackhawknetwork.com/company/careers",
+      "domain": "blackhawknetwork.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Blackrock",
+      "category": "product",
+      "career_url": "https://careers.blackrock.com/",
+      "domain": "careers.blackrock.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "blackrock",
+        "instance": "wd1",
+        "site": "BlackRock_Professional",
+        "host": "blackrock.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Blizzard Entertainment",
+      "category": "product",
+      "career_url": "https://careers.blizzard.com/global/en",
+      "domain": "careers.blizzard.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bloomberg L.P.",
+      "category": "product",
+      "career_url": "https://careers.bloomberg.com/job/search",
+      "domain": "careers.bloomberg.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BlueJeans",
+      "category": "product",
+      "career_url": "https://www.bluejeans.com/careers",
+      "domain": "bluejeans.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bluestacks",
+      "category": "product",
+      "career_url": "https://www.bluestacks.com/work-at-bluestacks.html",
+      "domain": "bluestacks.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BMC Software",
+      "category": "product",
+      "career_url": "https://www.bmc.com/careers/careers.html",
+      "domain": "bmc.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "bmc",
+        "instance": "wd1",
+        "site": "BMC",
+        "host": "bmc.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "BNY Mellon",
+      "category": "product",
+      "career_url": "https://jobs.bnymellon.com/",
+      "domain": "jobs.bnymellon.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Boeing",
+      "category": "product",
+      "career_url": "https://jobs.boeing.com/",
+      "domain": "jobs.boeing.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "boeing",
+        "instance": "wd1",
+        "site": "INTERN",
+        "host": "boeing.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Booking.com",
+      "category": "product",
+      "career_url": "https://jobs.booking.com/careers",
+      "domain": "jobs.booking.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Bookingcom1"
+      }
+    },
+    {
+      "name": "Bosch",
+      "category": "product",
+      "career_url": "https://www.bosch.in/careers/",
+      "domain": "bosch.in",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "BoschGroup"
+      }
+    },
+    {
+      "name": "Bottemline Technologies",
+      "category": "product",
+      "career_url": "https://www.bottomline.com/apac/about/careers",
+      "domain": "bottomline.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Bounce",
+      "category": "product",
+      "career_url": "https://careers-bounce.peoplestrong.com/portal/job/joblist",
+      "domain": "careers-bounce.peoplestrong.com",
+      "platform": "ashby",
+      "api": {
+        "board": "bounce"
+      }
+    },
+    {
+      "name": "BPL India",
+      "category": "product",
+      "career_url": "https://www.bplindia.in/careers.html",
+      "domain": "bplindia.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Brahmastra Aerospace",
+      "category": "product",
+      "career_url": "https://www.brahmastraspace.org/career",
+      "domain": "brahmastraspace.org",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Brooklinen",
+      "category": "product",
+      "career_url": "https://www.brooklinen.com/pages/careers",
+      "domain": "brooklinen.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "brooklinen"
+      }
+    },
+    {
+      "name": "BrowserStack",
+      "category": "product",
+      "career_url": "https://www.browserstack.com/careers",
+      "domain": "browserstack.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "browserstack",
+        "instance": "wd3",
+        "site": "external",
+        "host": "browserstack.wd3.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "BT Global Services",
+      "category": "product",
+      "career_url": "https://www.bt.com/careers",
+      "domain": "bt.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "BukuWarung",
+      "category": "product",
+      "career_url": "https://www.notion.so/",
+      "domain": "notion.so",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "BukuWarung"
+      }
+    },
+    {
+      "name": "Byju's",
+      "category": "product",
+      "career_url": "https://byjus.com/careers/all-openings/job-category/tech/",
+      "domain": "byjus.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ByteDance",
+      "category": "product",
+      "career_url": "https://jobs.bytedance.com/en",
+      "domain": "jobs.bytedance.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "ByteDance"
+      }
+    },
+    {
+      "name": "Byteridge",
+      "category": "product",
+      "career_url": "https://byteridge.com/career.html",
+      "domain": "byteridge.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cadence",
+      "category": "product",
+      "career_url": "https://www.cadence.com/en_US/home/company/careers.html",
+      "domain": "cadence.com",
+      "platform": "bamboohr",
+      "api": {
+        "slug": "cadencesolutions"
+      }
+    },
+    {
+      "name": "Cameo",
+      "category": "product",
+      "career_url": "https://careers.cameo.com",
+      "domain": "careers.cameo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Capgemini",
+      "category": "service",
+      "career_url": "https://www.capgemini.com/in-en/careers/",
+      "domain": "capgemini.com",
+      "platform": "successfactors",
+      "api": {
+        "host": "careers.capgemini.com"
+      }
+    },
+    {
+      "name": "Capillary",
+      "category": "product",
+      "career_url": "https://www.capillarytech.com/about-us/careers/",
+      "domain": "capillarytech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Capita",
+      "category": "product",
+      "career_url": "https://www.capita.com/careers",
+      "domain": "capita.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "capita",
+        "instance": "wd3",
+        "site": "CapitaGlobal",
+        "host": "capita.wd3.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Capital Numbers",
+      "category": "product",
+      "career_url": "https://www.capitalnumbers.com/careers.php",
+      "domain": "capitalnumbers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CarDekho",
+      "category": "product",
+      "career_url": "https://careers.cardekho.com/",
+      "domain": "careers.cardekho.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CarWale",
+      "category": "product",
+      "career_url": "https://www.carwale.com/career/",
+      "domain": "carwale.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CasaOne",
+      "category": "product",
+      "career_url": "https://casaone.skillate.com/",
+      "domain": "casaone.skillate.com",
+      "platform": "skillate",
+      "api": {
+        "base_url": "https://casaone.skillate.com"
+      }
+    },
+    {
+      "name": "CashFree",
+      "category": "product",
+      "career_url": "https://www.cashfree.com/careers",
+      "domain": "cashfree.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Celigo",
+      "category": "product",
+      "career_url": "https://www.celigo.com/company/careers/",
+      "domain": "celigo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cerner",
+      "category": "product",
+      "career_url": "https://careers.cerner.com/",
+      "domain": "careers.cerner.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CGI Group",
+      "category": "product",
+      "career_url": "https://www.cgi.com/en/careers",
+      "domain": "cgi.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Chargebee",
+      "category": "product",
+      "career_url": "https://careers.chargebee.com/jobs/",
+      "domain": "careers.chargebee.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Chime",
+      "category": "product",
+      "career_url": "https://www.chime.com/careers/",
+      "domain": "chime.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "chime"
+      }
+    },
+    {
+      "name": "Chronus",
+      "category": "product",
+      "career_url": "https://chronus.com/about-us/careers",
+      "domain": "chronus.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ciesto Solutions",
+      "category": "product",
+      "career_url": "https://ciestosolutions.com/career-opportunities/",
+      "domain": "ciestosolutions.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cimpress",
+      "category": "product",
+      "career_url": "https://cimpress.com/careers/",
+      "domain": "cimpress.com",
+      "platform": "workable",
+      "api": {
+        "account": "cimpress"
+      }
+    },
+    {
+      "name": "Cisco",
+      "category": "product",
+      "career_url": "https://jobs.cisco.com/",
+      "domain": "jobs.cisco.com",
+      "platform": "workday",
+      "api": {
+        "host": "cisco.wd5.myworkdayjobs.com",
+        "tenant": "cisco",
+        "instance": "wd5",
+        "site": "Cisco_Careers"
+      }
+    },
+    {
+      "name": "Citicorp",
+      "category": "product",
+      "career_url": "https://careers.citigroup.com/",
+      "domain": "careers.citigroup.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Citrix",
+      "category": "product",
+      "career_url": "https://jobs.citrix.com/",
+      "domain": "jobs.citrix.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Citrix1"
+      }
+    },
+    {
+      "name": "Clarion Technologies",
+      "category": "product",
+      "career_url": "https://www.clariontech.com/careers",
+      "domain": "clariontech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Classic Informatics",
+      "category": "product",
+      "career_url": "https://www.classicinformatics.com/careers/",
+      "domain": "classicinformatics.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Clavis Technologies",
+      "category": "product",
+      "career_url": "https://www.clavistechnologies.com/careers/",
+      "domain": "clavistechnologies.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ClearTax",
+      "category": "product",
+      "career_url": "https://cleartax.in/s/careers",
+      "domain": "cleartax.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ClearTrip",
+      "category": "product",
+      "career_url": "https://careers.cleartrip.com/",
+      "domain": "careers.cleartrip.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cloudera",
+      "category": "product",
+      "career_url": "https://www.cloudera.com/careers.html",
+      "domain": "cloudera.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cloudflare",
+      "category": "product",
+      "career_url": "https://www.cloudflare.com/careers/jobs/",
+      "domain": "cloudflare.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "cloudflare"
+      }
+    },
+    {
+      "name": "Code Nation",
+      "category": "product",
+      "career_url": "http://codenation.co.in/hiringphilosophy.html",
+      "domain": "codenation.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Codenation innovation labs",
+      "category": "product",
+      "career_url": "http://codenation.co.in/hiringprocess.html",
+      "domain": "codenation.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CodingNinjas",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/jobs/coding-ninjas-jobs/?originalSubdomain=in",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cognizant",
+      "category": "service",
+      "career_url": "https://careers.cognizant.com/in/en",
+      "domain": "careers.cognizant.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "CognizantTechnologies2"
+      }
+    },
+    {
+      "name": "Cognologix",
+      "category": "product",
+      "career_url": "https://cognologix.com/",
+      "domain": "cognologix.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cohesity",
+      "category": "product",
+      "career_url": "https://www.cohesity.com/company/careers/",
+      "domain": "cohesity.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "cohesity",
+        "instance": "wd5",
+        "site": "cohesity_careers",
+        "host": "cohesity.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Coinbase",
+      "category": "product",
+      "career_url": "https://www.coinbase.com/careers",
+      "domain": "coinbase.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "coinbase"
+      }
+    },
+    {
+      "name": "CoinDCX",
+      "category": "product",
+      "career_url": "https://careers.coindcx.com/",
+      "domain": "careers.coindcx.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Coinswitch kuber",
+      "category": "product",
+      "career_url": "https://recruiterflow.com/coinswitch/jobs",
+      "domain": "recruiterflow.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Collabera",
+      "category": "product",
+      "career_url": "https://www.collabera.com/job-apply/",
+      "domain": "collabera.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Collabera2"
+      }
+    },
+    {
+      "name": "Commvault",
+      "category": "product",
+      "career_url": "https://careers.commvault.com/",
+      "domain": "careers.commvault.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "commvault"
+      }
+    },
+    {
+      "name": "Comsoft",
+      "category": "product",
+      "career_url": "https://www.comsoft.com.sg/EN/html/careers.htm",
+      "domain": "comsoft.com.sg",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Confluent",
+      "category": "product",
+      "career_url": "https://careers.confluent.io/",
+      "domain": "careers.confluent.io",
+      "platform": "ashby",
+      "api": {
+        "board": "confluent"
+      }
+    },
+    {
+      "name": "Continental",
+      "category": "product",
+      "career_url": "https://www.continental.com/en/career/",
+      "domain": "continental.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Continental"
+      }
+    },
+    {
+      "name": "Copucom",
+      "category": "product",
+      "career_url": "https://www.compucom.com/careers/",
+      "domain": "compucom.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "COSGrid",
+      "category": "product",
+      "career_url": "https://www.cosgrid.com/careers",
+      "domain": "cosgrid.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cradlepoint",
+      "category": "product",
+      "career_url": "https://cradlepoint.com/about-us/careers/job-listings/",
+      "domain": "cradlepoint.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CRED",
+      "category": "startup",
+      "career_url": "https://careers.cred.club/",
+      "domain": "careers.cred.club",
+      "platform": "lever",
+      "api": {
+        "site": "cred"
+      }
+    },
+    {
+      "name": "Credit Suisse",
+      "category": "product",
+      "career_url": "https://www.credit-suisse.com/careers/en/apply.html",
+      "domain": "credit-suisse.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Crestron",
+      "category": "product",
+      "career_url": "https://www.crestron.com/About/careers-jobs-employment-opportunities",
+      "domain": "crestron.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Crio.Do",
+      "category": "product",
+      "career_url": "https://www.crio.do/recruit/",
+      "domain": "crio.do",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Crowdstrike",
+      "category": "product",
+      "career_url": "https://www.crowdstrike.com/careers/",
+      "domain": "crowdstrike.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "crowdstrike",
+        "instance": "wd5",
+        "site": "crowdstrikecareers",
+        "host": "crowdstrike.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "CSS Corp",
+      "category": "product",
+      "career_url": "https://www.csscorp.com/company/careers/",
+      "domain": "csscorp.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "CueMath",
+      "category": "product",
+      "career_url": "https://www.cuemath.com/work-from-home/",
+      "domain": "cuemath.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cure.Fit",
+      "category": "product",
+      "career_url": "https://www.cure.fit/careers",
+      "domain": "cure.fit",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Curology",
+      "category": "product",
+      "career_url": "https://curology.com/careers/",
+      "domain": "curology.com",
+      "platform": "workable",
+      "api": {
+        "account": "curology"
+      }
+    },
+    {
+      "name": "Cvent",
+      "category": "product",
+      "career_url": "https://www.cvent.com/en/careers",
+      "domain": "cvent.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cybage",
+      "category": "product",
+      "career_url": "https://www.cybage.com/careers/current-openings",
+      "domain": "cybage.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Cygnet",
+      "category": "product",
+      "career_url": "https://www.cygnet-infotech.com/job-opportunities",
+      "domain": "cygnet-infotech.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "cygnethealth",
+        "instance": "wd3",
+        "site": "Cygnet",
+        "host": "cygnethealth.wd3.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Daffodil Software",
+      "category": "product",
+      "career_url": "https://www.daffodilsw.com/career",
+      "domain": "daffodilsw.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "DailyHunt",
+      "category": "product",
+      "career_url": "https://careers.dailyhunt.com/#!/",
+      "domain": "careers.dailyhunt.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Databricks",
+      "category": "product",
+      "career_url": "https://www.databricks.com/company/careers",
+      "domain": "databricks.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "databricks"
+      }
+    },
+    {
+      "name": "Datadog",
+      "category": "product",
+      "career_url": "https://careers.datadoghq.com/",
+      "domain": "careers.datadoghq.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "datadog"
+      }
+    },
+    {
+      "name": "Datamatics",
+      "category": "product",
+      "career_url": "http://careers.datamatics.com/dm_career/client/index.aspx",
+      "domain": "careers.datamatics.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Dave",
+      "category": "product",
+      "career_url": "https://dave.com/careers",
+      "domain": "dave.com",
+      "platform": "ashby",
+      "api": {
+        "board": "dave"
+      }
+    },
+    {
+      "name": "DE Shaw",
+      "category": "product",
+      "career_url": "https://www.deshawindia.com/careers",
+      "domain": "deshawindia.com",
+      "platform": "icims",
+      "api": {
+        "host": "careers-desis.icims.com"
+      }
+    },
+    {
+      "name": "DealShare",
+      "category": "product",
+      "career_url": "https://www.dealshare.in/careers#home",
+      "domain": "dealshare.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Delhivery",
+      "category": "product",
+      "career_url": "https://www.delhivery.com/careers/",
+      "domain": "delhivery.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Dell",
+      "category": "product",
+      "career_url": "https://jobs.dell.com/",
+      "domain": "jobs.dell.com",
+      "platform": "oracle",
+      "api": {
+        "host": "iawmqy.fa.ocs.oraclecloud.com",
+        "site": "careers",
+        "site_number": "CX_1001"
+      }
+    },
+    {
+      "name": "Dell EMC",
+      "category": "product",
+      "career_url": "https://www.dell.com/learn/in/en/incorp1/viewall/careers",
+      "domain": "dell.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Deloitte",
+      "category": "service",
+      "career_url": "https://jobs2.deloitte.com/ui/en",
+      "domain": "jobs2.deloitte.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Deloitte6"
+      }
+    },
+    {
+      "name": "Delta Air Lines",
+      "category": "product",
+      "career_url": "https://delta.avature.net/careers",
+      "domain": "delta.avature.net",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Deolitte",
+      "category": "product",
+      "career_url": "https://jobs2.deloitte.com/ui/en",
+      "domain": "jobs2.deloitte.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Design.codes",
+      "category": "product",
+      "career_url": "https://designs.codes/career/",
+      "domain": "designs.codes",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Deutsche Bank",
+      "category": "product",
+      "career_url": "https://careers.db.com/",
+      "domain": "careers.db.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Dhruva Space",
+      "category": "product",
+      "career_url": "https://angel.co/company/dhruvaspace",
+      "domain": "angel.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Dialpad",
+      "category": "product",
+      "career_url": "https://www.dialpad.com/careers/",
+      "domain": "dialpad.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Diebold",
+      "category": "product",
+      "career_url": "https://www.dieboldnixdorf.com/en-us/careers",
+      "domain": "dieboldnixdorf.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "DieboldInc1"
+      }
+    },
+    {
+      "name": "Dimension Data",
+      "category": "product",
+      "career_url": "https://www.dimensiondata.com/en-gb/careers",
+      "domain": "dimensiondata.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "DimensionData2"
+      }
+    },
+    {
+      "name": "Directi",
+      "category": "product",
+      "career_url": "https://careers.directi.com/",
+      "domain": "careers.directi.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Discord",
+      "category": "product",
+      "career_url": "https://discord.com/jobs",
+      "domain": "discord.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "discord"
+      }
+    },
+    {
+      "name": "Discovery inc",
+      "category": "product",
+      "career_url": "https://jobs.discovery.com/careers-home/",
+      "domain": "jobs.discovery.com",
+      "platform": "successfactors",
+      "api": {
+        "host": "careers.discovery.co.za"
+      }
+    },
+    {
+      "name": "Disney",
+      "category": "service",
+      "career_url": "https://jobs.disneycareers.com/location/india-jobs/391-28648/1269750/2",
+      "domain": "jobs.disneycareers.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "disney",
+        "instance": "wd5",
+        "site": "disneycareer",
+        "host": "disney.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Dispatch",
+      "category": "product",
+      "career_url": "https://www.naukri.com/dispatch-jobs",
+      "domain": "naukri.com",
+      "platform": "ashby",
+      "api": {
+        "board": "dispatch"
+      }
+    },
+    {
+      "name": "Divvy Homes",
+      "category": "product",
+      "career_url": "https://jobs.lever.co/divvyhomes",
+      "domain": "jobs.lever.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "DP World",
+      "category": "product",
+      "career_url": "https://ehpv.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions",
+      "domain": "ehpv.fa.em2.oraclecloud.com",
+      "platform": "oracle",
+      "api": {
+        "host": "ehpv.fa.em2.oraclecloud.com",
+        "site": "CX_1",
+        "site_number": "CX_1"
+      }
+    },
+    {
+      "name": "DRDO",
+      "category": "product",
+      "career_url": "https://www.drdo.gov.in/careers",
+      "domain": "drdo.gov.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Dream11",
+      "category": "product",
+      "career_url": "https://www.dreamsports.group/careers",
+      "domain": "dreamsports.group",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "DropBox",
+      "category": "product",
+      "career_url": "https://www.datadoghq.com/careers/",
+      "domain": "datadoghq.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "dropbox"
+      }
+    },
+    {
+      "name": "Druva",
+      "category": "product",
+      "career_url": "https://www.druva.com/about/careers/",
+      "domain": "druva.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Duck Creek Technologies",
+      "category": "product",
+      "career_url": "https://www.duckcreek.com/careers/",
+      "domain": "duckcreek.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "duckcreek",
+        "instance": "wd1",
+        "site": "duckcreekcareers",
+        "host": "duckcreek.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Dukaan",
+      "category": "product",
+      "career_url": "https://angel.co/company/dukaan-app/jobs",
+      "domain": "angel.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Dunzo",
+      "category": "product",
+      "career_url": "https://www.dunzo.com/careers",
+      "domain": "dunzo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "EA Games",
+      "category": "product",
+      "career_url": "https://www.ea.com/careers",
+      "domain": "ea.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "eBay",
+      "category": "product",
+      "career_url": "https://careers.ebayinc.com/",
+      "domain": "careers.ebayinc.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "ebay",
+        "instance": "wd5",
+        "site": "TCGPlayer_External_Career",
+        "host": "ebay.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Ecolousys Technologies",
+      "category": "product",
+      "career_url": "https://www.naukri.com/ecclousys-technologies-jobs-careers-5221778",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ecotech",
+      "category": "product",
+      "career_url": "https://www.ecotech.com/careers/career-opportunities/",
+      "domain": "ecotech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Enfussion",
+      "category": "product",
+      "career_url": "https://enfusion.com/careers/",
+      "domain": "enfusion.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Envestnet Yodlee",
+      "category": "product",
+      "career_url": "https://www.yodlee.com/company/careers",
+      "domain": "yodlee.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ericsson",
+      "category": "product",
+      "career_url": "https://www.ericsson.com/en/careers",
+      "domain": "ericsson.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "ericsson",
+        "domain": "ericsson.com"
+      }
+    },
+    {
+      "name": "Eurofins",
+      "category": "product",
+      "career_url": "https://careers.eurofins.com/in/",
+      "domain": "careers.eurofins.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Eurofins"
+      }
+    },
+    {
+      "name": "Exceptionaire",
+      "category": "product",
+      "career_url": "https://www.exceptionaire.com/careers/",
+      "domain": "exceptionaire.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "EXL Healthcare",
+      "category": "product",
+      "career_url": "https://exlservice.com/careers",
+      "domain": "exlservice.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Expedia",
+      "category": "product",
+      "career_url": "https://lifeatexpediagroup.com/jobs/",
+      "domain": "lifeatexpediagroup.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "expedia",
+        "instance": "wd108",
+        "site": "search",
+        "host": "expedia.wd108.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Experian",
+      "category": "product",
+      "career_url": "https://www.experian.in/careers",
+      "domain": "experian.in",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Experian"
+      }
+    },
+    {
+      "name": "EY",
+      "category": "service",
+      "career_url": "https://careers.ey.com/",
+      "domain": "careers.ey.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "EyeROV",
+      "category": "service",
+      "career_url": "https://www.eyerov.com/careers/",
+      "domain": "eyerov.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Facebook",
+      "category": "product",
+      "career_url": "https://www.facebook.com/careers/",
+      "domain": "facebook.com",
+      "platform": "workable",
+      "api": {
+        "account": "facebook"
+      }
+    },
+    {
+      "name": "FamPay",
+      "category": "product",
+      "career_url": "https://fampay.in/careers",
+      "domain": "fampay.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Fidelity Investments",
+      "category": "product",
+      "career_url": "https://india.fidelity.com/careers/",
+      "domain": "india.fidelity.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Figma",
+      "category": "product",
+      "career_url": "https://www.figma.com/careers/",
+      "domain": "figma.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "figma"
+      }
+    },
+    {
+      "name": "Fingent",
+      "category": "product",
+      "career_url": "https://www.fingent.com/careers/",
+      "domain": "fingent.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "FireEye inc",
+      "category": "service",
+      "career_url": "https://www.fireeye.com/company/jobs.html",
+      "domain": "fireeye.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Fischer Jordan",
+      "category": "product",
+      "career_url": "https://fischerjordan.com/careers/",
+      "domain": "fischerjordan.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Fiserv",
+      "category": "product",
+      "career_url": "https://www.careers.fiserv.com",
+      "domain": "careers.fiserv.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "fiserv",
+        "instance": "wd5",
+        "site": "EXT",
+        "host": "fiserv.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Flatworld Solutions",
+      "category": "product",
+      "career_url": "https://www.flatworldsolutions.com/careers/forms/apply.php",
+      "domain": "flatworldsolutions.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Flexport",
+      "category": "product",
+      "career_url": "https://www.flexport.com/careers/jobs/",
+      "domain": "flexport.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "flexport"
+      }
+    },
+    {
+      "name": "Flipkart",
+      "category": "product",
+      "career_url": "https://www.flipkartcareers.com/",
+      "domain": "flipkartcareers.com",
+      "platform": "flipkart",
+      "api": {}
+    },
+    {
+      "name": "Flock",
+      "category": "product",
+      "career_url": "https://careers.flock.com/",
+      "domain": "careers.flock.com",
+      "platform": "ashby",
+      "api": {
+        "board": "Flock Safety"
+      }
+    },
+    {
+      "name": "FlyFin",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/company/flyfin-ai/jobs/",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Flytxt",
+      "category": "product",
+      "career_url": "https://www.flytxt.com/job/",
+      "domain": "flytxt.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Fractal",
+      "category": "product",
+      "career_url": "https://fractal.ai/job-openings/",
+      "domain": "fractal.ai",
+      "platform": "workday",
+      "api": {
+        "tenant": "fractal",
+        "instance": "wd1",
+        "site": "careers",
+        "host": "fractal.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Frappe Technologies",
+      "category": "product",
+      "career_url": "https://frappe.io/careers",
+      "domain": "frappe.io",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "FreeCharge",
+      "category": "product",
+      "career_url": "https://careers.freecharge.in/",
+      "domain": "careers.freecharge.in",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Freecharge"
+      }
+    },
+    {
+      "name": "Freshworks",
+      "category": "product",
+      "career_url": "https://www.freshworks.com/company/careers/",
+      "domain": "freshworks.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Freshworks"
+      }
+    },
+    {
+      "name": "Frontrow",
+      "category": "product",
+      "career_url": "https://www.gofrontrow.com/about/careers/",
+      "domain": "gofrontrow.com",
+      "platform": "workable",
+      "api": {
+        "account": "front-row-group"
+      }
+    },
+    {
+      "name": "Frugal Testing",
+      "category": "product",
+      "career_url": "https://frugaltesting.com/careers",
+      "domain": "frugaltesting.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Full Story",
+      "category": "product",
+      "career_url": "https://www.fullstory.com/careers",
+      "domain": "fullstory.com",
+      "platform": "ashby",
+      "api": {
+        "board": "fullstory"
+      }
+    },
+    {
+      "name": "Furlenco",
+      "category": "product",
+      "career_url": "https://jobs.furlenco.com/",
+      "domain": "jobs.furlenco.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "fyle",
+      "category": "product",
+      "career_url": "https://www.fylehq.com/company/team/join",
+      "domain": "fylehq.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Fynd",
+      "category": "product",
+      "career_url": "https://fynd.careers/",
+      "domain": "fynd.careers",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Fynd1"
+      }
+    },
+    {
+      "name": "Gartner",
+      "category": "product",
+      "career_url": "https://jobs.gartner.com/",
+      "domain": "jobs.gartner.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "gartner",
+        "instance": "wd5",
+        "site": "EXT",
+        "host": "gartner.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Garuda Aerospace private Ltd",
+      "category": "product",
+      "career_url": "https://www.garudaaerospace.com/",
+      "domain": "garudaaerospace.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "GE",
+      "category": "product",
+      "career_url": "https://www.ge.com/in/careers/opportunities",
+      "domain": "ge.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "GE Healthcare",
+      "category": "product",
+      "career_url": "https://jobs.gecareers.com/healthcare/global/en",
+      "domain": "jobs.gecareers.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "gehc",
+        "instance": "wd5",
+        "site": "GEHC_ExternalSite",
+        "host": "gehc.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "GeeksForGeeks",
+      "category": "product",
+      "career_url": "https://www.geeksforgeeks.org/careers/?",
+      "domain": "geeksforgeeks.org",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ghost",
+      "category": "product",
+      "career_url": "https://careers.ghost.org/",
+      "domain": "careers.ghost.org",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Github",
+      "category": "product",
+      "career_url": "https://github.com/about/careers",
+      "domain": "github.com",
+      "platform": "workable",
+      "api": {
+        "account": "github"
+      }
+    },
+    {
+      "name": "Gitlab",
+      "category": "product",
+      "career_url": "https://about.gitlab.com/jobs/",
+      "domain": "about.gitlab.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "gitlab"
+      }
+    },
+    {
+      "name": "Global Logic",
+      "category": "product",
+      "career_url": "https://www.globallogic.com/in/careers/",
+      "domain": "globallogic.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "GlobalLogic4"
+      }
+    },
+    {
+      "name": "Global Space",
+      "category": "product",
+      "career_url": "https://globalspace.in/career.php",
+      "domain": "globalspace.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Glu",
+      "category": "product",
+      "career_url": "https://www.glu.com/working-at-glu/",
+      "domain": "glu.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Gobussoft",
+      "category": "product",
+      "career_url": "https://globussoft.com/vacancies/",
+      "domain": "globussoft.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "GoDaddy",
+      "category": "product",
+      "career_url": "https://careers.godaddy.com/",
+      "domain": "careers.godaddy.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "godaddy"
+      }
+    },
+    {
+      "name": "GoDigit",
+      "category": "product",
+      "career_url": "https://www.godigit.com/",
+      "domain": "godigit.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Godrej Aerospace",
+      "category": "product",
+      "career_url": "https://www.godrej.com/godrejandboyce/gnb-careers",
+      "domain": "godrej.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Goibibo",
+      "category": "product",
+      "career_url": "https://www.goibibo.com/careers/",
+      "domain": "goibibo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Gojek",
+      "category": "product",
+      "career_url": "https://career.gojek.com/",
+      "domain": "career.gojek.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Goldman Sachs",
+      "category": "product",
+      "career_url": "https://www.goldmansachs.com/careers/",
+      "domain": "goldmansachs.com",
+      "platform": "oracle",
+      "api": {
+        "host": "hdpc.fa.us2.oraclecloud.com",
+        "site": "LateralHiring",
+        "site_number": "CX_3002"
+      }
+    },
+    {
+      "name": "Google",
+      "category": "big_tech",
+      "career_url": "https://www.google.com/about/careers/applications/jobs/results/",
+      "domain": "google.com",
+      "platform": "google",
+      "api": {}
+    },
+    {
+      "name": "Grab",
+      "category": "product",
+      "career_url": "https://grab.careers/",
+      "domain": "grab.careers",
+      "platform": "workday",
+      "api": {
+        "tenant": "grab",
+        "instance": "wd3",
+        "site": "careers",
+        "host": "grab.wd3.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Graviton",
+      "category": "product",
+      "career_url": "https://www.gravitontrading.com/careers.html",
+      "domain": "gravitontrading.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "GreyOrange",
+      "category": "service",
+      "career_url": "https://www.greyorange.com/about/careers/",
+      "domain": "greyorange.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Greysoft",
+      "category": "service",
+      "career_url": "http://greysoft.co/careers",
+      "domain": "greysoft.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Grofers",
+      "category": "product",
+      "career_url": "https://grofers.com/careers/",
+      "domain": "grofers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Groupon",
+      "category": "product",
+      "career_url": "https://www.grouponcareers.com/",
+      "domain": "grouponcareers.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "groupon",
+        "instance": "wd5",
+        "site": "jobs",
+        "host": "groupon.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Groww",
+      "category": "startup",
+      "career_url": "https://groww.in/careers",
+      "domain": "groww.in",
+      "platform": "groww",
+      "api": {
+        "skillate_url": "https://groww.skillate.com"
+      }
+    },
+    {
+      "name": "Guild Education",
+      "category": "product",
+      "career_url": "https://careers.guildeducation.com",
+      "domain": "careers.guildeducation.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Hackerearth",
+      "category": "product",
+      "career_url": "https://www.hackerearth.com/careers/",
+      "domain": "hackerearth.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HackerRank",
+      "category": "product",
+      "career_url": "https://www.hackerrank.com/careers",
+      "domain": "hackerrank.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "hackerrank"
+      }
+    },
+    {
+      "name": "Harness",
+      "category": "product",
+      "career_url": "https://harness.io/careers/",
+      "domain": "harness.io",
+      "platform": "rippling",
+      "api": {
+        "board_slug": "harness-careers"
+      }
+    },
+    {
+      "name": "Hashedin",
+      "category": "product",
+      "career_url": "https://hashedin.com/careers/",
+      "domain": "hashedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HBO",
+      "category": "product",
+      "career_url": "https://warnermediacareers.com/hbo-jobs",
+      "domain": "arnermediacareers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HealthAsyst",
+      "category": "product",
+      "career_url": "https://www.healthasyst.com/careers/",
+      "domain": "healthasyst.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Healthify me",
+      "category": "product",
+      "career_url": "https://www.healthifyme.com/careers/",
+      "domain": "healthifyme.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HERE",
+      "category": "product",
+      "career_url": "https://www.here.com/careers",
+      "domain": "here.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "hereio"
+      }
+    },
+    {
+      "name": "Hewlett-Packard",
+      "category": "product",
+      "career_url": "https://jobs.hp.com/en-us/",
+      "domain": "jobs.hp.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HIE HQ",
+      "category": "product",
+      "career_url": "https://hiehq.com/career",
+      "domain": "hiehq.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Hike messenger",
+      "category": "product",
+      "career_url": "https://www.hike.in/workathike/",
+      "domain": "hike.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Hiring Plug",
+      "category": "product",
+      "career_url": "https://www.hiringplug.com/careers.php",
+      "domain": "hiringplug.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Hitachi",
+      "category": "product",
+      "career_url": "https://careers.hitachi.com",
+      "domain": "careers.hitachi.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "hitachi",
+        "instance": "wd1",
+        "site": "hitachi",
+        "host": "hitachi.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Honeywell",
+      "category": "service",
+      "career_url": "https://tech.hotstar.com/",
+      "domain": "tech.hotstar.com",
+      "platform": "oracle",
+      "api": {
+        "host": "ibqbjb.fa.ocs.oraclecloud.com",
+        "site": "CX_1",
+        "site_number": "CX_1"
+      }
+    },
+    {
+      "name": "Hotstar",
+      "category": "product",
+      "career_url": "https://tech.hotstar.com/",
+      "domain": "tech.hotstar.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HP",
+      "category": "product",
+      "career_url": "https://jobs.hp.com/",
+      "domain": "jobs.hp.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "hp",
+        "domain": "hp.com"
+      }
+    },
+    {
+      "name": "HRDevi Talent Acquistion",
+      "category": "product",
+      "career_url": "http://www.hrdevi.co.in",
+      "domain": "hrdevi.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "HSBC",
+      "category": "product",
+      "career_url": "https://www.hsbc.com/careers",
+      "domain": "hsbc.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "hsbc",
+        "domain": "hsbc.com"
+      }
+    },
+    {
+      "name": "HubSpot",
+      "category": "product",
+      "career_url": "https://www.hubspot.com/careers",
+      "domain": "hubspot.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Hyperlink InfoSystem",
+      "category": "service",
+      "career_url": "https://www.hyperlinkinfosystem.com/career.html",
+      "domain": "hyperlinkinfosystem.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Hyundai",
+      "category": "product",
+      "career_url": "https://www.hyundai.com/in/en/hyundai-story/career/overview.html",
+      "domain": "hyundai.com",
+      "platform": "successfactors",
+      "api": {
+        "host": "careers-americas.hyundai.com"
+      }
+    },
+    {
+      "name": "Iasys",
+      "category": "product",
+      "career_url": "https://www.iasys.co.in/career.php",
+      "domain": "iasys.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "IBM",
+      "category": "product",
+      "career_url": "https://www.ibm.com/in-en/employment/",
+      "domain": "ibm.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "IdeaForge",
+      "category": "product",
+      "career_url": "https://www.ideaforge.co.in/career/",
+      "domain": "ideaforge.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Igneous Infotech",
+      "category": "product",
+      "career_url": "http://ingenious-infotech.com/#career",
+      "domain": "ingenious-infotech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "IHS Markit",
+      "category": "product",
+      "career_url": "https://careers.ihsmarkit.com/",
+      "domain": "careers.ihsmarkit.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Impact Analytics",
+      "category": "product",
+      "career_url": "https://www.impactanalytics.co/join-us/",
+      "domain": "impactanalytics.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "InApp",
+      "category": "product",
+      "career_url": "https://inapp.com/careers/jobs-at-inapp/",
+      "domain": "inapp.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Incedoic",
+      "category": "product",
+      "career_url": "https://www.incedoinc.com/careers/",
+      "domain": "incedoinc.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Indeed",
+      "category": "product",
+      "career_url": "https://in.indeed.com/cmp/Indeed",
+      "domain": "in.indeed.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "indeed1"
+      }
+    },
+    {
+      "name": "India Mart",
+      "category": "product",
+      "career_url": "https://careers.indiamart.com/",
+      "domain": "careers.indiamart.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Infilon",
+      "category": "product",
+      "career_url": "https://www.infilon.com/career/",
+      "domain": "infilon.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Info Edge",
+      "category": "product",
+      "career_url": "https://careers.infoedge.com/",
+      "domain": "careers.infoedge.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Infonaya",
+      "category": "product",
+      "career_url": "https://www.infonaya.com/Career.aspx",
+      "domain": "infonaya.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Infor",
+      "category": "product",
+      "career_url": "https://www.infor.com/about/careers",
+      "domain": "infor.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Informatica",
+      "category": "product",
+      "career_url": "https://informatica.gr8people.com/jobs",
+      "domain": "informatica.gr8people.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Informatics",
+      "category": "product",
+      "career_url": "https://www.informaticsglobal.com/careers/",
+      "domain": "informaticsglobal.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Infosys",
+      "category": "service",
+      "career_url": "https://www.infosys.com/careers.html",
+      "domain": "infosys.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Infosys2"
+      }
+    },
+    {
+      "name": "Inmobi",
+      "category": "product",
+      "career_url": "https://www.inmobi.com/company/careers/",
+      "domain": "inmobi.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "inmobi"
+      }
+    },
+    {
+      "name": "Innovaccer",
+      "category": "product",
+      "career_url": "https://innovaccer.com/careers/",
+      "domain": "innovaccer.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Intel",
+      "category": "product",
+      "career_url": "https://www.intel.com/content/www/us/en/jobs/jobs-at-intel.html",
+      "domain": "intel.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "intel",
+        "instance": "wd1",
+        "site": "External",
+        "host": "intel.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Intellika",
+      "category": "product",
+      "career_url": "https://www.intellika.in/careers/",
+      "domain": "intellika.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Intuit",
+      "category": "product",
+      "career_url": "https://www.intuit.com/careers/",
+      "domain": "intuit.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Intuit1"
+      }
+    },
+    {
+      "name": "InVision",
+      "category": "product",
+      "career_url": "https://www.invisionapp.com/careers",
+      "domain": "invisionapp.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ION Energy",
+      "category": "product",
+      "career_url": "https://apply.workable.com/ionenergy/?lng=en",
+      "domain": "apply.workable.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "IP Infusion",
+      "category": "product",
+      "career_url": "https://www.ipinfusion.com/career/",
+      "domain": "ipinfusion.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "iQuanti",
+      "category": "product",
+      "career_url": "https://www.iquanti.com/contact-us/careers/",
+      "domain": "iquanti.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "IQVIA",
+      "category": "product",
+      "career_url": "https://jobs.iqvia.com/",
+      "domain": "jobs.iqvia.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "iqvia",
+        "instance": "wd1",
+        "site": "IQVIA",
+        "host": "iqvia.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Iron Mountain",
+      "category": "product",
+      "career_url": "https://www.ironmountain.com/in/about-us/careers",
+      "domain": "ironmountain.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "ironmountain",
+        "instance": "wd5",
+        "site": "iron-mountain-jobs",
+        "host": "ironmountain.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Ishir",
+      "category": "product",
+      "career_url": "https://www.ishir.com/career.htm",
+      "domain": "ishir.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ISRO",
+      "category": "product",
+      "career_url": "https://www.isro.gov.in/careers",
+      "domain": "isro.gov.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Itransition",
+      "category": "product",
+      "career_url": "https://www.itransition.com/company/career",
+      "domain": "itransition.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ixigo",
+      "category": "product",
+      "career_url": "https://www.ixigo.com/about/careers/",
+      "domain": "ixigo.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "ixigo"
+      }
+    },
+    {
+      "name": "Jaguar",
+      "category": "product",
+      "career_url": "https://www.jaguarlandrovercareers.com/",
+      "domain": "jaguarlandrovercareers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Jeavio",
+      "category": "product",
+      "career_url": "https://www.jeavio.com/careers",
+      "domain": "jeavio.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Jio",
+      "category": "product",
+      "career_url": "https://careers.jio.com/",
+      "domain": "careers.jio.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "JP Morgan",
+      "category": "product",
+      "career_url": "https://careers.jpmorgan.com/IN/en/home",
+      "domain": "careers.jpmorgan.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "JPMorgan Chase",
+      "category": "product",
+      "career_url": "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001",
+      "domain": "jpmc.fa.oraclecloud.com",
+      "platform": "oracle",
+      "api": {
+        "host": "jpmc.fa.oraclecloud.com",
+        "site": "CX_1001",
+        "site_number": "CX_1001"
+      }
+    },
+    {
+      "name": "Jumbotail",
+      "category": "product",
+      "career_url": "https://jumbotail.com/careers/",
+      "domain": "jumbotail.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Junglee Games",
+      "category": "product",
+      "career_url": "https://www.jungleegames.com/grow.php",
+      "domain": "jungleegames.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Juniper Networks",
+      "category": "product",
+      "career_url": "https://www.juniper.net/us/en/company/careers/",
+      "domain": "juniper.net",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Jupiter money",
+      "category": "service",
+      "career_url": "https://jobs.lever.co/jupiter",
+      "domain": "jobs.lever.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Juspay",
+      "category": "product",
+      "career_url": "https://www.juspay.in/careers",
+      "domain": "juspay.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Kaleyra",
+      "category": "service",
+      "career_url": "https://www.kaleyra.com/careers/",
+      "domain": "kaleyra.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Kantar",
+      "category": "product",
+      "career_url": "https://www.kantar.com/careers",
+      "domain": "kantar.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Kesari bharat",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/in/deepak-sharda-6594561b1/",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Keyvalue",
+      "category": "service",
+      "career_url": "https://keyvalue.systems/",
+      "domain": "keyvalue.systems",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Khatabook",
+      "category": "product",
+      "career_url": "https://khatabook.com/hiring",
+      "domain": "khatabook.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Khoros",
+      "category": "product",
+      "career_url": "https://khoros.com/about/careers",
+      "domain": "khoros.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Kickstarter",
+      "category": "product",
+      "career_url": "https://jobs.kickstarter.com/",
+      "domain": "jobs.kickstarter.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "KLA Tencor",
+      "category": "product",
+      "career_url": "https://www.kla-tencor.com/careers",
+      "domain": "kla-tencor.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "KLA-Tencor"
+      }
+    },
+    {
+      "name": "Koch",
+      "category": "product",
+      "career_url": "https://jobs.kochcareers.com/",
+      "domain": "jobs.kochcareers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "KPN",
+      "category": "product",
+      "career_url": "http://www.kpn-corp.com/?page_id=201",
+      "domain": "kpn-corp.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "KPN"
+      }
+    },
+    {
+      "name": "Land rover",
+      "category": "product",
+      "career_url": "https://www.jaguarlandrovercareers.com/",
+      "domain": "jaguarlandrovercareers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Leap Finance",
+      "category": "product",
+      "career_url": "https://leapfinance.freshteam.com/jobs",
+      "domain": "leapfinance.freshteam.com",
+      "platform": "freshteam",
+      "api": {
+        "base_url": "https://leapfinance.freshteam.com"
+      }
+    },
+    {
+      "name": "Lenovo",
+      "category": "product",
+      "career_url": "https://lenovocareers.com/",
+      "domain": "lenovocareers.com",
+      "platform": "avature",
+      "api": {
+        "url": "https://jobs.lenovo.com/careers"
+      }
+    },
+    {
+      "name": "Lenskart",
+      "category": "product",
+      "career_url": "https://hiring.lenskart.com/",
+      "domain": "hiring.lenskart.com",
+      "platform": "recruitee",
+      "api": {
+        "slug": "lenskartcareers"
+      }
+    },
+    {
+      "name": "Licious",
+      "category": "product",
+      "career_url": "https://www.careers.in/",
+      "domain": "careers.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Linear",
+      "category": "startup",
+      "career_url": "https://linear.app/careers",
+      "domain": "linear.app",
+      "platform": "ashby",
+      "api": {
+        "board": "linear"
+      }
+    },
+    {
+      "name": "LinkedIn",
+      "category": "product",
+      "career_url": "https://careers.linkedin.com/",
+      "domain": "careers.linkedin.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "LinkedIn3"
+      }
+    },
+    {
+      "name": "Livspace",
+      "category": "product",
+      "career_url": "https://www.livspace.com/in/careers",
+      "domain": "livspace.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Lockheed Martin",
+      "category": "product",
+      "career_url": "https://www.lockheedmartin.com/en-ca/careers.html",
+      "domain": "lockheedmartin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Logica",
+      "category": "product",
+      "career_url": "https://www.naukri.com/logica-pvt-ltd-jobs-careers-333271",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "LogicFruit",
+      "category": "product",
+      "career_url": "https://www.logic-fruit.com/",
+      "domain": "logic-fruit.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Logicmonitor",
+      "category": "product",
+      "career_url": "https://www.logicmonitor.com/careers",
+      "domain": "logicmonitor.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Lowe's companies, inc",
+      "category": "product",
+      "career_url": "https://corporate.lowes.com/careers/search-apply",
+      "domain": "corporate.lowes.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "LTI",
+      "category": "product",
+      "career_url": "https://careers.lntinfotech.com/search/careers.lntinfotech.com?q=&sortColumn=referencedate&sortDirection=asc",
+      "domain": "careers.lntinfotech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Lululemon",
+      "category": "product",
+      "career_url": "https://careers.lululemon.com/en_US/careers",
+      "domain": "careers.lululemon.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Magazine3",
+      "category": "product",
+      "career_url": "https://www.naukri.com/magazine3-jobs-careers-2374534",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Magicpin",
+      "category": "product",
+      "career_url": "https://magicpin.darwinbox.in/ms/candidate/careers",
+      "domain": "magicpin.darwinbox.in",
+      "platform": "darwinbox",
+      "api": {
+        "base_url": "https://magicpin.darwinbox.in"
+      }
+    },
+    {
+      "name": "Mahindra",
+      "category": "product",
+      "career_url": "https://careers.techmahindra.com",
+      "domain": "careers.techmahindra.com",
+      "platform": "successfactors",
+      "api": {
+        "host": "jobs.mahindracareers.com"
+      }
+    },
+    {
+      "name": "MakeMyTrip",
+      "category": "product",
+      "career_url": "https://careers.makemytrip.com/",
+      "domain": "careers.makemytrip.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Mantech International",
+      "category": "product",
+      "career_url": "https://www.mantech.com/careers",
+      "domain": "mantech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Maq",
+      "category": "product",
+      "career_url": "https://maqsoftware.com/careers",
+      "domain": "maqsoftware.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Master Card",
+      "category": "product",
+      "career_url": "https://www.mastercard.us/en-us/vision/who-we-are/careers.html",
+      "domain": "mastercard.us",
+      "platform": "workday",
+      "api": {
+        "tenant": "mastercard",
+        "instance": "wd1",
+        "site": "CorporateCareers",
+        "host": "mastercard.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Master Class",
+      "category": "product",
+      "career_url": "https://careers.masterclass.com",
+      "domain": "careers.masterclass.com",
+      "platform": "bamboohr",
+      "api": {
+        "slug": "masterclass"
+      }
+    },
+    {
+      "name": "Mathworks",
+      "category": "product",
+      "career_url": "https://in.mathworks.com/company/jobs/opportunities.html",
+      "domain": "in.mathworks.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Maven Workforce",
+      "category": "product",
+      "career_url": "https://www.mavenworkforce.com/jobs",
+      "domain": "mavenworkforce.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "McAfee",
+      "category": "product",
+      "career_url": "https://careers.mcafee.com/search-jobs",
+      "domain": "careers.mcafee.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "mcafee",
+        "instance": "wd1",
+        "site": "External",
+        "host": "mcafee.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Media.net",
+      "category": "product",
+      "career_url": "https://careers.media.net/",
+      "domain": "careers.media.net",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Meesho",
+      "category": "startup",
+      "career_url": "https://careers.meesho.com/",
+      "domain": "careers.meesho.com",
+      "platform": "lever",
+      "api": {
+        "site": "meesho"
+      }
+    },
+    {
+      "name": "Memory",
+      "category": "product",
+      "career_url": "https://memory.ai/jobs",
+      "domain": "memory.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Meta",
+      "category": "big_tech",
+      "career_url": "https://www.metacareers.com/jobs",
+      "domain": "metacareers.com",
+      "platform": "meta",
+      "api": {}
+    },
+    {
+      "name": "Micron",
+      "category": "product",
+      "career_url": "https://micron.eightfold.ai/careers",
+      "domain": "micron.eightfold.ai",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "micron",
+        "domain": "micron.com"
+      }
+    },
+    {
+      "name": "Microsoft",
+      "category": "big_tech",
+      "career_url": "https://careers.microsoft.com/us/en",
+      "domain": "careers.microsoft.com",
+      "platform": "microsoft",
+      "api": {
+        "tenant": "microsoft",
+        "domain": "microsoft.com"
+      }
+    },
+    {
+      "name": "Mind It Systems",
+      "category": "product",
+      "career_url": "https://www.minditsystems.com/careers/",
+      "domain": "minditsystems.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "MindStrong",
+      "category": "product",
+      "career_url": "https://mindstrong.com/careers/",
+      "domain": "mindstrong.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "MindTickle",
+      "category": "product",
+      "career_url": "https://www.mindtickle.com/careers/",
+      "domain": "mindtickle.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "MindTickle"
+      }
+    },
+    {
+      "name": "Mindtree",
+      "category": "service",
+      "career_url": "https://www.mindtree.com/careers",
+      "domain": "mindtree.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "MobiKwik",
+      "category": "product",
+      "career_url": "https://mobikwik.recruiterbox.com/",
+      "domain": "mobikwik.recruiterbox.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "MongoDB",
+      "category": "product",
+      "career_url": "https://www.mongodb.com/careers",
+      "domain": "mongodb.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "mongodb"
+      }
+    },
+    {
+      "name": "Monkhub",
+      "category": "product",
+      "career_url": "https://www.monkhub.com/jobs/",
+      "domain": "monkhub.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Morgan Stanley",
+      "category": "service",
+      "career_url": "https://www.morganstanley.com/articles/morgan-stanley-india-careers",
+      "domain": "morganstanley.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "ms",
+        "instance": "wd5",
+        "site": "External",
+        "host": "ms.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Mount talent",
+      "category": "product",
+      "career_url": "https://careers.mounttalent.com/",
+      "domain": "careers.mounttalent.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Mphasis",
+      "category": "service",
+      "career_url": "https://careers.mphasis.com/",
+      "domain": "careers.mphasis.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "MPL",
+      "category": "product",
+      "career_url": "https://mpl.darwinbox.in/ms/candidate/careers",
+      "domain": "mpl.darwinbox.in",
+      "platform": "darwinbox",
+      "api": {
+        "base_url": "https://mpl.darwinbox.in"
+      }
+    },
+    {
+      "name": "Mquotient",
+      "category": "product",
+      "career_url": "http://www.mquotient.net/careers/",
+      "domain": "mquotient.net",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Msys Technologies",
+      "category": "product",
+      "career_url": "https://www.msystechnologies.com/company/msys-careers/",
+      "domain": "msystechnologies.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "MultiGraphics Group",
+      "category": "product",
+      "career_url": "https://multigraphics.in/career",
+      "domain": "multigraphics.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Myntra",
+      "category": "product",
+      "career_url": "https://careers.myntra.com/",
+      "domain": "careers.myntra.com",
+      "platform": "myntra",
+      "api": {}
+    },
+    {
+      "name": "Nagarro",
+      "category": "product",
+      "career_url": "https://www.nagarro.com/en/careers",
+      "domain": "nagarro.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Nagarro1"
+      }
+    },
+    {
+      "name": "NASDAQ",
+      "category": "product",
+      "career_url": "https://www.nasdaq.com/about/careers",
+      "domain": "nasdaq.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "nasdaq",
+        "instance": "wd1",
+        "site": "Global_External_Site",
+        "host": "nasdaq.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "NASSCOM",
+      "category": "product",
+      "career_url": "https://nasscom.in/about-us/career",
+      "domain": "nasscom.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "National instruments",
+      "category": "product",
+      "career_url": "https://www.ni.com/en-in/about-ni/careers.html",
+      "domain": "ni.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "NatWest Group",
+      "category": "product",
+      "career_url": "https://jobs.natwestgroup.com/search/jobs/in/country/india",
+      "domain": "jobs.natwestgroup.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "navi",
+      "category": "product",
+      "career_url": "https://www.navifinserv.com/life-at-chaitanya",
+      "domain": "navifinserv.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "NCR Corporation",
+      "category": "product",
+      "career_url": "https://www.ncr.com/careers",
+      "domain": "ncr.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "NEC",
+      "category": "product",
+      "career_url": "https://in.nec.com/en_IN/career/jobs-at-NEC.html",
+      "domain": "in.nec.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Neosoft",
+      "category": "product",
+      "career_url": "https://www.neosofttech.com/careers",
+      "domain": "neosofttech.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Nestle",
+      "category": "product",
+      "career_url": "https://www.nestle.in/jobs",
+      "domain": "nestle.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Net Solutions",
+      "category": "product",
+      "career_url": "https://www.netsolutions.com/careers/",
+      "domain": "netsolutions.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "NetApp",
+      "category": "product",
+      "career_url": "https://www.arista.com/en/careers/india",
+      "domain": "arista.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "netapp",
+        "domain": "netapp.com"
+      }
+    },
+    {
+      "name": "Netcracker",
+      "category": "product",
+      "career_url": "https://www.netcracker.com/careers/",
+      "domain": "netcracker.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Netflix",
+      "category": "big_tech",
+      "career_url": "https://jobs.netflix.com/search",
+      "domain": "jobs.netflix.com",
+      "platform": "netflix",
+      "api": {}
+    },
+    {
+      "name": "Netguru",
+      "category": "product",
+      "career_url": "https://www.netguru.com/career",
+      "domain": "netguru.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Netmeds",
+      "category": "product",
+      "career_url": "https://netmeds.darwinbox.in/ms/candidate/careers",
+      "domain": "netmeds.darwinbox.in",
+      "platform": "darwinbox",
+      "api": {
+        "base_url": "https://netmeds.darwinbox.in"
+      }
+    },
+    {
+      "name": "Nike",
+      "category": "product",
+      "career_url": "https://jobs.nike.com/",
+      "domain": "jobs.nike.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "nike",
+        "instance": "wd1",
+        "site": "nke",
+        "host": "nike.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Ninjacart",
+      "category": "product",
+      "career_url": "https://ninjacart.in/careers",
+      "domain": "ninjacart.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Nokia",
+      "category": "product",
+      "career_url": "https://www.nokia.com/about-us/careers/",
+      "domain": "nokia.com",
+      "platform": "oracle",
+      "api": {
+        "host": "fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com",
+        "site": "CX_1",
+        "site_number": "CX_1"
+      }
+    },
+    {
+      "name": "NortonLifeLock",
+      "category": "product",
+      "career_url": "https://stage-www.nortonlifelock.com/us/en/careers/",
+      "domain": "stage-www.nortonlifelock.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "NTT Data Corporation",
+      "category": "product",
+      "career_url": "https://careers-inc.nttdata.com",
+      "domain": "careers-inc.nttdata.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Nuro",
+      "category": "product",
+      "career_url": "https://www.nuro.ai/careers",
+      "domain": "nuro.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "nurture.farm",
+      "category": "product",
+      "career_url": "https://nurture.farm/join-us/",
+      "domain": "nurture.farm",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Nutanix",
+      "category": "product",
+      "career_url": "https://www.nutanix.com/company/careers",
+      "domain": "nutanix.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "NVIDIA",
+      "category": "big_tech",
+      "career_url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+      "domain": "nvidia.wd5.myworkdayjobs.com",
+      "platform": "workday",
+      "api": {
+        "host": "nvidia.wd5.myworkdayjobs.com",
+        "tenant": "nvidia",
+        "instance": "wd5",
+        "site": "NVIDIAExternalCareerSite"
+      }
+    },
+    {
+      "name": "Nykaa",
+      "category": "product",
+      "career_url": "https://www.nykaa.com/careers",
+      "domain": "nykaa.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "O9Solutions",
+      "category": "product",
+      "career_url": "https://o9solutions.com/careers/",
+      "domain": "o9solutions.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "o9solutions",
+        "instance": "wd5",
+        "site": "o9SolutionsExternal",
+        "host": "o9solutions.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Observe.ai",
+      "category": "product",
+      "career_url": "https://www.observe.ai/careers#section-current-openings",
+      "domain": "observe.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Obvious",
+      "category": "product",
+      "career_url": "https://obvious.in/careers",
+      "domain": "obvious.in",
+      "platform": "ashby",
+      "api": {
+        "board": "obvious"
+      }
+    },
+    {
+      "name": "Ocrolus",
+      "category": "product",
+      "career_url": "https://www.ocrolus.com/careers/",
+      "domain": "ocrolus.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "ocrolusinc"
+      }
+    },
+    {
+      "name": "Ola",
+      "category": "product",
+      "career_url": "https://ola.recruitee.com/",
+      "domain": "ola.recruitee.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Olx",
+      "category": "product",
+      "career_url": "https://careers.olxgroup.com/",
+      "domain": "careers.olxgroup.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ongil",
+      "category": "product",
+      "career_url": "https://ongil.io/careers",
+      "domain": "ongil.io",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "OpenAI",
+      "category": "product",
+      "career_url": "https://openai.com/careers/",
+      "domain": "openai.com",
+      "platform": "ashby",
+      "api": {
+        "board": "openai"
+      }
+    },
+    {
+      "name": "Optum",
+      "category": "product",
+      "career_url": "https://www.optum.in/about/careers.html",
+      "domain": "optum.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Opus Consulting",
+      "category": "product",
+      "career_url": "https://www.opusconsulting.com/careers/",
+      "domain": "opusconsulting.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Oracle",
+      "category": "big_tech",
+      "career_url": "https://careers.oracle.com/",
+      "domain": "careers.oracle.com",
+      "platform": "oracle",
+      "api": {
+        "host": "eeho.fa.us2.oraclecloud.com",
+        "site": "CX_1",
+        "site_number": "CX_45001"
+      }
+    },
+    {
+      "name": "OYO",
+      "category": "product",
+      "career_url": "https://www.naukri.com/oyo-jobs-careers-2884032",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Palo Alto Networks",
+      "category": "product",
+      "career_url": "https://jobs.paloaltonetworks.com/",
+      "domain": "jobs.paloaltonetworks.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "PaloAltoTechnology1"
+      }
+    },
+    {
+      "name": "Paramount",
+      "category": "product",
+      "career_url": "http://www.psinc3.com/jobs.html",
+      "domain": "psinc3.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "ParamountATL"
+      }
+    },
+    {
+      "name": "Park+",
+      "category": "product",
+      "career_url": "https://parkplus.io/we-are-hiring#hiring",
+      "domain": "parkplus.io",
+      "platform": "workday",
+      "api": {
+        "tenant": "park",
+        "instance": "wd1",
+        "site": "ParkUniversityCareers",
+        "host": "park.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "PayPal",
+      "category": "product",
+      "career_url": "https://paypal.wd1.myworkdayjobs.com/jobs",
+      "domain": "paypal.wd1.myworkdayjobs.com",
+      "platform": "workday",
+      "api": {
+        "host": "paypal.wd1.myworkdayjobs.com",
+        "tenant": "paypal",
+        "instance": "wd1",
+        "site": "jobs"
+      }
+    },
+    {
+      "name": "PayScale",
+      "category": "product",
+      "career_url": "https://www.payscale.com/research/IN/Job",
+      "domain": "payscale.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Paytm",
+      "category": "product",
+      "career_url": "https://paytm.com/careers/",
+      "domain": "paytm.com",
+      "platform": "bamboohr",
+      "api": {
+        "slug": "paytm"
+      }
+    },
+    {
+      "name": "PayU",
+      "category": "product",
+      "career_url": "https://payu.in/careers",
+      "domain": "payu.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Pegasystems",
+      "category": "product",
+      "career_url": "https://www.pega.com/about/careers",
+      "domain": "pega.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "PeopleStrong",
+      "category": "product",
+      "career_url": "https://www.peoplestrong.com/careers/",
+      "domain": "peoplestrong.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Perplexity",
+      "category": "startup",
+      "career_url": "https://www.perplexity.ai/hub/careers",
+      "domain": "perplexity.ai",
+      "platform": "ashby",
+      "api": {
+        "board": "perplexity"
+      }
+    },
+    {
+      "name": "Persistent",
+      "category": "service",
+      "career_url": "https://www.persistent.com/careers/",
+      "domain": "persistent.com",
+      "platform": "icims",
+      "api": {
+        "host": "careers-persistentsystems.icims.com"
+      }
+    },
+    {
+      "name": "PharmEasy",
+      "category": "product",
+      "career_url": "https://pharmeasy.in/careers/",
+      "domain": "pharmeasy.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Philips",
+      "category": "product",
+      "career_url": "https://www.careers.philips.com/global/en",
+      "domain": "careers.philips.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "philips",
+        "instance": "wd3",
+        "site": "Internal-Job-Postings-List-for-Philips-Contingent-Workers",
+        "host": "philips.wd3.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "PhonePe",
+      "category": "startup",
+      "career_url": "https://www.phonepe.com/careers/",
+      "domain": "phonepe.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "PixelCrayons",
+      "category": "product",
+      "career_url": "https://www.pixelcrayons.com/",
+      "domain": "pixelcrayons.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "PlanView India",
+      "category": "product",
+      "career_url": "https://www.planview.com/company/careers/",
+      "domain": "planview.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Playment",
+      "category": "product",
+      "career_url": "https://www.playment.io/careers",
+      "domain": "playment.io",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Plintron",
+      "category": "product",
+      "career_url": "https://www.plintron.com/en/career",
+      "domain": "plintron.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Postman",
+      "category": "startup",
+      "career_url": "https://www.postman.com/company/careers/open-positions/",
+      "domain": "postman.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "postman"
+      }
+    },
+    {
+      "name": "Practo",
+      "category": "product",
+      "career_url": "https://practo.app.param.ai/jobs",
+      "domain": "practo.app.param.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Priceline",
+      "category": "product",
+      "career_url": "https://careers.priceline.com/search",
+      "domain": "careers.priceline.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Principal",
+      "category": "product",
+      "career_url": "https://www.principal.com/about-us/careers/global-jobs",
+      "domain": "principal.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "PrincipalSoftware"
+      }
+    },
+    {
+      "name": "Privado.ai",
+      "category": "product",
+      "career_url": "https://www.privado.ai",
+      "domain": "privado.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Procore",
+      "category": "product",
+      "career_url": "https://www.procore.com/jobs",
+      "domain": "procore.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "procore",
+        "instance": "wd12",
+        "site": "Procore_External_Careers",
+        "host": "procore.wd12.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Prodapt",
+      "category": "product",
+      "career_url": "https://www.prodapt.com/en/careers/",
+      "domain": "prodapt.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Proptiger",
+      "category": "product",
+      "career_url": "https://www.proptiger.com/careers",
+      "domain": "proptiger.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Protegrity",
+      "category": "product",
+      "career_url": "https://jobs.lever.co/protegrity?location=Bengaluru",
+      "domain": "jobs.lever.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Providence Healthcare",
+      "category": "product",
+      "career_url": "https://www.providencehealthcare.org/careers",
+      "domain": "providencehealthcare.org",
+      "platform": "icims",
+      "api": {
+        "host": "careers-phc.icims.com"
+      }
+    },
+    {
+      "name": "Proximity Labs",
+      "category": "product",
+      "career_url": "https://www.proximity.tech/careers",
+      "domain": "proximity.tech",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Publicis Sapient",
+      "category": "product",
+      "career_url": "https://careers.publicissapient.com/",
+      "domain": "careers.publicissapient.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "PubMatic",
+      "category": "product",
+      "career_url": "https://pubmatic.com/careers/home/",
+      "domain": "pubmatic.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "PubMatic"
+      }
+    },
+    {
+      "name": "QBurst",
+      "category": "product",
+      "career_url": "https://www.qburst.com/company/career/",
+      "domain": "qburst.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Qualcomm",
+      "category": "product",
+      "career_url": "https://www.qualcomm.com/company/careers",
+      "domain": "qualcomm.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "qualcomm",
+        "domain": "qualcomm.com"
+      }
+    },
+    {
+      "name": "Quikr",
+      "category": "product",
+      "career_url": "https://www.quikr.com/html/jobs.php",
+      "domain": "quikr.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Quora",
+      "category": "product",
+      "career_url": "https://www.quora.com/careers",
+      "domain": "quora.com",
+      "platform": "ashby",
+      "api": {
+        "board": "quora"
+      }
+    },
+    {
+      "name": "RadixWeb",
+      "category": "product",
+      "career_url": "https://radixweb.com/current-openings",
+      "domain": "radixweb.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Rakuten",
+      "category": "product",
+      "career_url": "https://rakuten.careers/",
+      "domain": "rakuten.careers",
+      "platform": "workday",
+      "api": {
+        "tenant": "rakuten",
+        "instance": "wd1",
+        "site": "RakutenAdvertising",
+        "host": "rakuten.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Ramp",
+      "category": "startup",
+      "career_url": "https://ramp.com/careers",
+      "domain": "ramp.com",
+      "platform": "ashby",
+      "api": {
+        "board": "ramp"
+      }
+    },
+    {
+      "name": "Razorpay",
+      "category": "startup",
+      "career_url": "https://razorpay.com/jobs/",
+      "domain": "razorpay.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "razorpaysoftwareprivatelimited"
+      }
+    },
+    {
+      "name": "RedHat",
+      "category": "product",
+      "career_url": "https://www.redhat.com/en/jobs",
+      "domain": "redhat.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "redhat",
+        "instance": "wd5",
+        "site": "jobs",
+        "host": "redhat.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Reelo",
+      "category": "product",
+      "career_url": "https://angel.co/company/reelohq",
+      "domain": "angel.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Refinery29",
+      "category": "product",
+      "career_url": "https://corporate.r29.com/careers#careers-jobs",
+      "domain": "corporate.r29.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Reliance",
+      "category": "product",
+      "career_url": "https://careers.ril.com/",
+      "domain": "careers.ril.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Revalsys",
+      "category": "product",
+      "career_url": "https://www.revalsys.com/careers.html",
+      "domain": "revalsys.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Rippling",
+      "category": "product",
+      "career_url": "https://www.rippling.com/careers",
+      "domain": "rippling.com",
+      "platform": "rippling",
+      "api": {
+        "board_slug": "rippling"
+      }
+    },
+    {
+      "name": "Rivigo",
+      "category": "product",
+      "career_url": "https://www.rivigo.com/careers/",
+      "domain": "rivigo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Rocket Companies",
+      "category": "product",
+      "career_url": "https://www.myrocketcareer.com/",
+      "domain": "myrocketcareer.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Rockstar Games",
+      "category": "product",
+      "career_url": "https://www.rockstargames.com/careers/",
+      "domain": "rockstargames.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Rubrik",
+      "category": "product",
+      "career_url": "https://www.rubrik.com/company/careers",
+      "domain": "rubrik.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "rubrik"
+      }
+    },
+    {
+      "name": "Rupeek",
+      "category": "product",
+      "career_url": "https://www.rivigo.com/careers/",
+      "domain": "rivigo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "S&P Global",
+      "category": "product",
+      "career_url": "https://careers.spglobal.com/jobs",
+      "domain": "careers.spglobal.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Saavan",
+      "category": "product",
+      "career_url": "https://www.jiosaavn.com/corporate/jobs",
+      "domain": "jiosaavn.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Saavn",
+      "category": "product",
+      "career_url": "https://www.jiosaavn.com/corporate/jobs",
+      "domain": "jiosaavn.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sabre corporation",
+      "category": "product",
+      "career_url": "https://www.sabre.com/careers/",
+      "domain": "sabre.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "sabre",
+        "instance": "wd1",
+        "site": "sabrejobs",
+        "host": "sabre.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Salesforce",
+      "category": "product",
+      "career_url": "https://careers.salesforce.com/",
+      "domain": "careers.salesforce.com",
+      "platform": "workday",
+      "api": {
+        "host": "salesforce.wd12.myworkdayjobs.com",
+        "tenant": "salesforce",
+        "instance": "wd12",
+        "site": "External_Career_Site"
+      }
+    },
+    {
+      "name": "Samsung",
+      "category": "product",
+      "career_url": "https://www.samsung.com/in/about-us/careers/",
+      "domain": "samsung.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Samsung1"
+      }
+    },
+    {
+      "name": "SAP",
+      "category": "product",
+      "career_url": "https://jobs.sap.com/",
+      "domain": "jobs.sap.com",
+      "platform": "successfactors",
+      "api": {
+        "host": "jobs.sap.com"
+      }
+    },
+    {
+      "name": "Sapphire Solutions",
+      "category": "product",
+      "career_url": "https://www.sapphiresolutions.net/careers",
+      "domain": "sapphiresolutions.net",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Scality",
+      "category": "product",
+      "career_url": "https://www.scality.com/careers",
+      "domain": "scality.com",
+      "platform": "bamboohr",
+      "api": {
+        "slug": "scality"
+      }
+    },
+    {
+      "name": "Seamless.Ai",
+      "category": "product",
+      "career_url": "https://www.seamless.ai/careers",
+      "domain": "seamless.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Secure Logic",
+      "category": "product",
+      "career_url": "https://securelogicgroup.com/about-us/careers/",
+      "domain": "securelogicgroup.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Seimens",
+      "category": "product",
+      "career_url": "https://new.siemens.com/global/en/company/jobs.html",
+      "domain": "new.siemens.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "SendinBlue",
+      "category": "product",
+      "career_url": "https://jobs.sendinblue.com/en",
+      "domain": "jobs.sendinblue.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "SerpApi",
+      "category": "product",
+      "career_url": "https://serpapi.com/team",
+      "domain": "serpapi.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ServiceNow",
+      "category": "product",
+      "career_url": "https://careers.servicenow.com/",
+      "domain": "careers.servicenow.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "ServiceNow"
+      }
+    },
+    {
+      "name": "Shaadi.com",
+      "category": "product",
+      "career_url": "https://careers.shaadi.com/",
+      "domain": "careers.shaadi.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ShareChat",
+      "category": "product",
+      "career_url": "https://sharechat.com/careers",
+      "domain": "sharechat.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Shell",
+      "category": "product",
+      "career_url": "https://www.shell.com/careers.html",
+      "domain": "shell.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Shipsy",
+      "category": "product",
+      "career_url": "https://shipsy.io/career/",
+      "domain": "shipsy.io",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Shipsy"
+      }
+    },
+    {
+      "name": "Shopee",
+      "category": "product",
+      "career_url": "https://careers.shopee.sg/",
+      "domain": "careers.shopee.sg",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sidebench",
+      "category": "product",
+      "career_url": "https://sidebench.com/careers/",
+      "domain": "sidebench.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Siemens",
+      "category": "product",
+      "career_url": "https://new.siemens.com/global/en/company/jobs/search-careers.html",
+      "domain": "new.siemens.com",
+      "platform": "teamtailor",
+      "api": {
+        "host": "siemens.teamtailor.com"
+      }
+    },
+    {
+      "name": "Siemens Healthineers",
+      "category": "product",
+      "career_url": "https://www.siemens-healthineers.com/en-in/careers",
+      "domain": "siemens-healthineers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sigmoid",
+      "category": "product",
+      "career_url": "https://www.sigmoid.com/careers/",
+      "domain": "sigmoid.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "sigmoid"
+      }
+    },
+    {
+      "name": "Simform",
+      "category": "product",
+      "career_url": "https://www.simform.com/careers/",
+      "domain": "simform.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Simreka",
+      "category": "product",
+      "career_url": "https://simreka.com/work-with-us/",
+      "domain": "simreka.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "SIRI Innovations",
+      "category": "product",
+      "career_url": "https://www.siriinnovations.com/careers",
+      "domain": "siriinnovations.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sirion Labs",
+      "category": "product",
+      "career_url": "https://www.sirionlabs.com/careers/",
+      "domain": "sirionlabs.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "SkillVertex",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/jobs/search/?f_C=75860188&geoId=92000000",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Skyleaf Consultants",
+      "category": "product",
+      "career_url": "https://www.naukri.com/skyleaf-consultants-jobs-careers-913356",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Skyroot Aerospace",
+      "category": "product",
+      "career_url": "https://skyroot.in/join/",
+      "domain": "skyroot.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Slack",
+      "category": "product",
+      "career_url": "https://slack.com/intl/en-in/careers",
+      "domain": "slack.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Slice",
+      "category": "product",
+      "career_url": "https://www.slice.is/work-at-slice/",
+      "domain": "slice.is",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "slice1"
+      }
+    },
+    {
+      "name": "Sling Media",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/jobs/sling-media-jobs/?originalSubdomain=in",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Smith Detection",
+      "category": "product",
+      "career_url": "https://www.smithsdetection.com/careers/",
+      "domain": "smithsdetection.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Snapdeal",
+      "category": "product",
+      "career_url": "https://qa.snapdeal.com/info/jobs",
+      "domain": "qa.snapdeal.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Snowflake",
+      "category": "product",
+      "career_url": "https://careers.snowflake.com/",
+      "domain": "careers.snowflake.com",
+      "platform": "ashby",
+      "api": {
+        "board": "snowflake"
+      }
+    },
+    {
+      "name": "Solusoft",
+      "category": "product",
+      "career_url": "https://www.solu-soft.com/careers_workinghere.html",
+      "domain": "solu-soft.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sopra Steria",
+      "category": "product",
+      "career_url": "https://www.soprasteria.com/careers",
+      "domain": "soprasteria.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "SopraSteria1"
+      }
+    },
+    {
+      "name": "Spec India",
+      "category": "product",
+      "career_url": "https://www.spec-india.com/career",
+      "domain": "spec-india.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Spectrum",
+      "category": "product",
+      "career_url": "https://jobs.spectrum.com/",
+      "domain": "jobs.spectrum.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Spectrum1"
+      }
+    },
+    {
+      "name": "Spinny",
+      "category": "product",
+      "career_url": "https://spinny.freshteam.com/jobs",
+      "domain": "spinny.freshteam.com",
+      "platform": "freshteam",
+      "api": {
+        "base_url": "https://spinny.freshteam.com"
+      }
+    },
+    {
+      "name": "Spotify",
+      "category": "product",
+      "career_url": "https://www.spotifyjobs.com/",
+      "domain": "spotifyjobs.com",
+      "platform": "lever",
+      "api": {
+        "site": "spotify"
+      }
+    },
+    {
+      "name": "Sprinklr",
+      "category": "product",
+      "career_url": "https://www.sprinklr.com/careers",
+      "domain": "sprinklr.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "sprinklr",
+        "instance": "wd1",
+        "site": "careers",
+        "host": "sprinklr.wd1.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "SquadStack",
+      "category": "product",
+      "career_url": "https://www.squadstack.com/careers/",
+      "domain": "squadstack.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Square",
+      "category": "product",
+      "career_url": "https://careers.squareup.com/us/en",
+      "domain": "careers.squareup.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Stripe",
+      "category": "product",
+      "career_url": "https://stripe.com/jobs",
+      "domain": "stripe.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "stripe"
+      }
+    },
+    {
+      "name": "SumoLogic",
+      "category": "product",
+      "career_url": "https://www.sumologic.com/company/careers/",
+      "domain": "sumologic.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "sumologic"
+      }
+    },
+    {
+      "name": "SunGard",
+      "category": "product",
+      "career_url": "https://careers.sungardas.com",
+      "domain": "careers.sungardas.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sunrise JOb",
+      "category": "product",
+      "career_url": "http://www.sunrisejobconsultancy.com",
+      "domain": "sunrisejobconsultancy.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Sunsure Energy",
+      "category": "product",
+      "career_url": "https://www.sunsure-energy.com/careers",
+      "domain": "sunsure-energy.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Swiggy",
+      "category": "startup",
+      "career_url": "https://careers.swiggy.com/",
+      "domain": "careers.swiggy.com",
+      "platform": "swiggy",
+      "api": {}
+    },
+    {
+      "name": "Syberry",
+      "category": "product",
+      "career_url": "https://www.syberry.com/company/our-team",
+      "domain": "syberry.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Symantec Software Company",
+      "category": "product",
+      "career_url": "https://www.careerbliss.com/symantec/",
+      "domain": "careerbliss.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Symphoni HR Private Limited",
+      "category": "product",
+      "career_url": "https://symphonihr.com",
+      "domain": "symphonihr.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Synopsys",
+      "category": "product",
+      "career_url": "https://www.synopsys.com/careers.html",
+      "domain": "synopsys.com",
+      "platform": "avature",
+      "api": {
+        "url": "https://synopsys.avature.net/careers"
+      }
+    },
+    {
+      "name": "Syntel",
+      "category": "product",
+      "career_url": "https://www.atos-syntel.net/careers",
+      "domain": "atos-syntel.net",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Syska",
+      "category": "product",
+      "career_url": "https://syska.co.in/career",
+      "domain": "syska.co.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "T Systems",
+      "category": "product",
+      "career_url": "https://www.t-systems.com/in/en/careers",
+      "domain": "t-systems.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Talent HR Networks",
+      "category": "product",
+      "career_url": "https://www.naukri.com/talent-hr-networks-pvt-ltd-jobs-careers-543887",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Target",
+      "category": "product",
+      "career_url": "https://corporate.target.com/careers",
+      "domain": "corporate.target.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "target",
+        "instance": "wd5",
+        "site": "targetcareers",
+        "host": "target.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "TaskBob",
+      "category": "product",
+      "career_url": "https://taskbob2015.recruiterbox.com/",
+      "domain": "taskbob2015.recruiterbox.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "TATA Advanced Sysytems Ltd",
+      "category": "product",
+      "career_url": "https://www.tataadvancedsystems.com/careers.php",
+      "domain": "tataadvancedsystems.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "TatvaSoft",
+      "category": "product",
+      "career_url": "https://www.tatvasoft.com/career",
+      "domain": "tatvasoft.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "TCS",
+      "category": "service",
+      "career_url": "https://www.tcs.com/careers?country=IN&lang=EN",
+      "domain": "tcs.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "TE Connectivity",
+      "category": "product",
+      "career_url": "https://careers.te.com/",
+      "domain": "careers.te.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Techment",
+      "category": "product",
+      "career_url": "https://www.techment.com/software-companies-in-chhattisgarh/",
+      "domain": "techment.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "TEK Systems",
+      "category": "product",
+      "career_url": "https://www.teksystems.com/en-in/careers",
+      "domain": "teksystems.com",
+      "platform": "icims",
+      "api": {
+        "host": "careers-teksystems.icims.com"
+      }
+    },
+    {
+      "name": "Tekion",
+      "category": "product",
+      "career_url": "https://tekion.com/careers",
+      "domain": "tekion.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "tekion"
+      }
+    },
+    {
+      "name": "Tencent Holdings Ltd",
+      "category": "product",
+      "career_url": "https://www.tencent.com/en-us/about.html",
+      "domain": "tencent.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Teradata",
+      "category": "product",
+      "career_url": "https://careers.teradata.com/",
+      "domain": "careers.teradata.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Tesla",
+      "category": "product",
+      "career_url": "https://www.tesla.com/about",
+      "domain": "tesla.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Tesla1"
+      }
+    },
+    {
+      "name": "texas instruments",
+      "category": "product",
+      "career_url": "https://careers.ti.com/",
+      "domain": "careers.ti.com",
+      "platform": "oracle",
+      "api": {
+        "host": "edbz.fa.us2.oraclecloud.com",
+        "site": "CX",
+        "site_number": "CX"
+      }
+    },
+    {
+      "name": "ThoughtSpot",
+      "category": "product",
+      "career_url": "https://www.thoughtspot.com/careers-listing",
+      "domain": "thoughtspot.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ThoughtWorks",
+      "category": "product",
+      "career_url": "https://www.thoughtworks.com/careers/jobs",
+      "domain": "thoughtworks.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Times Internet",
+      "category": "product",
+      "career_url": "https://timesinternet.in/careers",
+      "domain": "timesinternet.in",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Topcoder",
+      "category": "product",
+      "career_url": "https://www.topcoder.com/company/jobs/",
+      "domain": "topcoder.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Toppr",
+      "category": "product",
+      "career_url": "https://www.toppr.com/jobs/",
+      "domain": "toppr.com",
+      "platform": "workable",
+      "api": {
+        "account": "toppr"
+      }
+    },
+    {
+      "name": "Toptal",
+      "category": "product",
+      "career_url": "https://www.toptal.com/careers",
+      "domain": "toptal.com",
+      "platform": "lever",
+      "api": {
+        "site": "toptal"
+      }
+    },
+    {
+      "name": "Tower Research",
+      "category": "product",
+      "career_url": "https://www.tower-research.com/positions",
+      "domain": "tower-research.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Treebo Hotels",
+      "category": "product",
+      "career_url": "https://www.linkedin.com/company/treebohotels/jobs/",
+      "domain": "linkedin.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Trella Health",
+      "category": "product",
+      "career_url": "https://www.trellahealth.com/careers/",
+      "domain": "trellahealth.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Trigent Software",
+      "category": "product",
+      "career_url": "https://www.trigent.com/company/careers/",
+      "domain": "trigent.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Trigyn",
+      "category": "product",
+      "career_url": "https://www.trigyn.com/job/etl-developer-data-engineer",
+      "domain": "trigyn.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "TrigynTechnologies"
+      }
+    },
+    {
+      "name": "Turvo",
+      "category": "product",
+      "career_url": "https://turvo.com/careers/",
+      "domain": "turvo.com",
+      "platform": "bamboohr",
+      "api": {
+        "slug": "turvo"
+      }
+    },
+    {
+      "name": "Twilio",
+      "category": "product",
+      "career_url": "https://www.twilio.com/company/jobs",
+      "domain": "twilio.com",
+      "platform": "eightfold",
+      "api": {
+        "tenant": "twilio",
+        "domain": "twilio.com"
+      }
+    },
+    {
+      "name": "Twitter",
+      "category": "product",
+      "career_url": "https://careers.twitter.com/",
+      "domain": "careers.twitter.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Uber",
+      "category": "big_tech",
+      "career_url": "https://www.uber.com/us/en/careers/list/",
+      "domain": "uber.com",
+      "platform": "uber",
+      "api": {
+        "company_identifier": "Uber"
+      }
+    },
+    {
+      "name": "Ubique Systems",
+      "category": "product",
+      "career_url": "https://www.ubique-systems.com/ubq-current-opening.php",
+      "domain": "ubique-systems.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "UbiqueSystems1"
+      }
+    },
+    {
+      "name": "Ubisoft",
+      "category": "product",
+      "career_url": "https://www.ubisoft.com/en-us/company/careers",
+      "domain": "ubisoft.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Ubisoft2"
+      }
+    },
+    {
+      "name": "Udaan",
+      "category": "product",
+      "career_url": "https://careers.udaan.com/",
+      "domain": "careers.udaan.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Ultimate software",
+      "category": "product",
+      "career_url": "https://www.ukg.com/careers",
+      "domain": "ukg.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Unacadamy",
+      "category": "product",
+      "career_url": "https://unacademy.com/careers",
+      "domain": "unacademy.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Unicommerce",
+      "category": "product",
+      "career_url": "https://unicommerce.com/careers/",
+      "domain": "unicommerce.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Unisys",
+      "category": "product",
+      "career_url": "https://jobs.unisys.com/us/en",
+      "domain": "jobs.unisys.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "unisys",
+        "instance": "wd5",
+        "site": "External",
+        "host": "unisys.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Unite Us",
+      "category": "product",
+      "career_url": "https://uniteus.com/our-careers/",
+      "domain": "uniteus.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "uniteus"
+      }
+    },
+    {
+      "name": "Upgrad",
+      "category": "product",
+      "career_url": "https://www.upgrad.com/us/careers/",
+      "domain": "upgrad.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Uplers",
+      "category": "product",
+      "career_url": "https://www.uplers.com/careers/",
+      "domain": "uplers.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Upstox",
+      "category": "product",
+      "career_url": "https://jobs.lever.co/upstox",
+      "domain": "jobs.lever.co",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Urban company",
+      "category": "product",
+      "career_url": "https://careers.urbancompany.com/",
+      "domain": "careers.urbancompany.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Urban Ladder",
+      "category": "product",
+      "career_url": "https://www.urbanladder.com/careers#undefined",
+      "domain": "urbanladder.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "V2soft",
+      "category": "product",
+      "career_url": "https://www.v2soft.com/careers",
+      "domain": "v2soft.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "V2Soft1"
+      }
+    },
+    {
+      "name": "ValueLabs",
+      "category": "product",
+      "career_url": "https://www.valuelabs.com/careers/",
+      "domain": "valuelabs.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "ValueLabs"
+      }
+    },
+    {
+      "name": "Vehant Technologies",
+      "category": "product",
+      "career_url": "https://www.vehant.com/current-openings",
+      "domain": "vehant.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Velotio Technologies",
+      "category": "product",
+      "career_url": "https://www.velotio.com/careers",
+      "domain": "velotio.com",
+      "platform": "workable",
+      "api": {
+        "account": "velotio"
+      }
+    },
+    {
+      "name": "Viasat",
+      "category": "product",
+      "career_url": "https://careers.viasat.com/",
+      "domain": "careers.viasat.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Vicara",
+      "category": "product",
+      "career_url": "https://vicara.ch/careers/",
+      "domain": "vicara.ch",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Visa",
+      "category": "product",
+      "career_url": "https://www.visa.co.in/careers.html",
+      "domain": "visa.co.in",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Visa"
+      }
+    },
+    {
+      "name": "VMware",
+      "category": "product",
+      "career_url": "https://careers.vmware.com/main/",
+      "domain": "careers.vmware.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Vmware2"
+      }
+    },
+    {
+      "name": "Vogo",
+      "category": "product",
+      "career_url": "https://vogo.in/careers/",
+      "domain": "vogo.in",
+      "platform": "lever",
+      "api": {
+        "site": "vogo"
+      }
+    },
+    {
+      "name": "Vokal",
+      "category": "product",
+      "career_url": "https://www.vokal.io/careers",
+      "domain": "vokal.io",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Vsoft",
+      "category": "product",
+      "career_url": "https://www.vfirst.com/join-the-joy",
+      "domain": "vfirst.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Walmart",
+      "category": "product",
+      "career_url": "https://careers.walmart.com/",
+      "domain": "careers.walmart.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Walmart30"
+      }
+    },
+    {
+      "name": "Warner Bros.",
+      "category": "product",
+      "career_url": "https://warnermediacareers.com/warner-bros-jobs",
+      "domain": "arnermediacareers.com",
+      "platform": "workday",
+      "api": {
+        "tenant": "warnerbros",
+        "instance": "wd5",
+        "site": "global",
+        "host": "warnerbros.wd5.myworkdayjobs.com"
+      }
+    },
+    {
+      "name": "Waymo",
+      "category": "product",
+      "career_url": "https://waymo.com/careers/",
+      "domain": "aymo.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "Waymo"
+      }
+    },
+    {
+      "name": "Wells Fargo",
+      "category": "product",
+      "career_url": "https://www.wellsfargo.com/about/careers/",
+      "domain": "ellsfargo.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Western Digital",
+      "category": "product",
+      "career_url": "https://jobs.westerndigital.com/",
+      "domain": "jobs.westerndigital.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "WesternDigital"
+      }
+    },
+    {
+      "name": "Whatfix",
+      "category": "product",
+      "career_url": "https://whatfix.com/careers/",
+      "domain": "hatfix.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Wipro",
+      "category": "service",
+      "career_url": "https://careers.wipro.com/careers-home/",
+      "domain": "careers.wipro.com",
+      "platform": "workable",
+      "api": {
+        "account": "applied-value-tech"
+      }
+    },
+    {
+      "name": "Wissda Consulting",
+      "category": "product",
+      "career_url": "http://www.wissda.com",
+      "domain": "issda.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Wooqer",
+      "category": "product",
+      "career_url": "https://wooqer.com/careers/",
+      "domain": "ooqer.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "World Quant",
+      "category": "product",
+      "career_url": "https://www.weareworldquant.com/en/careers/",
+      "domain": "eareworldquant.com",
+      "platform": "greenhouse",
+      "api": {
+        "board_token": "worldquant"
+      }
+    },
+    {
+      "name": "World Wide Technology",
+      "category": "product",
+      "career_url": "https://www.wwt.com/about/careers",
+      "domain": "t.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Xero",
+      "category": "product",
+      "career_url": "https://www.xero.com/about/careers/",
+      "domain": "xero.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Xiaomi",
+      "category": "product",
+      "career_url": "https://xiaomi.app.param.ai/jobs/",
+      "domain": "xiaomi.app.param.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Xicom Technologies",
+      "category": "product",
+      "career_url": "https://www.xicom.biz/careers/",
+      "domain": "xicom.biz",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Xilinx",
+      "category": "product",
+      "career_url": "https://careers.xilinx.com/",
+      "domain": "careers.xilinx.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Xoriant",
+      "category": "product",
+      "career_url": "https://www.xoriant.com/about-xoriant/careers",
+      "domain": "xoriant.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Xoriant1"
+      }
+    },
+    {
+      "name": "Yahoo",
+      "category": "product",
+      "career_url": "https://research.yahoo.com/careers",
+      "domain": "research.yahoo.com",
+      "platform": "workable",
+      "api": {
+        "account": "yahoo"
+      }
+    },
+    {
+      "name": "Yellow.ai",
+      "category": "product",
+      "career_url": "https://yellow.ai/career",
+      "domain": "yellow.ai",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Yelp",
+      "category": "product",
+      "career_url": "https://www.yelp.careers/us/en",
+      "domain": "yelp.careers",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Yobisys",
+      "category": "product",
+      "career_url": "https://www.yobisys.com/career.htm",
+      "domain": "yobisys.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Yugabyte",
+      "category": "product",
+      "career_url": "https://www.yugabyte.com/careers/",
+      "domain": "yugabyte.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Yulu Bikes",
+      "category": "product",
+      "career_url": "https://www.yulu.bike/careers/",
+      "domain": "yulu.bike",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zenmonics Software",
+      "category": "product",
+      "career_url": "https://www.naukri.com/zenmonics-software-pvt-ltd-jobs-careers-644929",
+      "domain": "naukri.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zensar Technologies",
+      "category": "service",
+      "career_url": "https://zensar.com/careers",
+      "domain": "zensar.com",
+      "platform": "oracle",
+      "api": {
+        "host": "fa-etvl-saasfaprod1.fa.ocs.oraclecloud.com",
+        "site": "CX_1",
+        "site_number": "CX_1"
+      }
+    },
+    {
+      "name": "Zepto",
+      "category": "startup",
+      "career_url": "https://www.zeptonow.com/careers",
+      "domain": "zeptonow.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zerodha",
+      "category": "product",
+      "career_url": "https://careers.zerodha.com/",
+      "domain": "careers.zerodha.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zeta",
+      "category": "product",
+      "career_url": "https://careers.zeta.tech/work-with-us/",
+      "domain": "careers.zeta.tech",
+      "platform": "lever",
+      "api": {
+        "site": "zeta"
+      }
+    },
+    {
+      "name": "ZivaMe",
+      "category": "product",
+      "career_url": "https://careers.zivame.com/",
+      "domain": "careers.zivame.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zoho",
+      "category": "product",
+      "career_url": "https://careers.zohocorp.com/jobs/Careers",
+      "domain": "careers.zohocorp.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zomato",
+      "category": "startup",
+      "career_url": "https://www.zomato.com/careers",
+      "domain": "zomato.com",
+      "platform": "smartrecruiters",
+      "api": {
+        "company_identifier": "Zomato"
+      }
+    },
+    {
+      "name": "Zoom",
+      "category": "product",
+      "career_url": "https://zoom.wd5.myworkdayjobs.com/Zoom",
+      "domain": "zoom.wd5.myworkdayjobs.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ZoomCar",
+      "category": "product",
+      "career_url": "https://www.zoomcar.com/careers",
+      "domain": "zoomcar.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "ZS",
+      "category": "product",
+      "career_url": "https://jobs.zs.com/all/jobs",
+      "domain": "jobs.zs.com",
+      "platform": "universal",
+      "api": {}
+    },
+    {
+      "name": "Zynga",
+      "category": "product",
+      "career_url": "https://www.zynga.com/jobs/careers/",
+      "domain": "zynga.com",
+      "platform": "universal",
+      "api": {}
+    }
+  ]
+}

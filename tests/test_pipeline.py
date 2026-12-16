@@ -23,6 +23,10 @@ def load_module(name: str, path: pathlib.Path):
     return mod
 
 
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+from scrapers import company_portals as cp_mod
+from scrapers import universal_scraper as uni_mod
 s2 = load_module("s2", SCRIPTS / "02_dedupe_and_filter_ats.py")
 s3 = load_module("s3", SCRIPTS / "03_job_role_matcher.py")
 s4 = load_module("s4", SCRIPTS / "04_prepare_and_autofill.py")
@@ -237,6 +241,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertEqual(r_init["result"]["serverInfo"]["name"], "job-apply-agent-workflow")
             tool_names = [t["name"] for t in r_list["result"]["tools"]]
             self.assertIn("search_google_jobs", tool_names)
+            self.assertIn("scrape_company_registry", tool_names)
             self.assertIn("discover_direct_jobs", tool_names)
             self.assertIn("score_job_relevance", tool_names)
             self.assertIn("sanitize_job_posting", tool_names)
@@ -281,6 +286,60 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(len(urls), 2)
         self.assertIn("https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/123", urls)
         self.assertIn("https://www.google.com/about/careers/applications/jobs/results/999", urls)
+
+    def test_companies_registry_has_500_plus_and_key_employers(self) -> None:
+        reg = json.loads((ROOT / "config" / "companies_registry.json").read_text(encoding="utf-8"))
+        comps = reg["companies"]
+        self.assertGreaterEqual(len(comps), 500)
+        names = {c["name"].lower() for c in comps}
+        for must in ("microsoft", "uber", "google", "amazon", "apple", "meta", "atlassian", "groww", "flipkart", "myntra", "razorpay", "swiggy", "zomato", "oracle", "goldman sachs"):
+            self.assertIn(must, names, f"Missing expected company: {must}")
+
+    def test_universal_scraper_ats_detection_jsonld_nextdata_and_html(self) -> None:
+        # 1. Embedded ATS auto-detection
+        gh_html = '<iframe src="https://boards.greenhouse.io/embed/job_board?for=stripe"></iframe>'
+        det = uni_mod.detect_embedded_ats(gh_html, "https://stripe.com/jobs")
+        self.assertEqual(det, ("greenhouse", {"board_token": "stripe"}))
+
+        wd_html = '<a href="https://adobe.wd5.myworkdayjobs.com/en-US/external_experienced">Jobs</a>'
+        det_wd = uni_mod.detect_embedded_ats(wd_html, "https://adobe.com/careers")
+        self.assertEqual(det_wd[0], "workday")
+        self.assertEqual(det_wd[1]["tenant"], "adobe")
+
+        # 2. Schema.org JobPosting JSON-LD extraction
+        jld_html = """
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"JobPosting","title":"Senior Java Backend Engineer",
+         "description":"Spring Boot Kafka Redis","datePosted":"2026-12-10","url":"/jobs/42",
+         "jobLocation":{"@type":"Place","address":{"addressLocality":"Bengaluru","addressCountry":"IN"}}}
+        </script>
+        """
+        jld_jobs = uni_mod.extract_jsonld_jobs(jld_html, "AcmeTech", "https://careers.acmetech.example")
+        self.assertEqual(len(jld_jobs), 1)
+        self.assertEqual(jld_jobs[0]["title"], "Senior Java Backend Engineer")
+        self.assertEqual(jld_jobs[0]["apply_url"], "https://careers.acmetech.example/jobs/42")
+        self.assertIn("Bengaluru", jld_jobs[0]["location"])
+
+        # 3. Next.js __NEXT_DATA__ extraction
+        nxt_html = '<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"openings":[{"jobTitle":"Backend Software Engineer II","location":"Bengaluru","applyUrl":"/careers/jobs/be-2"}]}}}</script>'
+        nxt_jobs = uni_mod.extract_next_data_jobs(nxt_html, "Groww", "https://groww.in/careers")
+        self.assertEqual(len(nxt_jobs), 1)
+        self.assertEqual(nxt_jobs[0]["title"], "Backend Software Engineer II")
+        self.assertEqual(nxt_jobs[0]["apply_url"], "https://groww.in/careers/jobs/be-2")
+
+        # 4. Career HTML job links (keeps SDE role, drops generic nav link)
+        raw_html = '<a href="/jobs/all">View all jobs</a><a href="/jobs/sde-2-java">Senior Backend Software Engineer</a>'
+        html_jobs = uni_mod.extract_html_job_links(raw_html, "ExampleCo", "https://careers.exampleco.com")
+        self.assertEqual(len(html_jobs), 1)
+        self.assertEqual(html_jobs[0]["title"], "Senior Backend Software Engineer")
+
+    def test_google_careers_af_init_parser(self) -> None:
+        mock_html = """<script>AF_initDataCallback({key: 'ds:1', hash: '1', data:[[["102559582366114502","Senior Software Engineer, Search AI Infra","https://www.google.com/about/careers/","Build Java & Python distributed systems","4+ years","",null,null,null,[["Bengaluru, Karnataka, India"]],"Systems design"]]], sideChannel: {}});</script>"""
+        parsed = cp_mod.parse_google_careers_html(mock_html, limit=5)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["title"], "Senior Software Engineer, Search AI Infra")
+        self.assertEqual(parsed[0]["location"], "Bengaluru, Karnataka, India")
+        self.assertIn("102559582366114502", parsed[0]["apply_url"])
 
 
 if __name__ == "__main__":
