@@ -31,9 +31,34 @@ from typing import Any
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_CONFIG = ROOT / "config" / "search_queries.json"
+DEFAULT_PROFILE = ROOT / "config" / "candidate_profile.json"
 DEFAULT_REGISTRY = ROOT / "config" / "companies_registry.json"
 DEFAULT_CATALOG = ROOT / "config" / "career_pages_catalog.json"
 DEFAULT_OUTPUT = ROOT / "data" / "raw" / "discovered_jobs.json"
+
+
+def _preferred_locations() -> list[str]:
+    for p in (DEFAULT_PROFILE, ROOT / "config" / "candidate_profile.example.json"):
+        if p.exists():
+            try:
+                locs = json.loads(p.read_text(encoding="utf-8")).get("candidate", {}).get("preferred_locations") or []
+                if locs:
+                    return [str(x) for x in locs if x]
+            except Exception:
+                pass
+    return ["Bengaluru", "Bangalore", "Hyderabad", "India", "Remote"]
+
+
+def _prioritize_portal_jobs(jobs: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    from scrapers.common import prioritize_jobs
+    return prioritize_jobs(
+        jobs,
+        keyword="Software Engineer Backend Java Distributed Systems AI",
+        preferred_locations=_preferred_locations(),
+        limit=limit,
+    )
 
 
 def _load_google_jobs_module():
@@ -85,7 +110,7 @@ def fetch_greenhouse(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
     url = f"https://boards-api.greenhouse.io/v1/boards/{urllib.parse.quote(slug)}/jobs?content=true"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("jobs") or [])[:limit_per_board]:
+    for item in (data.get("jobs") or []):
         loc = (item.get("location") or {}).get("name", "") if isinstance(item.get("location"), dict) else ""
         jobs.append(
             {
@@ -98,7 +123,7 @@ def fetch_greenhouse(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
                 "source": f"portal_greenhouse:{slug}",
             }
         )
-    return jobs
+    return _prioritize_portal_jobs(jobs, limit_per_board)
 
 
 def fetch_lever(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
@@ -107,7 +132,7 @@ def fetch_lever(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
     if not isinstance(data, list):
         return []
     jobs: list[dict[str, Any]] = []
-    for item in data[:limit_per_board]:
+    for item in data:
         cats = item.get("categories") or {}
         loc = cats.get("location", "") if isinstance(cats, dict) else ""
         desc = strip_html(item.get("descriptionPlain") or item.get("description") or "")
@@ -136,14 +161,14 @@ def fetch_lever(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
                 "source": f"portal_lever:{slug}",
             }
         )
-    return jobs
+    return _prioritize_portal_jobs(jobs, limit_per_board)
 
 
 def fetch_ashby(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
     url = f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(slug)}"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("jobs") or [])[:limit_per_board]:
+    for item in (data.get("jobs") or []):
         loc = item.get("location") or ""
         if isinstance(loc, dict):
             loc = loc.get("name", "")
@@ -158,7 +183,7 @@ def fetch_ashby(slug: str, limit_per_board: int) -> list[dict[str, Any]]:
                 "source": f"portal_ashby:{slug}",
             }
         )
-    return jobs
+    return _prioritize_portal_jobs(jobs, limit_per_board)
 
 
 def fetch_smartrecruiters(slug: str, limit_per_board: int) -> list[dict[str, Any]]:

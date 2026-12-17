@@ -196,7 +196,10 @@ def _click_expand_description(panel: Any) -> None:
 
 def _scroll_job_list(page: Any, target_count: int) -> list[Any]:
     """Scroll the Google Jobs left rail until target_count cards are loaded or the rail stops growing."""
-    card_selector = "li.iFjolb, div[role='treeitem'], li[data-encoded-docid], div.PwjeAc"
+    card_selector = (
+        "li.iFjolb, div[role='treeitem'], li[data-encoded-docid], "
+        "div.PwjeAc, div.EimVGf, a[href*='#htidocid=']"
+    )
     prev_len = 0
     stagnant_rounds = 0
     for _ in range(10):
@@ -285,11 +288,23 @@ def scrape_google_jobs_chrome(
                 page.goto(url, wait_until="domcontentloaded")
                 time.sleep(random.uniform(2.0, 3.0))
 
+                cur_url = (getattr(page, "url", "") or "").lower()
                 body_text = (page.inner_text("body") or "").lower()
-                if any(
-                    gate in body_text
-                    for gate in ("unusual traffic", "not a robot", "recaptcha", "before you continue to google", "accept all")
-                ):
+                has_recaptcha_iframe = False
+                try:
+                    has_recaptcha_iframe = page.locator("iframe[src*='recaptcha'], iframe[title*='recaptcha' i]").count() > 0
+                except Exception:
+                    pass
+                is_gate = (
+                    "/sorry/" in cur_url
+                    or "consent.google." in cur_url
+                    or has_recaptcha_iframe
+                    or any(
+                        gate in body_text
+                        for gate in ("unusual traffic from your computer", "not a robot", "before you continue to google")
+                    )
+                )
+                if is_gate:
                     if not headless and pause_on_captcha and sys.stdin.isatty():
                         print("[Google Jobs | Chrome] Consent or CAPTCHA page detected in Chrome.")
                         input("Complete it manually in the open Chrome window, then press ENTER to continue (or Ctrl+C to stop)...")
@@ -302,6 +317,7 @@ def scrape_google_jobs_chrome(
 
                 cards = _scroll_job_list(page, target_count=limit)
                 seen_keys: set[tuple[str, str]] = set()
+                prev_panel_title = ""
                 count = 0
 
                 for card in cards:
@@ -310,26 +326,37 @@ def scrape_google_jobs_chrome(
                     try:
                         card.scroll_into_view_if_needed(timeout=2500)
                         card.click(timeout=3000)
-                        time.sleep(random.uniform(0.7, 1.3))
                     except Exception:
                         continue
 
-                    panel = (
-                        page.query_selector("#tl_ditc")
-                        or page.query_selector("div[data-share-url]")
-                        or page.query_selector("div[role='main']")
-                        or page
-                    )
+                    # Wait briefly for right-hand detail panel to update past the previous job's title
+                    panel = None
+                    title = ""
+                    for _ in range(6):
+                        time.sleep(0.3)
+                        panel = (
+                            page.query_selector("#tl_ditc")
+                            or page.query_selector("div[data-share-url]")
+                            or page.query_selector("div[role='main']")
+                            or page
+                        )
+                        title_el = panel.query_selector("h2.KLsYvd, h1.LZAQDf, h1, h2")
+                        cand_title = title_el.inner_text().strip() if title_el else ""
+                        if cand_title and cand_title != prev_panel_title:
+                            title = cand_title
+                            break
+                        title = cand_title
+
+                    if panel is None:
+                        continue
                     _click_expand_description(panel)
 
-                    title_el = panel.query_selector("h2.KLsYvd, h1.LZAQDf, h1, h2")
-                    title = title_el.inner_text().strip() if title_el else ""
-
-                    comp_el = panel.query_selector(".nJlQNd.sMzDkb, [class*='vNEEBe'], .a3jPc")
+                    comp_el = panel.query_selector(".nJlQNd.sMzDkb, [class*='vNEEBe'], .a3jPc, .nJlQNd")
                     company = comp_el.inner_text().strip() if comp_el else ""
 
                     if not title or not company:
                         continue
+                    prev_panel_title = title
                     card_key = (company.lower(), title.lower())
                     if card_key in seen_keys:
                         continue
@@ -342,7 +369,7 @@ def scrape_google_jobs_chrome(
                     pill_els = panel.query_selector_all("div.I2Cbhb, span.LL4CDc, div.ocResc")
                     meta = parse_metadata_pills([el.inner_text().strip() for el in pill_els])
 
-                    desc_el = panel.query_selector("[class*='HBvzbc'], .YgLbBe, .NgUYpe")
+                    desc_el = panel.query_selector("[class*='HBvzbc'], .YgLbBe, .NgUYpe, .HKW7df")
                     desc = desc_el.inner_text().strip() if desc_el else ""
 
                     anchors: list[tuple[str, str]] = []

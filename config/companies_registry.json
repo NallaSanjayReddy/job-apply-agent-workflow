@@ -2288,6 +2288,7 @@
       "domain": "groww.in",
       "platform": "groww",
       "api": {
+        "board_token": "groww",
         "skillate_url": "https://groww.skillate.com"
       }
     },

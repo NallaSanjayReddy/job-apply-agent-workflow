@@ -50,7 +50,7 @@ def extract_required_years(text: str) -> tuple[int | None, int | None]:
     return candidates[0]
 
 
-def score_job(job: dict[str, Any], profile: dict[str, Any]) -> dict[str, Any]:
+def score_job(job: dict[str, Any], profile: dict[str, Any], min_score: int | None = None) -> dict[str, Any]:
     matching = profile["matching"]
     cand = profile["candidate"]
     title = job.get("title", "")
@@ -133,28 +133,32 @@ def score_job(job: dict[str, Any], profile: dict[str, Any]) -> dict[str, Any]:
     else:
         exp_score = 5
 
-    # 4. Location Fit (0-10 pts)
+    # 4. Location Fit (0-10 pts; penalize clear non-preferred foreign locations so preferred/remote roles lead)
     pref_locs = [l.lower() for l in cand.get("preferred_locations", [])]
-    if any(pl in loc_l for pl in pref_locs) or "remote" in title_l:
+    loc_penalty = 0
+    if not pref_locs or any(pl in loc_l for pl in pref_locs) or "remote" in loc_l or "remote" in title_l:
         loc_score = 10
     elif not loc_l:
         loc_score = 5
     else:
-        loc_score = 2
+        loc_score = 0
+        loc_penalty = 8
 
     # 5. Direct ATS Autofillability & Freshness Bonus (0-8 pts)
     if ats_platform in ("greenhouse", "lever", "ashby", "workday"):
         ats_score = 8
-    elif ats_platform in ("smartrecruiters", "company_career_site", "oracle_cloud", "icims"):
+    elif ats_platform in ("smartrecruiters", "company_career_site", "oracle_cloud", "icims", "rippling", "workable", "bamboohr", "recruitee"):
         ats_score = 6
     else:
         ats_score = 4
 
-    total = min(100, int(title_score + skill_score + exp_score + loc_score + ats_score))
+    total = max(0, min(100, int(title_score + skill_score + exp_score + loc_score + ats_score - loc_penalty)))
     thresholds = matching.get("thresholds", {"high": 70, "medium": 50})
-    if total >= thresholds["high"]:
+    high_cut = int(min_score) if min_score is not None else int(thresholds["high"])
+    med_cut = min(int(thresholds.get("medium", 50)), high_cut)
+    if total >= high_cut:
         tier = "HIGH"
-    elif total >= thresholds["medium"]:
+    elif total >= med_cut:
         tier = "MEDIUM"
     else:
         tier = "LOW"
@@ -239,9 +243,12 @@ def write_outputs(scored: list[dict[str, Any]], out_dir: pathlib.Path, min_score
     ]
     for j in high:
         skills_str = ", ".join(j["matched_skills"][:8])
+        safe_comp = str(j["company"]).replace("|", "/")
+        safe_title = str(j["title"]).replace("|", "/")
+        safe_loc = str(j["location"] or "-").replace("|", ";")
         md_lines.append(
-            f"| **{j['relevance_score']}** | {j['tier']} | {j['company']} | {j['title']} | "
-            f"{j['location'] or '-'} | `{j['ats_platform']}` | {skills_str} | [Apply Portal]({j['apply_url']}) |"
+            f"| **{j['relevance_score']}** | {j['tier']} | {safe_comp} | {safe_title} | "
+            f"{safe_loc} | `{j['ats_platform']}` | {skills_str} | [Apply Portal]({j['apply_url']}) |"
         )
     if not high:
         md_lines.append("| - | - | _No jobs met threshold_ | - | - | - | - | - |")
@@ -267,7 +274,7 @@ def main() -> None:
     data = json.loads(args.input.read_text(encoding="utf-8"))
     jobs = data if isinstance(data, list) else data.get("jobs", [])
 
-    scored = [score_job(j, profile) for j in jobs]
+    scored = [score_job(j, profile, min_score=min_score) for j in jobs]
     write_outputs(scored, args.out_dir, min_score)
 
 

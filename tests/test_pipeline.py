@@ -25,11 +25,13 @@ def load_module(name: str, path: pathlib.Path):
 
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
+from scrapers import common as common_mod
 from scrapers import company_portals as cp_mod
 from scrapers import universal_scraper as uni_mod
 s2 = load_module("s2", SCRIPTS / "02_dedupe_and_filter_ats.py")
 s3 = load_module("s3", SCRIPTS / "03_job_role_matcher.py")
 s4 = load_module("s4", SCRIPTS / "04_prepare_and_autofill.py")
+af = load_module("af", SCRIPTS / "ats_autofill.py")
 pg = load_module("pg", SCRIPTS / "posting_guard.py")
 gj = load_module("gj", SCRIPTS / "google_jobs_search.py")
 
@@ -340,6 +342,224 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(parsed[0]["title"], "Senior Software Engineer, Search AI Infra")
         self.assertEqual(parsed[0]["location"], "Bengaluru, Karnataka, India")
         self.assertIn("102559582366114502", parsed[0]["apply_url"])
+
+    def test_clean_url_preserves_job_query_params_and_strips_tracking(self) -> None:
+        cleaned = s2.clean_url(
+            "https://careers.example.com/job?pid=88421&locale=en_US&utm_source=google&fbclid=abc&sa=U&usg=xyz"
+        )
+        self.assertIn("pid=88421", cleaned)
+        self.assertIn("locale=en_US", cleaned)
+        self.assertNotIn("utm_source", cleaned)
+        self.assertNotIn("fbclid", cleaned)
+        self.assertNotIn("usg=", cleaned)
+
+    def test_eu_greenhouse_detection_and_prioritize_jobs(self) -> None:
+        eu_html = '<a href="https://job-boards.eu.greenhouse.io/groww">View Openings</a>'
+        self.assertEqual(uni_mod.detect_embedded_ats(eu_html, "https://groww.in/careers"), ("greenhouse", {"board_token": "groww"}))
+
+        mixed = [
+            {"title": "Accounting Intern", "location": "New York, NY", "description": "Finance"},
+            {"title": "Senior Backend Software Engineer (Java)", "location": "Bengaluru, India", "description": "Java Spring Boot"},
+            {"title": "Area Sales Manager", "location": "Mumbai, India", "description": "Sales"},
+        ]
+        ranked = common_mod.prioritize_jobs(mixed, keyword="Software Engineer Java", location="India", limit=2)
+        self.assertEqual(ranked[0]["title"], "Senior Backend Software Engineer (Java)")
+
+    def test_stage4_tracker_allows_dry_run_and_failed_jobs_to_advance_to_autofill(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = pathlib.Path(tmp) / "tracker.csv"
+            md_path = pathlib.Path(tmp) / "tracker.md"
+            s4.append_tracker(
+                [
+                    {"timestamp": "2026-12-17T10:00:00", "company": "Stripe", "title": "SDE", "location": "Bengaluru", "relevance_score": 85, "ats_platform": "greenhouse", "status": "PREPARED_DRY_RUN", "apply_url": "https://boards.greenhouse.io/stripe/jobs/1", "packet_file": "p1.md"},
+                    {"timestamp": "2026-12-17T10:00:00", "company": "CRED", "title": "SDE", "location": "Bengaluru", "relevance_score": 82, "ats_platform": "lever", "status": "AUTOFILL_FAILED", "apply_url": "https://jobs.lever.co/cred/2", "packet_file": "p2.md"},
+                    {"timestamp": "2026-12-17T10:00:00", "company": "Perplexity", "title": "SDE", "location": "Remote", "relevance_score": 80, "ats_platform": "ashby", "status": "QUEUED_AUTOFILL_REVIEW", "apply_url": "https://jobs.ashbyhq.com/Perplexity/3", "packet_file": "p3.md"},
+                ],
+                csv_path,
+                md_path,
+            )
+            skip_dry = s4.load_existing_tracker_urls(csv_path, mode="dry-run")
+            skip_auto = s4.load_existing_tracker_urls(csv_path, mode="autofill")
+            self.assertEqual(len(skip_dry), 3)
+            self.assertEqual(skip_auto, {"https://jobs.ashbyhq.com/Perplexity/3"})
+
+    def test_ats_autofill_url_normalization_label_fill_and_sensitive_guard(self) -> None:
+        self.assertEqual(
+            af.prepare_apply_url("https://jobs.lever.co/cred/af4cc539-ea8b-4405-8067-2d7d729c9759"),
+            "https://jobs.lever.co/cred/af4cc539-ea8b-4405-8067-2d7d729c9759/apply",
+        )
+        self.assertEqual(
+            af.prepare_apply_url("https://jobs.ashbyhq.com/Perplexity/043d6a58-87a1-4e3c-bf47-4dc351b94cf4"),
+            "https://jobs.ashbyhq.com/Perplexity/043d6a58-87a1-4e3c-bf47-4dc351b94cf4/application",
+        )
+
+        # Fake Playwright page modeling modern job-boards.greenhouse.io (id="false" + labels + sensitive field + resume file)
+        class FakeLocator:
+            def __init__(self, attrs: dict[str, str], label: str = "") -> None:
+                self.attrs = attrs
+                self.label = label
+                self.value = ""
+                self.uploaded = ""
+                self.first = self
+
+            def count(self) -> int:
+                return 1
+
+            def is_visible(self) -> bool:
+                return self.attrs.get("type") != "file"
+
+            def is_editable(self) -> bool:
+                return True
+
+            def get_attribute(self, k: str) -> str:
+                return self.attrs.get(k, "")
+
+            def input_value(self) -> str:
+                return self.value
+
+            def fill(self, val: str, timeout: int = 2000) -> None:
+                self.value = val
+
+            def set_input_files(self, path: str, timeout: int = 4000) -> None:
+                self.uploaded = path
+
+        class EmptyLocator:
+            def __init__(self) -> None:
+                self.first = self
+
+            def count(self) -> int:
+                return 0
+
+        class FakeGreenhousePage:
+            def __init__(self) -> None:
+                self.frames = []
+                self.css_map = {
+                    "input[autocomplete='given-name' i]": FakeLocator({"id": "false", "autocomplete": "given-name"}),
+                    "input[autocomplete='family-name' i]": FakeLocator({"id": "false", "autocomplete": "family-name"}),
+                    "input[autocomplete='email' i]": FakeLocator({"id": "false", "autocomplete": "email"}),
+                    "input[type='tel']": FakeLocator({"id": "false", "type": "tel"}),
+                    "input[type='file'][id='resume']": FakeLocator({"id": "resume", "type": "file"}),
+                    # Sensitive field masquerading with placeholder containing 'linkedin' — MUST be rejected by SENSITIVE_FIELD_RE!
+                    "input[placeholder*='linkedin' i]": FakeLocator({"name": "visa_sponsorship_status", "placeholder": "linkedin"}),
+                }
+                self.label_inputs = [
+                    ("LinkedIn Profile", FakeLocator({"id": "false", "type": "text"}, label="LinkedIn Profile")),
+                    ("GitHub URL", FakeLocator({"id": "false", "type": "text"}, label="GitHub URL")),
+                    ("Expected CTC / Salary", FakeLocator({"name": "expected_ctc", "type": "text"}, label="Expected CTC / Salary")),
+                ]
+
+            def inner_text(self, sel: str) -> str:
+                return "Apply for Senior Software Engineer"
+
+            def locator(self, sel: str):
+                return self.css_map.get(sel, EmptyLocator())
+
+            def get_by_label(self, pat):
+                for lbl, loc in self.label_inputs:
+                    if pat.search(lbl):
+                        return loc
+                return EmptyLocator()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_resume = pathlib.Path(tmp) / "Resume.docx"
+            fake_resume.write_bytes(b"PK\x03\x04fake")
+            cand = {**self.profile["candidate"], "resume_docx_path": str(fake_resume)}
+            page = FakeGreenhousePage()
+            report = af.fill_page_safe(page, cand)
+
+            self.assertFalse(report["submitted"])
+            self.assertTrue(report["resume_uploaded"])
+            self.assertIn("first_name", report["filled_fields"])
+            self.assertIn("last_name", report["filled_fields"])
+            self.assertIn("email", report["filled_fields"])
+            self.assertIn("phone", report["filled_fields"])
+            self.assertIn("linkedin_url", report["filled_fields"])
+            self.assertIn("github_url", report["filled_fields"])
+            # Sensitive visa/salary fields MUST remain empty!
+            self.assertEqual(page.css_map["input[placeholder*='linkedin' i]"].value, "")
+            self.assertEqual(page.label_inputs[2][1].value, "")
+            self.assertEqual(page.label_inputs[0][1].value, cand["linkedin_url"])
+            self.assertEqual(page.css_map["input[type='file'][id='resume']"].uploaded, str(fake_resume))
+
+    def test_chrome_launch_trigger_wiring_in_ats_autofill(self) -> None:
+        """Verify run_autofill launches isolated Chrome (channel='chrome', headless=False) and navigates to normalized apply URLs."""
+        import types
+        from unittest.mock import patch
+
+        launch_calls: list[dict] = []
+        visited_urls: list[str] = []
+
+        class MockPage:
+            frames: list = []
+
+            def goto(self, url: str, wait_until: str = "domcontentloaded", timeout: int = 25000) -> None:
+                visited_urls.append(url)
+
+            def inner_text(self, sel: str) -> str:
+                return "Application Form"
+
+            def locator(self, sel: str):
+                class _Empty:
+                    first = None
+                    def count(self) -> int:
+                        return 0
+                e = _Empty()
+                e.first = e
+                return e
+
+        class MockContext:
+            def __init__(self) -> None:
+                self.pages = [MockPage()]
+                self.closed = False
+
+            def new_page(self) -> MockPage:
+                p = MockPage()
+                self.pages.append(p)
+                return p
+
+            def close(self) -> None:
+                self.closed = True
+
+        class MockChromium:
+            def launch_persistent_context(self, **kwargs):
+                launch_calls.append(kwargs)
+                return MockContext()
+
+        class MockSyncPW:
+            def __enter__(self):
+                return types.SimpleNamespace(chromium=MockChromium())
+
+            def __exit__(self, *args):
+                return False
+
+        fake_pw_mod = types.ModuleType("playwright.sync_api")
+        fake_pw_mod.sync_playwright = lambda: MockSyncPW()
+        fake_root_mod = types.ModuleType("playwright")
+        fake_root_mod.sync_api = fake_pw_mod
+
+        with patch.dict(sys.modules, {"playwright": fake_root_mod, "playwright.sync_api": fake_pw_mod}), \
+             patch.object(af.time, "sleep", lambda _s: None):
+            rc = af.run_autofill(
+                [
+                    "https://jobs.lever.co/cred/af4cc539-ea8b-4405-8067-2d7d729c9759",
+                    "https://jobs.ashbyhq.com/Perplexity/043d6a58-87a1-4e3c-bf47-4dc351b94cf4",
+                ],
+                ROOT / "config" / "candidate_profile.example.json",
+                max_tabs=2,
+                no_wait=True,
+            )
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(launch_calls), 1)
+        self.assertEqual(launch_calls[0]["channel"], "chrome")
+        self.assertFalse(launch_calls[0]["headless"])
+        self.assertEqual(
+            visited_urls,
+            [
+                "https://jobs.lever.co/cred/af4cc539-ea8b-4405-8067-2d7d729c9759/apply",
+                "https://jobs.ashbyhq.com/Perplexity/043d6a58-87a1-4e3c-bf47-4dc351b94cf4/application",
+            ],
+        )
 
 
 if __name__ == "__main__":

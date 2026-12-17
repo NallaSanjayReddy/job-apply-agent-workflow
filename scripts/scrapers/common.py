@@ -120,3 +120,60 @@ def resolve_url(base_url: str, href: str) -> str:
     if not href:
         return ""
     return urllib.parse.urljoin(base_url, href.strip())
+
+
+ENG_TITLE_HINTS = (
+    "software engineer", "software developer", "sde", "backend", "java",
+    "distributed", "platform", "microservices", "full stack", "fullstack",
+    "ai engineer", "ml engineer", "llm", "engineer", "developer", "architect",
+)
+
+
+def prioritize_jobs(
+    jobs: list[dict[str, Any]],
+    *,
+    keyword: str = "",
+    location: str = "",
+    preferred_locations: list[str] | None = None,
+    limit: int = 30,
+) -> list[dict[str, Any]]:
+    """Rank scraped board openings so engineering/keyword & preferred-location roles come before unrelated roles."""
+    if not jobs:
+        return []
+    kw_tokens = [t.lower() for t in re.split(r"[^a-zA-Z0-9]+", keyword or "") if len(t) >= 3]
+    loc_hints: list[str] = []
+    if location:
+        loc_hints.extend(p.strip().lower() for p in re.split(r"[,;/]+", location) if p.strip())
+    if preferred_locations:
+        loc_hints.extend(p.strip().lower() for p in preferred_locations if p and p.strip())
+    if any(h in ("india", "bengaluru", "bangalore", "hyderabad") for h in loc_hints):
+        for extra in ("bengaluru", "bangalore", "hyderabad", "india", "remote"):
+            if extra not in loc_hints:
+                loc_hints.append(extra)
+
+    def _score(idx_job: tuple[int, dict[str, Any]]) -> tuple[int, int, int]:
+        idx, j = idx_job
+        title_l = (j.get("title") or "").lower()
+        loc_l = (j.get("location") or "").lower()
+        desc_l = (j.get("description") or "")[:600].lower()
+
+        kw_pts = 0
+        if keyword and keyword.lower() in title_l:
+            kw_pts += 6
+        kw_pts += sum(2 for tok in kw_tokens if tok in title_l)
+        if any(h in title_l for h in ENG_TITLE_HINTS):
+            kw_pts += 3
+        elif kw_tokens and any(tok in desc_l for tok in kw_tokens):
+            kw_pts += 1
+
+        loc_pts = 0
+        if loc_hints and any(lh in loc_l for lh in loc_hints):
+            loc_pts += 5
+        elif "remote" in loc_l or "remote" in title_l:
+            loc_pts += 2
+
+        return (kw_pts + loc_pts, loc_pts, -idx)
+
+    ranked = [j for _, j in sorted(enumerate(jobs), key=_score, reverse=True)]
+    return ranked[:limit]
+

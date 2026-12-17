@@ -36,7 +36,7 @@ ROLE_HINTS_RE = re.compile(
 
 # Regex detectors to discover hidden/embedded ATS platforms right from a company's career page HTML
 EMBEDDED_ATS_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("greenhouse", re.compile(r"https?://(?:boards|job-boards)\.greenhouse\.io/(?:embed/job_board\?for=)?([a-z0-9_-]+)", re.I)),
+    ("greenhouse", re.compile(r"https?://(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board\?for=)?([a-z0-9_-]+)", re.I)),
     ("lever", re.compile(r"https?://jobs\.lever\.co/([a-z0-9_-]+)", re.I)),
     ("ashby", re.compile(r"https?://jobs\.ashbyhq\.com/([a-z0-9_.-]+)", re.I)),
     ("smartrecruiters", re.compile(r"https?://jobs\.smartrecruiters\.com/([a-z0-9_-]+)", re.I)),

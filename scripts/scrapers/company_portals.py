@@ -17,12 +17,34 @@ import re
 import urllib.parse
 from typing import Any
 
-from .ats_platforms import scrape_eightfold, scrape_skillate, scrape_smartrecruiters
+from .ats_platforms import scrape_eightfold, scrape_greenhouse, scrape_skillate, scrape_smartrecruiters
 from .common import http_fetch, http_json, make_job, resolve_url, strip_html
+
+AMAZON_COUNTRY_CODES = {
+    "india": "IND",
+    "united states": "USA",
+    "usa": "USA",
+    "us": "USA",
+    "united kingdom": "GBR",
+    "uk": "GBR",
+    "canada": "CAN",
+    "germany": "DEU",
+    "singapore": "SGP",
+    "australia": "AUS",
+}
 
 
 def scrape_microsoft(entry: dict[str, Any], keyword: str = "Software Engineer", location: str = "India", limit: int = 25) -> list[dict[str, Any]]:
-    # Primary: Microsoft Careers GCS Search API
+    # Primary: Microsoft Eightfold PCSX API (reliably returns live Microsoft roles)
+    msft_ef = {**entry, "api": {"host": "apply.careers.microsoft.com", "tenant": "microsoft", "domain": "microsoft.com"}}
+    try:
+        ef_jobs = scrape_eightfold(msft_ef, keyword=keyword, location=location, limit=limit)
+        if ef_jobs:
+            return ef_jobs
+    except Exception:
+        pass
+
+    # Fallback: Microsoft Careers GCS Search API
     params = urllib.parse.urlencode(
         {
             "q": keyword or "Software Engineer",
@@ -34,35 +56,27 @@ def scrape_microsoft(entry: dict[str, Any], keyword: str = "Software Engineer", 
             "flt": "true",
         }
     )
-    try:
-        data = http_json(f"https://gcsservices.careers.microsoft.com/search/api/v1/search?{params}")
-        raw_jobs = (((data.get("operationResult") or {}).get("result") or {}).get("jobs") or [])
-        jobs: list[dict[str, Any]] = []
-        for item in raw_jobs[:limit]:
-            jid = item.get("jobId") or ""
-            props = item.get("properties") or {}
-            locs = props.get("locations") or []
-            loc_str = ", ".join(str(x) for x in locs[:3]) if isinstance(locs, list) else str(props.get("primaryLocation") or "")
-            jobs.append(
-                make_job(
-                    title=item.get("title", ""),
-                    company="Microsoft",
-                    location=loc_str,
-                    description=props.get("description") or "",
-                    posted_at=item.get("postingDate") or "",
-                    apply_url=f"https://jobs.careers.microsoft.com/global/en/job/{jid}" if jid else entry["career_url"],
-                    source="portal_microsoft:gcs",
-                    platform="microsoft",
-                )
+    data = http_json(f"https://gcsservices.careers.microsoft.com/search/api/v1/search?{params}")
+    raw_jobs = (((data.get("operationResult") or {}).get("result") or {}).get("jobs") or [])
+    jobs: list[dict[str, Any]] = []
+    for item in raw_jobs[:limit]:
+        jid = item.get("jobId") or ""
+        props = item.get("properties") or {}
+        locs = props.get("locations") or []
+        loc_str = ", ".join(str(x) for x in locs[:3]) if isinstance(locs, list) else str(props.get("primaryLocation") or "")
+        jobs.append(
+            make_job(
+                title=item.get("title", ""),
+                company="Microsoft",
+                location=loc_str,
+                description=props.get("description") or "",
+                posted_at=item.get("postingDate") or "",
+                apply_url=f"https://jobs.careers.microsoft.com/global/en/job/{jid}" if jid else entry["career_url"],
+                source="portal_microsoft:gcs",
+                platform="microsoft",
             )
-        if jobs:
-            return jobs
-    except Exception:
-        pass
-
-    # Fallback: Microsoft Eightfold PCSX API
-    msft_ef = {**entry, "api": {"host": "apply.careers.microsoft.com", "tenant": "microsoft", "domain": "microsoft.com"}}
-    return scrape_eightfold(msft_ef, keyword=keyword, location=location, limit=limit)
+        )
+    return jobs
 
 
 def scrape_uber(entry: dict[str, Any], keyword: str = "Software Engineer", location: str = "India", limit: int = 25) -> list[dict[str, Any]]:
@@ -173,16 +187,22 @@ def scrape_google(entry: dict[str, Any], keyword: str = "Software Engineer", loc
 
 
 def scrape_amazon(entry: dict[str, Any], keyword: str = "Software Development Engineer", location: str = "Bengaluru", limit: int = 25) -> list[dict[str, Any]]:
-    city = location.split(",")[0].strip() if location else ""
-    params = urllib.parse.urlencode(
-        {
-            "base_query": keyword or "Software Development Engineer",
-            "city": city,
-            "result_limit": str(min(limit, 25)),
-            "offset": "0",
-            "sort": "recent",
-        }
-    )
+    loc_clean = (location or "").strip()
+    country_code = AMAZON_COUNTRY_CODES.get(loc_clean.lower(), "")
+    query_params: dict[str, str] = {
+        "base_query": keyword or "Software Development Engineer",
+        "result_limit": str(min(limit, 25)),
+        "offset": "0",
+        "sort": "recent",
+    }
+    if country_code:
+        query_params["country"] = country_code
+    elif loc_clean:
+        parts = [p.strip() for p in loc_clean.split(",") if p.strip()]
+        query_params["city"] = parts[0]
+        if len(parts) > 1 and parts[-1].lower() in AMAZON_COUNTRY_CODES:
+            query_params["country"] = AMAZON_COUNTRY_CODES[parts[-1].lower()]
+    params = urllib.parse.urlencode(query_params)
     data = http_json(f"https://www.amazon.jobs/en/search.json?{params}")
     jobs: list[dict[str, Any]] = []
     for item in (data.get("jobs") or [])[:limit]:
@@ -197,7 +217,7 @@ def scrape_amazon(entry: dict[str, Any], keyword: str = "Software Development En
             make_job(
                 title=item.get("title", ""),
                 company="Amazon",
-                location=item.get("normalized_location") or item.get("location") or city,
+                location=item.get("normalized_location") or item.get("location") or loc_clean,
                 description=desc,
                 posted_at=item.get("posted_date") or "",
                 apply_url=apply_url,
@@ -258,9 +278,9 @@ def scrape_atlassian(entry: dict[str, Any], keyword: str = "Software Engineer", 
         locs = item.get("locations") or []
         loc_str = ", ".join(str(x) for x in locs if x) if isinstance(locs, list) else str(locs)
         desc = " ".join(str(item.get(k) or "") for k in ("overview", "responsibilities", "qualifications") if item.get(k))
-        # Filter to engineering / keyword-relevant openings when keyword is provided
-        hay = f"{title} {item.get('category', '')} {desc}".lower()
-        if kw_tokens and not any(t in hay for t in kw_tokens):
+        # Filter to engineering / keyword-relevant openings using title + category (avoiding company boilerplate)
+        title_cat = f"{title} {item.get('category', '')}".lower()
+        if kw_tokens and not any(t in title_cat for t in kw_tokens):
             continue
         if loc_l and loc_l not in loc_str.lower() and "remote" not in loc_str.lower() and "india" not in loc_str.lower():
             continue
@@ -283,7 +303,13 @@ def scrape_atlassian(entry: dict[str, Any], keyword: str = "Software Engineer", 
 
 
 def scrape_groww(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 25) -> list[dict[str, Any]]:
-    # Try Groww's Skillate API first; if unreachable, fall back to Next.js __NEXT_DATA__ on groww.in/careers
+    # Primary: Groww Greenhouse board (job-boards.eu.greenhouse.io/groww -> boards-api.greenhouse.io/v1/boards/groww)
+    try:
+        gh_jobs = scrape_greenhouse({**entry, "api": {"board_token": "groww"}}, keyword=keyword, location=location, limit=limit)
+        if gh_jobs:
+            return gh_jobs
+    except Exception:
+        pass
     try:
         skillate_jobs = scrape_skillate(entry, keyword=keyword, location=location, limit=limit)
         if skillate_jobs:

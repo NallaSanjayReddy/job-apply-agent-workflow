@@ -28,7 +28,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from .common import http_fetch, http_json, make_job, resolve_url, strip_html
+from .common import http_fetch, http_json, make_job, prioritize_jobs, resolve_url, strip_html
 
 
 def scrape_greenhouse(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:
@@ -39,7 +39,7 @@ def scrape_greenhouse(entry: dict[str, Any], keyword: str = "", location: str = 
     url = f"https://boards-api.greenhouse.io/v1/boards/{urllib.parse.quote(token)}/jobs?content=true"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("jobs") or [])[:limit]:
+    for item in (data.get("jobs") or []):
         loc = (item.get("location") or {}).get("name", "") if isinstance(item.get("location"), dict) else ""
         jobs.append(
             make_job(
@@ -53,7 +53,7 @@ def scrape_greenhouse(entry: dict[str, Any], keyword: str = "", location: str = 
                 platform="greenhouse",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_lever(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:
@@ -66,7 +66,7 @@ def scrape_lever(entry: dict[str, Any], keyword: str = "", location: str = "", l
     if not isinstance(data, list):
         return []
     jobs: list[dict[str, Any]] = []
-    for item in data[:limit]:
+    for item in data:
         cats = item.get("categories") or {}
         loc = cats.get("location", "") if isinstance(cats, dict) else ""
         desc = item.get("descriptionPlain") or item.get("description") or ""
@@ -92,7 +92,7 @@ def scrape_lever(entry: dict[str, Any], keyword: str = "", location: str = "", l
                 platform="lever",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_ashby(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:
@@ -103,7 +103,7 @@ def scrape_ashby(entry: dict[str, Any], keyword: str = "", location: str = "", l
     url = f"https://api.ashbyhq.com/posting-api/job-board/{urllib.parse.quote(board)}"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("jobs") or [])[:limit]:
+    for item in (data.get("jobs") or []):
         loc = item.get("location") or ""
         if isinstance(loc, dict):
             loc = loc.get("name", "")
@@ -119,7 +119,7 @@ def scrape_ashby(entry: dict[str, Any], keyword: str = "", location: str = "", l
                 platform="ashby",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_workday(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 20) -> list[dict[str, Any]]:
@@ -283,7 +283,7 @@ def scrape_workable(entry: dict[str, Any], keyword: str = "", location: str = ""
     url = f"https://apply.workable.com/api/v1/widget/accounts/{urllib.parse.quote(acct)}"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("jobs") or [])[:limit]:
+    for item in (data.get("jobs") or []):
         loc_parts = [item.get("city"), item.get("state"), item.get("country")]
         loc = ", ".join(str(x) for x in loc_parts if x) or ("Remote" if item.get("telecommuting") else "")
         jobs.append(
@@ -298,7 +298,7 @@ def scrape_workable(entry: dict[str, Any], keyword: str = "", location: str = ""
                 platform="workable",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_bamboohr(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:
@@ -309,7 +309,7 @@ def scrape_bamboohr(entry: dict[str, Any], keyword: str = "", location: str = ""
     url = f"https://{slug}.bamboohr.com/careers/list"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("result") or [])[:limit]:
+    for item in (data.get("result") or []):
         jid = item.get("id") or ""
         loc_obj = item.get("location") or {}
         loc = ", ".join(str(x) for x in (loc_obj.get("city"), loc_obj.get("state")) if x) if isinstance(loc_obj, dict) else ""
@@ -326,7 +326,7 @@ def scrape_bamboohr(entry: dict[str, Any], keyword: str = "", location: str = ""
                 platform="bamboohr",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_recruitee(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:
@@ -337,7 +337,7 @@ def scrape_recruitee(entry: dict[str, Any], keyword: str = "", location: str = "
     url = f"https://{slug}.recruitee.com/api/offers/"
     data = http_json(url)
     jobs: list[dict[str, Any]] = []
-    for item in (data.get("offers") or [])[:limit]:
+    for item in (data.get("offers") or []):
         jobs.append(
             make_job(
                 title=item.get("title", ""),
@@ -350,7 +350,7 @@ def scrape_recruitee(entry: dict[str, Any], keyword: str = "", location: str = "
                 platform="recruitee",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_rippling(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:
@@ -362,7 +362,7 @@ def scrape_rippling(entry: dict[str, Any], keyword: str = "", location: str = ""
     data = http_json(url)
     rows = data if isinstance(data, list) else (data.get("items") or data.get("jobs") or [])
     jobs: list[dict[str, Any]] = []
-    for item in rows[:limit]:
+    for item in rows:
         loc_obj = item.get("workLocation") or {}
         loc = loc_obj.get("label", "") if isinstance(loc_obj, dict) else str(loc_obj)
         dept_obj = item.get("department") or {}
@@ -378,7 +378,7 @@ def scrape_rippling(entry: dict[str, Any], keyword: str = "", location: str = ""
                 platform="rippling",
             )
         )
-    return jobs
+    return prioritize_jobs(jobs, keyword=keyword, location=location, limit=limit)
 
 
 def scrape_teamtailor_rss(entry: dict[str, Any], keyword: str = "", location: str = "", limit: int = 30) -> list[dict[str, Any]]:

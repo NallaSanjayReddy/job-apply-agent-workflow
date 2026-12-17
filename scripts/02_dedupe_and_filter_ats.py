@@ -20,8 +20,9 @@ DEFAULT_CATALOG = ROOT / "config" / "career_pages_catalog.json"
 DEFAULT_INPUT = ROOT / "data" / "raw" / "discovered_jobs.json"
 DEFAULT_OUTPUT = ROOT / "data" / "filtered" / "filtered_jobs.json"
 
-TRACKING_PARAM_PREFIXES = ("utm_", "fbclid", "gclid", "mc_", "trk", "ref", "src", "source", "li_")
-KEEP_QUERY_KEYS = {"gh_jid", "jid", "jobid", "job_id", "id", "req", "reqid", "postingid", "openingid"}
+TRACKING_PARAM_PREFIXES = ("utm_", "fbclid", "gclid", "mc_", "trk", "ref", "src", "source", "li_", "gh_src")
+TRACKING_EXACT_KEYS = {"sa", "usg", "ved", "ei", "sxsrf", "si", "s", "origin", "from", "campaign", "medium"}
+KEEP_QUERY_KEYS = {"gh_jid", "jid", "jobid", "job_id", "id", "req", "reqid", "postingid", "openingid", "pid", "positionid"}
 
 ATS_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
     ("workday", ("myworkdayjobs.com", "workday.com", "wd1.", "wd3.", "wd5.")),
@@ -73,9 +74,9 @@ def clean_url(raw_url: str) -> str:
     kept_qs = []
     for k, v in parse_qsl(parsed.query, keep_blank_values=False):
         kl = k.lower()
-        if kl in KEEP_QUERY_KEYS or not any(kl.startswith(p) for p in TRACKING_PARAM_PREFIXES):
-            if kl in KEEP_QUERY_KEYS:
-                kept_qs.append((k, v))
+        is_tracking = kl in TRACKING_EXACT_KEYS or any(kl.startswith(p) for p in TRACKING_PARAM_PREFIXES)
+        if kl in KEEP_QUERY_KEYS or not is_tracking:
+            kept_qs.append((k, v))
     cleaned = parsed._replace(
         scheme="https" if parsed.scheme == "http" else parsed.scheme,
         netloc=parsed.netloc.lower(),
