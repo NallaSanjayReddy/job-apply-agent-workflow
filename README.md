@@ -73,8 +73,8 @@ flowchart LR
 git clone https://github.com/NallaSanjayReddy/job-apply-agent-workflow.git
 cd job-apply-agent-workflow
 
-# Initializes git-ignored config/candidate_profile.json AND installs Playwright + Chromium for Chrome Google Jobs search
-python scripts/setup.py --install-browser
+# Initializes git-ignored private configs, installs Playwright + Chromium, AND registers the bundled plugin/MCP server
+python scripts/setup.py --all
 ```
 *(Core direct-portal discovery, deduplication, role matching, sanitizer, and MCP server use Python 3.11+ stdlib only — run `python scripts/setup.py` without `--install-browser` if you only want zero-dependency direct portals or `SERPAPI_API_KEY` Google Jobs JSON mode.)*
 
@@ -157,10 +157,18 @@ python scripts/run_pipeline.py
 
 ---
 
-## Built-In MCP Server & Multi-Agent Plugin (`plugin/` & `workflow/`)
+## Built-In Workspace Skills, Drop-In Plugin, ATS Resume Builder & MCP Server
 
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Run `python scripts/mcp_server.py` or drop [`plugin/`](./plugin/) into Antigravity, Claude Code, Codex, or Gemini CLI to expose `search_google_jobs`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting`.
-- **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3 (starting with active Google Jobs search), sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation & tailored-answer agents across your top HIGH-relevance roles, and writes `data/matched/ai_tailored_shortlist.md`.
+Everything lives **inside this repository** (zero reliance on external workspace folders or global scratch directories):
+
+- **Auto-Discovered Project Rules & 6 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 6 bundled skills:
+  - `job-apply-workflow` (Google Jobs + 602-company portals + verified Chrome autofill)
+  - `job-description-guard-and-match` (prompt-injection sanitizer + 0–100 matcher + anti-echo-trap tailoring)
+  - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
+  - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
+- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 6 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting`.
+- **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---
 
@@ -168,19 +176,33 @@ python scripts/run_pipeline.py
 
 ```text
 job-apply-agent-workflow/
+├── AGENTS.md                                # Auto-loaded project rules & bundled skills index
+├── .agents/
+│   ├── rules/job-apply-guardrails.md        # Workspace safety & trust-boundary rules
+│   └── skills/                              # 6 project-local skills (highest Antigravity priority)
+│       ├── job-apply-workflow/SKILL.md
+│       ├── job-description-guard-and-match/SKILL.md
+│       ├── ats-resume-builder/SKILL.md
+│       ├── naukri-apply-recommended/SKILL.md
+│       ├── naukri-resume-refresh/SKILL.md
+│       └── naukri-profile-sync/SKILL.md
 ├── .github/
 │   ├── ISSUE_TEMPLATE/                      # Bug report & feature request templates
 │   └── workflows/ci.yml                     # Cross-platform CI (Linux + Windows, Python 3.11–3.13)
 ├── assets/logo.svg                          # Vector project logo
 ├── config/
 │   ├── candidate_profile.example.json       # Copy to candidate_profile.json (git-ignored)
+│   ├── resume_data.example.json             # Copy to resume_data.json for ATS .docx builder (git-ignored)
+│   ├── naukri_preferences.example.md        # Copy to naukri_preferences.md (git-ignored)
 │   ├── companies_registry.json              # 602 curated companies (Big Tech, Product, Startups, Service) & ATS coords
 │   └── search_queries.json                  # Google Jobs queries & direct career portals
 ├── examples/sample_match_report.md          # Sample 0-100 scorecard output
-├── plugin/                                  # Drop-in agent skill & MCP config bundle
+├── plugin/                                  # Complete installable plugin bundle (plugin.json, rules/, 6 skills/, mcp_config)
 ├── requirements.txt                         # Playwright dependency for Chrome Google Jobs & autofill
 ├── scripts/
-│   ├── setup.py                             # Initializes local config & installs Playwright/Chromium (--install-browser)
+│   ├── setup.py                             # Initializes local configs, Playwright (--install-browser) & plugin (--install-plugin)
+│   ├── build_resume_docx.py                 # Zero-dep ATS .docx/.txt resume builder (Workday 2,000-char role cap check)
+│   ├── run_scheduled_sync.ps1               # Portable Windows logon/wake/scheduled sync runner
 │   ├── google_jobs_search.py                # Active Google Jobs search engine (Chrome Playwright + SerpApi backend)
 │   ├── scrapers/                            # Modular 600+ company career portal scraper suite
 │   │   ├── ats_platforms.py                 # 16 native ATS scrapers (Workday, GH, Lever, Ashby, Oracle, Eightfold, etc.)
@@ -190,12 +212,14 @@ job-apply-agent-workflow/
 │   ├── 01_discover_jobs.py                  # Stage 1: Active Google Jobs + direct portals + 602-company registry
 │   ├── 02_dedupe_and_filter_ats.py          # Stage 2: Deduplicate & keep direct employer/ATS links
 │   ├── 03_job_role_matcher.py               # Stage 3: Explainable 0-100 SDE Job Role Matcher
-│   ├── 04_prepare_and_autofill.py           # Stage 4: Prep packets, tracker & safe autofill/opener
-│   ├── ats_autofill.py                      # Safe Playwright autofill helper (never clicks Submit)
+│   ├── 04_prepare_and_autofill.py           # Stage 4: Prep packets, verified tracker & safe autofill/opener
+│   ├── ats_autofill.py                      # Safe Playwright autofill with DOM read-back & post-submit confirmation
 │   ├── posting_guard.py                     # Hidden-Unicode & prompt-injection JD sanitizer
 │   ├── mcp_server.py                        # Zero-dependency stdio MCP server
 │   └── run_pipeline.py                      # Master CLI orchestrator
-├── tests/test_pipeline.py                   # Automated unit test suite
+├── tests/
+│   ├── test_pipeline.py                     # Automated unit & integration test suite
+│   └── test_e2e_validation.py               # Local mock ATS server E2E validation (+ --live-browser Chrome mode)
 ├── workflow/job_apply_agent_workflow.py     # Native parallel multi-agent AI tailoring workflow
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md

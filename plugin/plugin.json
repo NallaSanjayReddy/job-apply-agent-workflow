@@ -1,11 +1,13 @@
 {
-  "name": "job-apply-workflow",
-  "displayName": "Google Jobs & Direct Portal Apply Workflow",
-  "version": "1.0.0",
-  "description": "100% self-contained job application workflow powered by active Google Jobs search + direct career portal APIs (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Amazon), an explainable 0-100 Job Role Matcher, prompt-injection JD guard, built-in stdio MCP server, and safe human-in-the-loop ATS autofill.",
+  "name": "job-apply-agent-workflow",
+  "displayName": "Job Apply Agent Workflow (Google Jobs + 600+ Portals + Naukri + ATS Resume)",
+  "version": "1.1.0",
+  "description": "100% self-contained multi-agent job search and application bundle: active Google Jobs + 602-company career portal scrapers, 0-100 SDE Role Matcher, prompt-injection JD guard, DOM read-back ATS autofill with post-submit confirmation, ATS .docx resume builder, Naukri profile/apply skills, and built-in stdio MCP server.",
   "suggestedPrompts": [
     "Search Google Jobs for Senior Java Backend roles in Bengaluru and score matches in dry-run mode",
-    "Run the full Google Jobs + direct portals AI tailoring workflow on my top HIGH-relevance jobs",
-    "Open the top 5 direct company career portals from my latest job match report"
+    "Scrape Microsoft, Google, Amazon, Atlassian, Groww, Razorpay, Stripe, and Databricks and rank top SDE roles",
+    "Trigger verified Chrome autofill on my top 5 HIGH-relevance jobs (stop before Submit)",
+    "Build my ATS .docx resume from config/resume_data.json and enforce Workday's 2,000-character role limit",
+    "Refresh my Naukri resume and review Recommended Jobs against config/naukri_preferences.md"
   ]
 }

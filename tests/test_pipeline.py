@@ -34,6 +34,8 @@ s4 = load_module("s4", SCRIPTS / "04_prepare_and_autofill.py")
 af = load_module("af", SCRIPTS / "ats_autofill.py")
 pg = load_module("pg", SCRIPTS / "posting_guard.py")
 gj = load_module("gj", SCRIPTS / "google_jobs_search.py")
+rb = load_module("rb", SCRIPTS / "build_resume_docx.py")
+su = load_module("su", SCRIPTS / "setup.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -790,6 +792,64 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertFalse(rep["submitted"])
             self.assertEqual(active_page.email.value, cand["email"])
             self.assertEqual(active_page.resume.uploaded, str(fake_resume))
+
+    def test_ats_resume_builder_generates_valid_docx_and_enforces_workday_char_cap(self) -> None:
+        import zipfile
+
+        sample = json.loads((ROOT / "config" / "resume_data.example.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            out_docx = pathlib.Path(tmp) / "Resume.docx"
+            out_txt = pathlib.Path(tmp) / "Resume.txt"
+            summary = rb.build_resume_docx(sample, out_docx, out_txt=out_txt, max_role_chars=1950)
+
+            self.assertTrue(out_docx.is_file())
+            self.assertTrue(out_txt.is_file())
+            self.assertGreater(summary["docx_bytes"], 500)
+            with zipfile.ZipFile(out_docx, "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn("[Content_Types].xml", names)
+                self.assertIn("_rels/.rels", names)
+                self.assertIn("word/document.xml", names)
+                xml_body = zf.read("word/document.xml").decode("utf-8")
+                self.assertIn("Alex Rivera", xml_body)
+            self.assertIn("PROFESSIONAL EXPERIENCE", out_txt.read_text(encoding="utf-8"))
+
+            # Oversized role description (> 1950 chars) MUST raise ValueError
+            oversized = json.loads(json.dumps(sample))
+            oversized["experience"][0]["bullets"] = ["x" * 2100]
+            with self.assertRaises(ValueError):
+                rb.build_resume_docx(oversized, out_docx, max_role_chars=1950)
+
+    def test_bundled_agents_skills_plugin_parity_and_setup_installer(self) -> None:
+        expected_skills = {
+            "job-apply-workflow",
+            "job-description-guard-and-match",
+            "ats-resume-builder",
+            "naukri-apply-recommended",
+            "naukri-resume-refresh",
+            "naukri-profile-sync",
+        }
+        self.assertTrue((ROOT / "AGENTS.md").is_file())
+        self.assertTrue((ROOT / ".agents" / "rules" / "job-apply-guardrails.md").is_file())
+        self.assertTrue((ROOT / "plugin" / "rules" / "AGENTS.md").is_file())
+
+        for base_dir in (ROOT / ".agents" / "skills", ROOT / "plugin" / "skills"):
+            found = {p.name for p in base_dir.iterdir() if p.is_dir()}
+            self.assertEqual(found, expected_skills)
+            for sname in expected_skills:
+                txt = (base_dir / sname / "SKILL.md").read_text(encoding="utf-8")
+                self.assertTrue(txt.startswith("---\n"), f"Missing frontmatter in {base_dir / sname}")
+                self.assertIn(f"name: {sname}", txt)
+                self.assertIn("description:", txt)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = su.install_plugin_bundle(plugins_dir=pathlib.Path(tmp), root=ROOT)
+            self.assertTrue((dst / "plugin.json").is_file())
+            self.assertTrue((dst / "rules" / "AGENTS.md").is_file())
+            mcp_cfg = json.loads((dst / "mcp_config.json").read_text(encoding="utf-8"))
+            srv = mcp_cfg["mcpServers"]["job-apply-agent-workflow"]
+            self.assertTrue(pathlib.Path(srv["args"][0]).is_file())
+            self.assertTrue(srv["args"][0].endswith("mcp_server.py"))
 
 
 if __name__ == "__main__":

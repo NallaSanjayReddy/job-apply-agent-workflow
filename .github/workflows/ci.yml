@@ -30,11 +30,11 @@ jobs:
 
       - name: Syntax-check all Python modules & tests
         run: |
-          python -m py_compile scripts/setup.py scripts/google_jobs_search.py scripts/01_discover_jobs.py scripts/02_dedupe_and_filter_ats.py scripts/03_job_role_matcher.py scripts/04_prepare_and_autofill.py scripts/ats_autofill.py scripts/posting_guard.py scripts/mcp_server.py scripts/run_pipeline.py scripts/scrapers/__init__.py scripts/scrapers/common.py scripts/scrapers/ats_platforms.py scripts/scrapers/company_portals.py scripts/scrapers/universal_scraper.py scripts/scrapers/scrape_all_companies.py tests/test_pipeline.py tests/test_e2e_validation.py
+          python -m py_compile scripts/setup.py scripts/build_resume_docx.py scripts/google_jobs_search.py scripts/01_discover_jobs.py scripts/02_dedupe_and_filter_ats.py scripts/03_job_role_matcher.py scripts/04_prepare_and_autofill.py scripts/ats_autofill.py scripts/posting_guard.py scripts/mcp_server.py scripts/run_pipeline.py scripts/scrapers/__init__.py scripts/scrapers/common.py scripts/scrapers/ats_platforms.py scripts/scrapers/company_portals.py scripts/scrapers/universal_scraper.py scripts/scrapers/scrape_all_companies.py tests/test_pipeline.py tests/test_e2e_validation.py
 
       - name: Validate committed JSON configuration files
         run: |
-          python -c "import json, pathlib; [json.loads(p.read_text(encoding='utf-8')) for p in [pathlib.Path('config/candidate_profile.example.json'), pathlib.Path('config/search_queries.json'), pathlib.Path('config/companies_registry.json'), pathlib.Path('plugin/plugin.json'), pathlib.Path('plugin/mcp_config.example.json')]]; print('All JSON configs valid')"
+          python -c "import json, pathlib; [json.loads(p.read_text(encoding='utf-8')) for p in [pathlib.Path('config/candidate_profile.example.json'), pathlib.Path('config/resume_data.example.json'), pathlib.Path('config/search_queries.json'), pathlib.Path('config/companies_registry.json'), pathlib.Path('plugin/plugin.json'), pathlib.Path('plugin/mcp_config.example.json')]]; print('All JSON configs valid')"
 
       - name: Run unit & end-to-end validation test suites
         run: |

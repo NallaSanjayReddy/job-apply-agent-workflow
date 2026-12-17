@@ -1,0 +1,61 @@
+{
+  "name": "Alex Rivera",
+  "contact": "+1-555-0100 | alex.rivera@example.com | linkedin.com/in/your-handle | github.com/your-handle | Bengaluru, India",
+  "summary": "System Design-focused Senior Software Engineer (4+ years) specializing in Java (17/21), Spring Boot Microservices, Distributed Systems, Apache Kafka, Redis, PostgreSQL, Python, and Production Agentic AI / Hybrid RAG platforms. Track record of cutting P95 API latency by 70%+ and scaling event-driven backend services.",
+  "skills": [
+    {
+      "category": "Languages & Frontend",
+      "items": "Java (8/17/21), Python, SQL, TypeScript, JavaScript, ReactJS, Bash"
+    },
+    {
+      "category": "Backend & Distributed Systems",
+      "items": "Spring Boot, Spring Cloud, REST (OpenAPI), gRPC, Apache Kafka, Redis, PostgreSQL, Resilience4j, Docker, Kubernetes, AWS"
+    },
+    {
+      "category": "Agentic AI & RAG",
+      "items": "LangGraph, LangChain4j, Spring AI, Model Context Protocol (MCP), Hybrid RAG (BM25 + Vector HNSW / pgvector), LLM Guardrails"
+    }
+  ],
+  "experience": [
+    {
+      "role": "Senior Software Engineer",
+      "company": "Current Employer Inc",
+      "location": "Bengaluru, India",
+      "dates": "Jan 2024 - Present",
+      "bullets": [
+        "Microservices & Modularization: Decomposed legacy monolith modules into Spring Boot microservices, cutting rollback time by 80% and lifting deployment frequency by 40%.",
+        "Distributed Caching & Concurrency: Built a multi-tier Redis + in-memory cache with request coalescing (<1ms P99, 94% hit ratio) and parallelized DAG workflows using Java 21 Virtual Threads.",
+        "Database & API Optimization: Cut P95 API/DB latency by 75% via PostgreSQL read-write splitting, connection-pool tuning, and N+1 query elimination.",
+        "Agentic AI & Engineering Automation: Integrated codebase RAG, modular SKILL.md plugins, LLM guardrails, and automated PR/SonarQube CI gates into daily backend workflows."
+      ]
+    },
+    {
+      "role": "Software Engineer",
+      "company": "Previous Tech Corp",
+      "location": "Hyderabad, India",
+      "dates": "Jul 2022 - Dec 2023",
+      "bullets": [
+        "Resilience & Observability: Added Resilience4j circuit breakers, retries, and OpenTelemetry/Prometheus/Grafana dashboards, cutting MTTR by 30%.",
+        "API Security & CI/CD: Secured 35+ REST endpoints with OAuth 2.0 / JWT RBAC and automated Docker/Kubernetes GitHub Actions deployments."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "title": "Codebase AST & Hybrid RAG Indexer",
+      "stack": "Python 3.11+, AST Parsing, SQLite FTS5, PostgreSQL pgvector (HNSW), Hybrid RRF",
+      "bullets": [
+        "Built a zero-dependency AST & Knowledge Graph indexer exporting hierarchical PageIndex trees, call/type graphs, and Hybrid RRF retrieval across SQLite FTS5 and pgvector."
+      ]
+    },
+    {
+      "title": "Event-Driven Payment Orchestration Platform",
+      "stack": "Java 21, Spring Boot, Apache Kafka (EOS), Redis, PostgreSQL, Kubernetes",
+      "bullets": [
+        "Designed idempotent payment microservices using Redis atomic locks, Transactional Outbox, and Kafka exactly-once semantics at 3,500+ TPS."
+      ]
+    }
+  ],
+  "education": "Bachelor of Technology in Computer Science | Your University | CGPA: 8.5 | 2018 - 2022",
+  "certifications": "AWS Certified Developer | Security Analyst Certification"
+}
