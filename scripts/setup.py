@@ -77,7 +77,8 @@ def install_plugin_bundle(
         }
     }
     (dst_plugin / "mcp_config.json").write_text(json.dumps(mcp_cfg, indent=2) + "\n", encoding="utf-8")
-    print(f"[setup] Installed plugin bundle (rules + 6 skills + live MCP server) -> {dst_plugin}")
+    skill_count = sum(1 for p in (dst_plugin / "skills").iterdir() if p.is_dir()) if (dst_plugin / "skills").is_dir() else 0
+    print(f"[setup] Installed plugin bundle (rules + {skill_count} skills + live MCP server) -> {dst_plugin}")
     return dst_plugin
 
 

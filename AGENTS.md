@@ -19,18 +19,31 @@ Everything required to run this workflow (code, scrapers, MCP server, ATS resume
 5. **Private Data Hygiene:**
    - Never commit personal PII. Keep personal details exclusively in git-ignored files: `config/candidate_profile.json`, `config/resume_data.json`, `config/naukri_preferences.md`, `resume/`, and `data/`.
 
-## 2. Bundled Project Skills (`.agents/skills/` & `plugin/skills/`)
+## 2. Project-Space Script Generation Directive (Direct Chrome & Miscellaneous Tasks)
+
+Whenever a user asks for **direct Chrome interaction** (custom career portals, client-rendered SPAs, multi-step forms, Naukri Python automation) or **any miscellaneous automation/parsing task** not already covered by `scripts/01..04`:
+
+1. **Create the script INSIDE this repository** at `scripts/custom/<task_slug>.py` (scaffold via `python scripts/run_custom_task.py --scaffold <name> --kind <chrome-playwright|chrome-selenium|scraper|misc>` or clone `scripts/custom/chrome_portal_template.py`). **Never** leave working scripts in `.gemini/antigravity/brain/.../scratch/` or `/tmp/`.
+2. **Use any appropriate interactive Python package** (`playwright`, `selenium`, `beautifulsoup4`, `requests`, `httpx`, `lxml`, `openpyxl`, `pypdf`, etc.), verifying/installing missing packages cleanly via `--ensure-pkg <pkg> --auto-install` when permitted.
+3. **Audit and run it directly from the project space** via:
+   ```bash
+   python scripts/run_custom_task.py --run scripts/custom/<task_slug>.py -- <args>
+   ```
+   This enforces syntax checks, repo-boundary checks, and safety guardrails (no auto-submit, no CAPTCHA bypass, no `verify=False`, no hardcoded PII) and logs every run to `data/logs/custom_tasks.log`.
+
+## 3. Bundled Project Skills (`.agents/skills/` & `plugin/skills/`)
 
 | Skill | Purpose | Key Local Code |
 | :--- | :--- | :--- |
 | **`job-apply-workflow`** | Run active Google Jobs + 602-company direct-portal discovery, deduplication, 0–100 matching, prep packets, and verified Chrome autofill | `scripts/run_pipeline.py`, `scripts/google_jobs_search.py`, `scripts/scrapers/`, `scripts/ats_autofill.py`, `workflow/job_apply_agent_workflow.py` |
+| **`agent-script-builder`** | Generate, guardrail-audit, store, and run project-local interactive Chrome (`playwright`/`selenium`) & miscellaneous scripts inside `scripts/custom/` | `scripts/run_custom_task.py`, `scripts/custom/chrome_portal_template.py` |
 | **`job-description-guard-and-match`** | Sanitize untrusted JDs for prompt injections/hidden Unicode and score/tailor role fit without fabrication | `scripts/posting_guard.py`, `scripts/03_job_role_matcher.py` |
 | **`ats-resume-builder`** | Generate single-column ATS `.docx` & `.txt` resumes from JSON while enforcing Workday's 2,000-char Role Description limit | `scripts/build_resume_docx.py`, `config/resume_data.example.json` |
 | **`naukri-apply-recommended`** | Review, score, and safely apply to Naukri Recommended Jobs in a live authenticated Chrome session | `config/naukri_preferences.example.md`, `scripts/run_scheduled_sync.ps1` |
 | **`naukri-resume-refresh`** | Re-upload the latest `.docx`/`.pdf` resume & refresh Resume Headline on Naukri to keep profile freshness at "Updated today" | `scripts/build_resume_docx.py`, `scripts/run_scheduled_sync.ps1` |
 | **`naukri-profile-sync`** | Audit and align Naukri headline, summary, and key skills against the verified master resume | `config/naukri_preferences.example.md` |
 
-## 3. Built-In Stdio MCP Server & One-Command Setup
+## 4. Built-In Stdio MCP Server & One-Command Setup
 
 - First-time setup on any machine (profile templates + Playwright Chromium + global Antigravity plugin/MCP registration):
   ```bash

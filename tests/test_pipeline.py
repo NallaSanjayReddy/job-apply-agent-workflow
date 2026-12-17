@@ -36,6 +36,7 @@ pg = load_module("pg", SCRIPTS / "posting_guard.py")
 gj = load_module("gj", SCRIPTS / "google_jobs_search.py")
 rb = load_module("rb", SCRIPTS / "build_resume_docx.py")
 su = load_module("su", SCRIPTS / "setup.py")
+ct = load_module("ct", SCRIPTS / "run_custom_task.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -249,6 +250,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertIn("discover_direct_jobs", tool_names)
             self.assertIn("score_job_relevance", tool_names)
             self.assertIn("sanitize_job_posting", tool_names)
+            self.assertIn("list_custom_scripts", tool_names)
 
             scored = json.loads(r_call["result"]["content"][0]["text"])
             self.assertEqual(scored["tier"], "HIGH")
@@ -823,6 +825,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
     def test_bundled_agents_skills_plugin_parity_and_setup_installer(self) -> None:
         expected_skills = {
             "job-apply-workflow",
+            "agent-script-builder",
             "job-description-guard-and-match",
             "ats-resume-builder",
             "naukri-apply-recommended",
@@ -850,6 +853,44 @@ class TestSdeJobWorkflow(unittest.TestCase):
             srv = mcp_cfg["mcpServers"]["job-apply-agent-workflow"]
             self.assertTrue(pathlib.Path(srv["args"][0]).is_file())
             self.assertTrue(srv["args"][0].endswith("mcp_server.py"))
+
+    def test_custom_task_runner_scaffolds_audits_guardrails_and_executes_in_project_space(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = pathlib.Path(tmp)
+            fake_custom = fake_root / "scripts" / "custom"
+            fake_log = fake_root / "data" / "logs" / "custom_tasks.log"
+            out_json = fake_root / "out.json"
+
+            # 1. Scaffold all 4 kinds cleanly and verify syntax + guardrails pass
+            for kind in ("chrome-playwright", "chrome-selenium", "scraper", "misc"):
+                created = ct.scaffold_script(f"sample_{kind}", kind=kind, description=f"Test {kind}", custom_dir=fake_custom)
+                self.assertTrue(created.is_file())
+                audit = ct.audit_custom_script(created, repo_root=fake_root)
+                self.assertTrue(audit["ok"], f"Audit failed for {kind}: {audit}")
+
+            # 2. Execute the scaffolded misc script inside project space and verify JSON output & log
+            misc_script = fake_custom / "sample_misc.py"
+            rc = ct.run_custom_script(misc_script, ["--output", str(out_json)], repo_root=fake_root, log_path=fake_log)
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(out_json.read_text(encoding="utf-8"))["status"], "OK")
+            self.assertTrue(fake_log.is_file())
+
+            # 3. Guardrail audit MUST reject scripts with CAPTCHA bypass libs, verify=False, or outside repo root
+            bad_script = fake_custom / "bad_bypass.py"
+            bad_script.write_text("import requests, twocaptcha\nrequests.get('https://x', verify=False)\n", encoding="utf-8")
+            bad_audit = ct.audit_custom_script(bad_script, repo_root=fake_root)
+            self.assertFalse(bad_audit["ok"])
+            joined = " ".join(bad_audit["issues"])
+            self.assertIn("captcha_bypass_library", joined)
+            self.assertIn("ssl_verification_disabled", joined)
+
+            # 4. Out-of-project script MUST be rejected
+            with tempfile.TemporaryDirectory() as outside_tmp:
+                outside_script = pathlib.Path(outside_tmp) / "stray.py"
+                outside_script.write_text("print('hi')\n", encoding="utf-8")
+                out_audit = ct.audit_custom_script(outside_script, repo_root=fake_root)
+                self.assertFalse(out_audit["ok"])
+                self.assertIn("must reside inside project repository", " ".join(out_audit["issues"]))
 
 
 if __name__ == "__main__":

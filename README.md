@@ -161,13 +161,14 @@ python scripts/run_pipeline.py
 
 Everything lives **inside this repository** (zero reliance on external workspace folders or global scratch directories):
 
-- **Auto-Discovered Project Rules & 6 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 6 bundled skills:
+- **Auto-Discovered Project Rules & 7 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 7 bundled skills:
   - `job-apply-workflow` (Google Jobs + 602-company portals + verified Chrome autofill)
+  - `agent-script-builder` (commands the agent to scaffold, guardrail-audit, store, and execute interactive Chrome `playwright`/`selenium` & miscellaneous scripts inside `scripts/custom/` via `scripts/run_custom_task.py`)
   - `job-description-guard-and-match` (prompt-injection sanitizer + 0–100 matcher + anti-echo-trap tailoring)
   - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
   - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
-- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 6 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting`.
+- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 7 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, and `list_custom_scripts`.
 - **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---
@@ -179,8 +180,9 @@ job-apply-agent-workflow/
 ├── AGENTS.md                                # Auto-loaded project rules & bundled skills index
 ├── .agents/
 │   ├── rules/job-apply-guardrails.md        # Workspace safety & trust-boundary rules
-│   └── skills/                              # 6 project-local skills (highest Antigravity priority)
+│   └── skills/                              # 7 project-local skills (highest Antigravity priority)
 │       ├── job-apply-workflow/SKILL.md
+│       ├── agent-script-builder/SKILL.md
 │       ├── job-description-guard-and-match/SKILL.md
 │       ├── ats-resume-builder/SKILL.md
 │       ├── naukri-apply-recommended/SKILL.md
@@ -202,6 +204,10 @@ job-apply-agent-workflow/
 ├── scripts/
 │   ├── setup.py                             # Initializes local configs, Playwright (--install-browser) & plugin (--install-plugin)
 │   ├── build_resume_docx.py                 # Zero-dep ATS .docx/.txt resume builder (Workday 2,000-char role cap check)
+│   ├── run_custom_task.py                   # Scaffolder, guardrail auditor & runner for agent scripts in scripts/custom/
+│   ├── custom/                              # Project-local directory for agent-generated Chrome & misc scripts
+│   │   ├── README.md
+│   │   └── chrome_portal_template.py        # Reusable isolated-Chrome Playwright template (reuses ats_autofill)
 │   ├── run_scheduled_sync.ps1               # Portable Windows logon/wake/scheduled sync runner
 │   ├── google_jobs_search.py                # Active Google Jobs search engine (Chrome Playwright + SerpApi backend)
 │   ├── scrapers/                            # Modular 600+ company career portal scraper suite

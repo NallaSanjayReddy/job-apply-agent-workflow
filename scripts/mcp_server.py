@@ -33,6 +33,7 @@ s1 = _load("s1_mod", "01_discover_jobs.py")
 s3 = _load("s3_mod", "03_job_role_matcher.py")
 guard = _load("guard_mod", "posting_guard.py")
 gjobs = _load("gjobs_mod", "google_jobs_search.py")
+ctask = _load("ctask_mod", "run_custom_task.py")
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from scrapers import scrape_all_companies as reg_scraper
@@ -117,6 +118,14 @@ TOOLS = [
             "required": ["text"],
         },
     },
+    {
+        "name": "list_custom_scripts",
+        "description": "List all project-local direct Chrome & miscellaneous scripts stored inside scripts/custom/.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+        },
+    },
 ]
 
 
@@ -175,6 +184,9 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     if name == "sanitize_job_posting":
         cleaned, report = guard.sanitize_posting(str(arguments.get("text", "")), max_chars=int(arguments.get("max_chars", 3500)))
         return {"sanitized_text": cleaned, **report}
+
+    if name == "list_custom_scripts":
+        return {"scripts": ctask.list_custom_scripts()}
 
     raise ValueError(f"Unknown tool: {name}")
 

@@ -31,3 +31,6 @@ Delegate to the `browser` subagent (`invoke_subagent` with `TypeName: "browser"`
 - If a recruiter chatbot/screening modal opens, answer **only** verified values from `config/naukri_preferences.md` (never answer `REVIEW_REQUIRED` or unseen questions — pause and ask the user).
 - Stop immediately on any CAPTCHA or rate-limit warning.
 - Append results to `data/naukri_applications.md`.
+
+## Direct Chrome Script Mode (Playwright / Selenium in Project Space)
+When running directly via interactive Python packages (e.g. `playwright` or `selenium`) instead of a built-in browser subagent, follow `agent-script-builder`: scaffold and store the script inside `scripts/custom/naukri_apply_chrome.py` via `python scripts/run_custom_task.py --scaffold naukri_apply_chrome --kind chrome-playwright` (or `chrome-selenium`), verify guardrails, and run it from the repo root via `python scripts/run_custom_task.py --run scripts/custom/naukri_apply_chrome.py`.

@@ -23,3 +23,4 @@ Delegate to the `browser` subagent (`invoke_subagent` with `TypeName: "browser"`
   ```powershell
   powershell -File scripts/run_scheduled_sync.ps1 -Mode all -RegisterTask
   ```
+- When running directly via interactive Python packages (`playwright` / `selenium`), create and store the reusable script inside `scripts/custom/` (`agent-script-builder`) and execute it via `python scripts/run_custom_task.py --run scripts/custom/<script>.py`.
