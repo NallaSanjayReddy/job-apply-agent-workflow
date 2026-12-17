@@ -1,0 +1,962 @@
+#!/usr/bin/env python3
+"""
+End-to-End Validation Suite for job-apply-agent-workflow:
+  - Self-hosted local Mock ATS HTTP Server (Greenhouse, Lever, Embedded Iframe, Workday,
+    Validation Error, and CAPTCHA Gate) — zero external traffic, zero spam to real companies.
+  - Deterministic E2E tests (Python stdlib only — run in CI & restricted corporate machines)
+    validating:
+      * DOM read-back verification of every filled field + resume filename verification
+      * Detection of silently-reset React inputs (`verified=False`)
+      * Hard exclusion of sensitive fields (visa sponsorship, expected CTC, notice period)
+      * Post-submit confirmation detection (`SUBMITTED_CONFIRMED` vs `FILLED_PENDING_SUBMIT`
+        vs `VALIDATION_ERROR` vs `CAPTCHA_PAUSED` vs `TAB_CLOSED_UNCONFIRMED`)
+      * Pre-submit & post-submit proof screenshots + `autofill_report.json` generation
+      * Full 4-stage CLI pipeline (Stage 2 -> Stage 3 -> Stage 4 dry-run -> Stage 4 autofill
+        -> Stage 4 tracker reconciliation & duplicate-submission prevention)
+  - Optional Real Chrome/Playwright E2E test (`--live-browser` or `RUN_LIVE_BROWSER_E2E=1`)
+    for running on your personal PC against the local Mock ATS Server!
+
+Usage:
+  python tests/test_e2e_validation.py                  # Deterministic E2E suite (stdlib only)
+  python tests/test_e2e_validation.py --live-browser   # Also launches real Chrome via Playwright
+"""
+
+from __future__ import annotations
+
+import csv
+import http.server
+import importlib.util
+import json
+import os
+import pathlib
+import re
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+import types
+import unittest
+import urllib.parse
+import urllib.request
+from html.parser import HTMLParser
+from unittest.mock import patch
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+RUN_LIVE_BROWSER = os.environ.get("RUN_LIVE_BROWSER_E2E", "").strip() == "1"
+
+
+def load_module(name: str, path: pathlib.Path):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+af = load_module("af_e2e", SCRIPTS / "ats_autofill.py")
+s4 = load_module("s4_e2e", SCRIPTS / "04_prepare_and_autofill.py")
+
+
+# ---------------------------------------------------------------------------
+# 1. Self-Hosted Local Mock ATS Server (Greenhouse, Lever, Embedded, Workday)
+# ---------------------------------------------------------------------------
+
+MOCK_PAGES: dict[str, str] = {
+    "/greenhouse/job/101": """<!doctype html>
+<html><head><title>Senior Java Backend Engineer - AcmeCloud</title></head>
+<body>
+  <h1>Apply for Senior Java Backend Engineer</h1>
+  <form id="application_form" action="/greenhouse/confirmation" method="POST">
+    <label for="gh_fn">First Name *</label>
+    <input id="false" type="text" autocomplete="given-name" />
+
+    <label for="gh_ln">Last Name *</label>
+    <input id="false" type="text" autocomplete="family-name" />
+
+    <label for="gh_em">Email *</label>
+    <input id="false" type="text" autocomplete="email" />
+
+    <label for="gh_ph">Phone *</label>
+    <input id="false" type="tel" />
+
+    <label for="resume">Resume/CV *</label>
+    <input id="resume" type="file" />
+
+    <label for="q_li">LinkedIn Profile</label>
+    <input id="q_li" type="text" />
+
+    <label for="q_gh">GitHub URL</label>
+    <input id="q_gh" type="text" />
+
+    <label for="q_visa">Do you require visa sponsorship?</label>
+    <input id="q_visa" name="visa_sponsorship" type="text" />
+
+    <label for="q_ctc">Expected CTC / Salary</label>
+    <input id="q_ctc" name="expected_ctc" type="text" />
+
+    <button id="submit_app" type="submit">Submit Application</button>
+  </form>
+</body></html>""",
+    "/greenhouse/confirmation": """<!doctype html>
+<html><head><title>Application Confirmed</title></head>
+<body>
+  <h1>Thank you for applying!</h1>
+  <p>Your application has been submitted. Application confirmation number: #GH-2026-99104.</p>
+</body></html>""",
+    "/lever/acme/abc-123": """<!doctype html>
+<html><head><title>Backend Engineer - Lever</title></head>
+<body>
+  <h1>Backend Software Engineer (Java)</h1>
+  <p>Build high-throughput distributed services.</p>
+  <a href="/lever/acme/abc-123/apply">Apply for this job</a>
+</body></html>""",
+    "/lever/acme/abc-123/apply": """<!doctype html>
+<html><head><title>Apply - Backend Engineer</title></head>
+<body>
+  <h1>Submit your application</h1>
+  <form action="/lever/acme/abc-123/thanks" method="POST">
+    <input id="resume-upload-input" name="resume" type="file" />
+    <input type="text" name="name" />
+    <input type="email" name="email" />
+    <input type="text" name="phone" />
+    <input id="location-input" type="text" name="location" />
+    <input type="text" name="org" />
+    <input type="text" name="urls[LinkedIn]" />
+    <input type="text" name="urls[GitHub]" />
+    <input type="text" name="urls[Portfolio]" />
+    <input type="text" name="notice_period_days" placeholder="Notice period" />
+    <button type="submit">Submit application</button>
+  </form>
+</body></html>""",
+    "/lever/acme/abc-123/thanks": """<!doctype html>
+<html><head><title>Thanks for applying</title></head>
+<body>
+  <h2>Application received</h2>
+  <p>Thanks for applying! We have received your application and will review it shortly.</p>
+</body></html>""",
+    "/embedded-careers": """<!doctype html>
+<html><head><title>MongoDB Style Embedded Careers</title></head>
+<body>
+  <h1>Staff Backend Engineer</h1>
+  <button id="open_apply" onclick="document.getElementById('apply_wrap').style.display='block'">Apply Now</button>
+  <div id="apply_wrap" style="display:none">
+    <iframe id="grnhse_iframe" src="/greenhouse/job/101" width="900" height="700"></iframe>
+  </div>
+</body></html>""",
+    "/workday/job/555": """<!doctype html>
+<html><head><title>Workday Job Overview</title></head>
+<body>
+  <h1>Senior Software Engineer (Java)</h1>
+  <a data-automation-id="adventureButton" href="/workday/apply/555">Apply</a>
+</body></html>""",
+    "/workday/apply/555": """<!doctype html>
+<html><head><title>Workday Application</title></head>
+<body>
+  <h1>My Information</h1>
+  <form action="/workday/confirmation" method="POST">
+    <input type="text" data-automation-id="legalNameSection_firstName" />
+    <input type="text" data-automation-id="legalNameSection_lastName" />
+    <input type="email" name="email" />
+    <input type="tel" data-automation-id="phone-number" />
+    <input type="text" data-automation-id="addressSection_city" />
+    <input type="file" name="resume" />
+    <input type="text" name="salary_expectation" />
+    <button type="submit">Submit</button>
+  </form>
+</body></html>""",
+    "/workday/confirmation": """<!doctype html>
+<html><head><title>Submitted</title></head>
+<body>
+  <h1>Application Submitted</h1>
+  <p>Your application is complete. Thank you for applying.</p>
+</body></html>""",
+    "/validation-error": """<!doctype html>
+<html><head><title>Form Error</title></head>
+<body>
+  <h1>Apply for Senior Engineer</h1>
+  <div class="error">Please fix the errors below: Required field Expected CTC cannot be blank.</div>
+  <input type="email" name="email" />
+</body></html>""",
+    "/captcha-gate": """<!doctype html>
+<html><head><title>Security Check</title></head>
+<body>
+  <h1>Verify you are human</h1>
+  <p>Please complete the reCAPTCHA challenge below.</p>
+  <iframe title="reCAPTCHA" src="about:blank"></iframe>
+</body></html>""",
+}
+
+
+class _MockATSHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        path = urllib.parse.urlparse(self.path).path
+        body = MOCK_PAGES.get(path)
+        if body is None:
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"Not Found")
+            return
+        raw = body.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_POST(self) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length:
+            self.rfile.read(length)
+        path = urllib.parse.urlparse(self.path).path
+        self.send_response(303)
+        self.send_header("Location", path)
+        self.end_headers()
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        pass
+
+
+class MockATSServer:
+    def __init__(self) -> None:
+        self._httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _MockATSHandler)
+        self._httpd.allow_reuse_address = True
+        self.port = self._httpd.server_address[1]
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
+
+    def start(self) -> "MockATSServer":
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._httpd.shutdown()
+        self._httpd.server_close()
+
+
+# ---------------------------------------------------------------------------
+# 2. HTML-Backed Playwright Page Adapter (parses REAL served HTML from MockATSServer)
+# ---------------------------------------------------------------------------
+
+class _SimpleDOMParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.inputs: list[dict[str, str]] = []
+        self.buttons: list[dict[str, str]] = []
+        self.iframes: list[dict[str, str]] = []
+        self.forms: list[dict[str, str]] = []
+        self.text_parts: list[str] = []
+        self._labels_by_for: dict[str, str] = {}
+        self._pending_label_text: str | None = None
+        self._current_label_for: str | None = None
+        self._current_label_buf: list[str] = []
+        self._current_btn: dict[str, str] | None = None
+        self._in_title_or_script = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        ad = {k.lower(): (v or "") for k, v in attrs}
+        t = tag.lower()
+        if t in ("script", "style", "title"):
+            self._in_title_or_script = True
+        elif t == "form":
+            self.forms.append(ad)
+        elif t == "label":
+            self._current_label_for = ad.get("for", "")
+            self._current_label_buf = []
+        elif t == "input":
+            lbl = self._labels_by_for.get(ad.get("id", ""), "") or (self._pending_label_text or "")
+            self._pending_label_text = None
+            entry = {**ad, "_label": lbl, "_value": ad.get("value", "")}
+            self.inputs.append(entry)
+        elif t in ("button", "a"):
+            self._current_btn = {"tag": t, **ad, "_text": ""}
+        elif t == "iframe":
+            self.iframes.append(ad)
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("script", "style", "title"):
+            self._in_title_or_script = False
+        elif t == "label":
+            txt = " ".join("".join(self._current_label_buf).split())
+            if self._current_label_for:
+                self._labels_by_for[self._current_label_for] = txt
+            self._pending_label_text = txt
+            self._current_label_for = None
+            self._current_label_buf = []
+        elif t in ("button", "a") and self._current_btn is not None:
+            self._current_btn["_text"] = " ".join(self._current_btn["_text"].split())
+            self.buttons.append(self._current_btn)
+            self._current_btn = None
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title_or_script:
+            return
+        if self._current_label_for is not None:
+            self._current_label_buf.append(data)
+        if self._current_btn is not None:
+            self._current_btn["_text"] += data
+        if data.strip():
+            self.text_parts.append(data.strip())
+
+
+class _InputLocator:
+    def __init__(self, elem: dict[str, str] | None, *, simulate_react_reset: bool = False) -> None:
+        self.elem = elem
+        self.simulate_react_reset = simulate_react_reset
+        self.first = self
+
+    def count(self) -> int:
+        return 1 if self.elem is not None else 0
+
+    def is_visible(self) -> bool:
+        if self.elem is None:
+            return False
+        return self.elem.get("type", "").lower() not in ("hidden", "file")
+
+    def is_editable(self) -> bool:
+        return self.elem is not None
+
+    def get_attribute(self, name: str) -> str:
+        return (self.elem or {}).get(name.lower(), "")
+
+    def input_value(self) -> str:
+        return (self.elem or {}).get("_value", "")
+
+    def fill(self, val: str, timeout: int = 2000) -> None:
+        if self.elem is not None:
+            self.elem["_value"] = "" if self.simulate_react_reset else val
+
+    def set_input_files(self, path: str, timeout: int = 4000) -> None:
+        if self.elem is not None:
+            fname = pathlib.Path(path).name
+            self.elem["_value"] = f"C:\\fakepath\\{fname}"
+            self.elem["_file_name"] = fname
+
+    def evaluate(self, script: str) -> str:
+        return (self.elem or {}).get("_file_name", "")
+
+
+class _ButtonLocator:
+    def __init__(self, page: "HtmlBackedPage", btn: dict[str, str] | None) -> None:
+        self.page = page
+        self.btn = btn
+        self.first = self
+
+    def count(self) -> int:
+        return 1 if self.btn is not None else 0
+
+    def is_visible(self) -> bool:
+        return self.btn is not None
+
+    def click(self, timeout: int = 3000) -> None:
+        if self.btn is None:
+            return
+        href = self.btn.get("href")
+        if href:
+            next_url = urllib.parse.urljoin(self.page.url, href)
+            self.page.goto(next_url)
+            return
+        if self.btn.get("id") == "open_apply":
+            self.page.reveal_iframes()
+        elif self.btn.get("type", "").lower() == "submit":
+            self.page.manual_submit()
+
+
+class HtmlBackedPage:
+    """Fetches real HTML from MockATSServer and implements the Playwright Page/Frame subset used by ats_autofill."""
+
+    def __init__(self, *, reset_email_field: bool = False) -> None:
+        self.url = ""
+        self.html = ""
+        self.dom = _SimpleDOMParser()
+        self.frames: list[HtmlBackedPage] = []
+        self._closed = False
+        self._reset_email_field = reset_email_field
+        self.screenshots_taken: list[str] = []
+
+    def goto(self, url: str, wait_until: str = "domcontentloaded", timeout: int = 25000) -> None:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            self.url = resp.geturl()
+            self.html = resp.read().decode("utf-8", errors="replace")
+        self.dom = _SimpleDOMParser()
+        self.dom.feed(self.html)
+        self.frames = []
+        # Mount iframes immediately unless hidden behind Apply Now button
+        if "display:none" not in self.html.replace(" ", ""):
+            self.reveal_iframes()
+
+    def reveal_iframes(self) -> None:
+        self.frames = []
+        for ifr in self.dom.iframes:
+            src = ifr.get("src", "")
+            if src and src != "about:blank":
+                child = HtmlBackedPage(reset_email_field=self._reset_email_field)
+                child.goto(urllib.parse.urljoin(self.url, src))
+                self.frames.append(child)
+
+    def manual_submit(self) -> None:
+        """Simulates the human manually clicking Submit on the form."""
+        if not self.dom.forms:
+            return
+        action = self.dom.forms[0].get("action") or self.url
+        target = urllib.parse.urljoin(self.url, action)
+        req = urllib.request.Request(target, data=b"submitted=1", method="POST")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            self.url = resp.geturl()
+            self.html = resp.read().decode("utf-8", errors="replace")
+        self.dom = _SimpleDOMParser()
+        self.dom.feed(self.html)
+        self.frames = []
+
+    def is_closed(self) -> bool:
+        return self._closed
+
+    def close(self) -> None:
+        self._closed = True
+
+    def inner_text(self, sel: str) -> str:
+        return "\n".join(self.dom.text_parts)
+
+    def screenshot(self, path: str, full_page: bool = False) -> None:
+        p = pathlib.Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        # Valid minimal 1x1 PNG header bytes for proof file verification
+        p.write_bytes(b"\x89PNG\r\n\x1a\nMOCK_PROOF")
+        self.screenshots_taken.append(str(p))
+
+    def _matches_input_selector(self, elem: dict[str, str], sel: str) -> bool:
+        if not sel.startswith("input"):
+            return False
+        for attr, op, val in re.findall(r"\[([a-z0-9_-]+)(\*?=)['\"]([^'\"]+)['\"](?:\s+i)?\]", sel, re.I):
+            actual = elem.get(attr.lower(), "").lower()
+            target = val.lower()
+            if op == "=" and actual != target:
+                return False
+            if op == "*=" and target not in actual:
+                return False
+        return True
+
+    def locator(self, sel: str):
+        # Support iframe detection selectors (e.g. recaptcha)
+        if "iframe[" in sel:
+            matched = [
+                ifr for ifr in self.dom.iframes
+                if any(
+                    (val.lower() in ifr.get(attr.lower(), "").lower())
+                    for attr, val in re.findall(r"\[([a-z0-9_-]+)\*=['\"]([^'\"]+)['\"]", sel, re.I)
+                )
+            ]
+            return _InputLocator(matched[0] if matched else None)
+
+        # Support Apply button selectors
+        if sel.startswith(("a[", "button[", "a:has-text", "button:has-text")):
+            tag_want = sel.split("[")[0].split(":")[0].lower()
+            m_txt = re.search(r":has-text\((['\"])(.*?)\1\)", sel)
+            m_attr = re.search(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"]\]", sel, re.I)
+            for b in self.dom.buttons:
+                if b["tag"] != tag_want:
+                    continue
+                if m_txt and m_txt.group(2).lower() in b["_text"].lower():
+                    return _ButtonLocator(self, b)
+                if m_attr and b.get(m_attr.group(1).lower(), "") == m_attr.group(2):
+                    return _ButtonLocator(self, b)
+            return _ButtonLocator(self, None)
+
+        for elem in self.dom.inputs:
+            if self._matches_input_selector(elem, sel):
+                reset = self._reset_email_field and ("email" in sel.lower())
+                return _InputLocator(elem, simulate_react_reset=reset)
+        return _InputLocator(None)
+
+    def get_by_label(self, pat: re.Pattern[str]):
+        for elem in self.dom.inputs:
+            if pat.search(elem.get("_label", "")):
+                return _InputLocator(elem)
+        return _InputLocator(None)
+
+
+# ---------------------------------------------------------------------------
+# 3. End-to-End Validation Tests (Deterministic + Optional Live Chrome)
+# ---------------------------------------------------------------------------
+
+class TestE2EValidation(unittest.TestCase):
+    server: MockATSServer
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server = MockATSServer().start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.stop()
+
+    def setUp(self) -> None:
+        self.profile = json.loads((ROOT / "config" / "candidate_profile.example.json").read_text(encoding="utf-8"))
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.tmp_path = pathlib.Path(self.tmpdir.name)
+        self.resume_file = self.tmp_path / "Verify_Resume.docx"
+        self.resume_file.write_bytes(b"PK\x03\x04mock-docx-content")
+        self.cand = {**self.profile["candidate"], "resume_docx_path": str(self.resume_file)}
+
+    def tearDown(self) -> None:
+        self.tmpdir.cleanup()
+
+    # --- Fill Read-Back & Sensitive-Field Protection Tests ---
+
+    def test_fill_page_safe_modern_greenhouse_html_verifies_readback_and_skips_sensitive(self) -> None:
+        page = HtmlBackedPage()
+        page.goto(f"{self.server.base_url}/greenhouse/job/101")
+
+        report = af.fill_page_safe(page, self.cand)
+
+        self.assertEqual(report["status"], "FILLED_PENDING_SUBMIT")
+        self.assertFalse(report["submitted"])
+        self.assertFalse(report["auto_submitted"])
+        for expected_field in ("first_name", "last_name", "email", "phone", "linkedin_url", "github_url"):
+            self.assertIn(expected_field, report["verified_fields"])
+        self.assertEqual(report["unverified_fields"], [])
+        self.assertTrue(report["resume_uploaded"])
+        self.assertTrue(report["resume_verified"])
+        self.assertEqual(report["resume_filename"], "Verify_Resume.docx")
+
+        # Confirm sensitive visa & CTC fields in actual DOM remained completely untouched
+        by_name = {inp.get("name", ""): inp.get("_value", "") for inp in page.dom.inputs}
+        self.assertEqual(by_name.get("visa_sponsorship"), "")
+        self.assertEqual(by_name.get("expected_ctc"), "")
+
+    def test_fill_page_safe_lever_apply_html_verifies_all_fields_and_resume(self) -> None:
+        page = HtmlBackedPage()
+        page.goto(f"{self.server.base_url}/lever/acme/abc-123")
+        # Overview has 0 inputs until Apply is clicked
+        self.assertEqual(len(page.dom.inputs), 0)
+        with patch.object(af.time, "sleep", lambda _s: None):
+            clicked, page = af.click_apply_button_if_needed(page)
+        self.assertTrue(clicked)
+        self.assertTrue(page.url.endswith("/lever/acme/abc-123/apply"))
+
+        report = af.fill_page_safe(page, self.cand)
+        self.assertEqual(report["status"], "FILLED_PENDING_SUBMIT")
+        for expected_field in ("full_name", "email", "phone", "location", "current_company", "linkedin_url", "github_url", "leetcode_url"):
+            self.assertIn(expected_field, report["verified_fields"])
+        self.assertTrue(report["resume_verified"])
+        # Sensitive notice_period_days input MUST stay blank
+        by_name = {inp.get("name", ""): inp.get("_value", "") for inp in page.dom.inputs}
+        self.assertEqual(by_name.get("notice_period_days"), "")
+
+    def test_fill_page_safe_embedded_iframe_clicks_apply_and_fills_child_frame(self) -> None:
+        page = HtmlBackedPage()
+        page.goto(f"{self.server.base_url}/embedded-careers")
+        self.assertEqual(len(page.frames), 0)
+
+        with patch.object(af.time, "sleep", lambda _s: None):
+            clicked, page = af.click_apply_button_if_needed(page)
+        self.assertTrue(clicked)
+        self.assertEqual(len(page.frames), 1)
+
+        report = af.fill_page_safe(page, self.cand)
+        self.assertEqual(report["status"], "FILLED_PENDING_SUBMIT")
+        self.assertIn("first_name", report["verified_fields"])
+        self.assertIn("linkedin_url", report["verified_fields"])
+        self.assertTrue(report["resume_verified"])
+
+    def test_fill_page_safe_workday_overview_clicks_adventure_button_and_fills_form(self) -> None:
+        page = HtmlBackedPage()
+        page.goto(f"{self.server.base_url}/workday/job/555")
+        with patch.object(af.time, "sleep", lambda _s: None):
+            clicked, page = af.click_apply_button_if_needed(page)
+        self.assertTrue(clicked)
+        self.assertTrue(page.url.endswith("/workday/apply/555"))
+
+        report = af.fill_page_safe(page, self.cand)
+        for expected_field in ("first_name", "last_name", "email", "phone", "location"):
+            self.assertIn(expected_field, report["verified_fields"])
+        self.assertTrue(report["resume_verified"])
+        by_name = {inp.get("name", ""): inp.get("_value", "") for inp in page.dom.inputs}
+        self.assertEqual(by_name.get("salary_expectation"), "")
+
+    def test_fill_page_safe_react_reset_input_flags_unverified_readback(self) -> None:
+        page = HtmlBackedPage(reset_email_field=True)
+        page.goto(f"{self.server.base_url}/greenhouse/job/101")
+
+        report = af.fill_page_safe(page, self.cand)
+        self.assertIn("email", report["unverified_fields"])
+        self.assertNotIn("email", report["verified_fields"])
+        self.assertIn("first_name", report["verified_fields"])
+
+    # --- Post-Submit Confirmation Detection Tests ---
+
+    def test_detect_submission_status_greenhouse_and_lever_confirmation_returns_submitted_confirmed(self) -> None:
+        gh_page = HtmlBackedPage()
+        gh_url = f"{self.server.base_url}/greenhouse/job/101"
+        gh_page.goto(gh_url)
+        before = af.detect_submission_status(gh_page, initial_url=gh_url)
+        self.assertEqual(before["status"], "FILLED_PENDING_SUBMIT")
+        self.assertFalse(before["submitted"])
+
+        # Simulate human manually clicking Submit
+        gh_page.manual_submit()
+        after = af.detect_submission_status(gh_page, initial_url=gh_url)
+        self.assertEqual(after["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(after["submitted"])
+        self.assertTrue(after["confirmation_url"].endswith("/greenhouse/confirmation"))
+        self.assertIn("Thank you for applying", after["evidence"])
+
+        # Verify Lever /thanks confirmation too
+        lv_page = HtmlBackedPage()
+        lv_url = f"{self.server.base_url}/lever/acme/abc-123/apply"
+        lv_page.goto(lv_url)
+        lv_page.manual_submit()
+        lv_after = af.detect_submission_status(lv_page, initial_url=lv_url)
+        self.assertEqual(lv_after["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(lv_after["submitted"])
+        self.assertTrue(lv_after["confirmation_url"].endswith("/thanks"))
+
+    def test_detect_submission_status_validation_error_returns_validation_error_not_submitted(self) -> None:
+        page = HtmlBackedPage()
+        url = f"{self.server.base_url}/validation-error"
+        page.goto(url)
+        res = af.detect_submission_status(page, initial_url=url)
+        self.assertEqual(res["status"], "VALIDATION_ERROR")
+        self.assertFalse(res["submitted"])
+
+    def test_detect_submission_status_captcha_gate_returns_captcha_paused(self) -> None:
+        page = HtmlBackedPage()
+        url = f"{self.server.base_url}/captcha-gate"
+        page.goto(url)
+        res = af.detect_submission_status(page, initial_url=url)
+        self.assertEqual(res["status"], "CAPTCHA_PAUSED")
+        self.assertFalse(res["submitted"])
+
+    def test_detect_submission_status_closed_tab_returns_tab_closed_unconfirmed(self) -> None:
+        page = HtmlBackedPage()
+        page.goto(f"{self.server.base_url}/greenhouse/job/101")
+        page.close()
+        res = af.detect_submission_status(page)
+        self.assertEqual(res["status"], "TAB_CLOSED_UNCONFIRMED")
+        self.assertFalse(res["submitted"])
+
+    # --- Full Autofill Session Monitor + Screenshots + JSON Report ---
+
+    def test_run_autofill_monitors_manual_submit_saves_screenshots_and_report_json(self) -> None:
+        """
+        End-to-end simulation of run_autofill() with 2 real local mock ATS tabs:
+          - Tab 1 (Greenhouse): filled, pre-submit screenshot saved, user manually clicks Submit
+            -> monitor detects SUBMITTED_CONFIRMED + saves post-submit screenshot!
+          - Tab 2 (Workday): filled, user leaves it open without submitting
+            -> stays FILLED_PENDING_SUBMIT (never falsely marked submitted)!
+        """
+        created_pages: list[HtmlBackedPage] = []
+
+        class MockContext:
+            def __init__(self) -> None:
+                p0 = HtmlBackedPage()
+                created_pages.append(p0)
+                self.pages = [p0]
+
+            def new_page(self) -> HtmlBackedPage:
+                p = HtmlBackedPage()
+                created_pages.append(p)
+                self.pages.append(p)
+                return p
+
+            def close(self) -> None:
+                pass
+
+        class MockChromium:
+            def launch_persistent_context(self, **kwargs):
+                return MockContext()
+
+        class MockSyncPW:
+            def __enter__(self):
+                return types.SimpleNamespace(chromium=MockChromium())
+
+            def __exit__(self, *args):
+                return False
+
+        fake_pw_mod = types.ModuleType("playwright.sync_api")
+        fake_pw_mod.sync_playwright = lambda: MockSyncPW()
+        fake_root_mod = types.ModuleType("playwright")
+        fake_root_mod.sync_api = fake_pw_mod
+
+        profile_file = self.tmp_path / "profile.json"
+        profile_file.write_text(
+            json.dumps({**self.profile, "candidate": self.cand}),
+            encoding="utf-8",
+        )
+        report_file = self.tmp_path / "autofill_report.json"
+        shots_dir = self.tmp_path / "screenshots"
+
+        # Simulate user manually submitting Tab 1 during the manual review pause (while leaving Tab 2 unsubmitted)
+        def _fake_input(_prompt: str = "") -> str:
+            created_pages[0].manual_submit()
+            return ""
+
+        with patch.dict(sys.modules, {"playwright": fake_root_mod, "playwright.sync_api": fake_pw_mod}), \
+             patch.object(af.time, "sleep", lambda _s: None), \
+             patch.object(af.sys.stdin, "isatty", lambda: True), \
+             patch("builtins.input", _fake_input):
+            rc = af.run_autofill(
+                [
+                    f"{self.server.base_url}/greenhouse/job/101",
+                    f"{self.server.base_url}/workday/job/555",
+                ],
+                profile_file,
+                max_tabs=2,
+                report_out=report_file,
+                screenshots_dir=shots_dir,
+            )
+
+        self.assertEqual(rc, 0)
+        self.assertTrue(report_file.exists())
+        rep = json.loads(report_file.read_text(encoding="utf-8"))
+        self.assertEqual(rep["total_tabs"], 2)
+        self.assertEqual(rep["filled_verified_count"], 2)
+        self.assertEqual(rep["submitted_confirmed_count"], 1)
+        self.assertEqual(rep["pending_submit_count"], 1)
+
+        r0, r1 = rep["results"]
+        self.assertEqual(r0["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(r0["submitted"])
+        self.assertTrue(pathlib.Path(r0["filled_screenshot"]).is_file())
+        self.assertTrue(pathlib.Path(r0["submitted_screenshot"]).is_file())
+
+        self.assertEqual(r1["status"], "FILLED_PENDING_SUBMIT")
+        self.assertFalse(r1["submitted"])
+        self.assertTrue(pathlib.Path(r1["filled_screenshot"]).is_file())
+        self.assertEqual(r1["submitted_screenshot"], "")
+
+    # --- Full 4-Stage CLI Pipeline End-to-End Test (Subprocesses) ---
+
+    def test_e2e_4stage_pipeline_dry_run_to_autofill_reconciles_submitted_vs_pending_in_tracker(self) -> None:
+        """
+        Runs REAL Stage 2 -> Stage 3 -> Stage 4 (dry-run) -> Stage 4 (autofill) -> Stage 4 (autofill retry)
+        subprocesses in an isolated temporary directory and verifies:
+          1. Aggregator links are dropped; direct ATS links are kept & cleaned.
+          2. Current employer and intern roles are excluded; strong SDE roles score HIGH.
+          3. Stage 4 dry-run generates prep packets & PREPARED_DRY_RUN tracker rows.
+          4. Stage 4 autofill advances PREPARED_DRY_RUN rows, reads autofill_report.json, and writes
+             SUBMITTED_CONFIRMED vs FILLED_PENDING_SUBMIT with verified counts into applications_tracker.csv/.md.
+          5. Re-running Stage 4 autofill skips SUBMITTED_CONFIRMED (preventing double-apply!) and retries
+             only the FILLED_PENDING_SUBMIT job!
+        """
+        raw_jobs_file = self.tmp_path / "raw_jobs.json"
+        filtered_file = self.tmp_path / "filtered_jobs.json"
+        matched_dir = self.tmp_path / "matched"
+        packets_dir = self.tmp_path / "packets"
+        tracker_csv = self.tmp_path / "applications_tracker.csv"
+        tracker_md = self.tmp_path / "applications_tracker.md"
+        autofill_urls_file = self.tmp_path / "autofill_urls.txt"
+        autofill_report_file = self.tmp_path / "autofill_report.json"
+        profile_file = self.tmp_path / "profile.json"
+        profile_file.write_text(json.dumps({**self.profile, "candidate": self.cand}), encoding="utf-8")
+
+        raw_payload = {
+            "jobs": [
+                {
+                    "title": "Senior Backend Software Engineer - Java & Distributed Systems",
+                    "company": "Stripe",
+                    "location": "Bengaluru, India",
+                    "description": "4+ years Java 21, Spring Boot, Microservices, Kafka, Redis, PostgreSQL, Kubernetes, AWS, Agentic AI RAG.",
+                    "apply_url": "https://boards.greenhouse.io/stripe/jobs/1001?utm_source=test",
+                    "source": "google_jobs_chrome",
+                },
+                {
+                    "title": "Senior Java Backend Engineer",
+                    "company": "CRED",
+                    "location": "Bengaluru, India",
+                    "description": "4+ years Java, Spring Boot, Microservices, Kafka, Redis, PostgreSQL, AWS, Docker, System Design.",
+                    "apply_url": "https://jobs.lever.co/cred/2002?utm_campaign=abc",
+                    "source": "portal_lever:cred",
+                },
+                {
+                    "title": "Senior Java Engineer",
+                    "company": "Current Employer Inc",
+                    "location": "Bengaluru",
+                    "description": "Java Spring Boot Kafka",
+                    "apply_url": "https://boards.greenhouse.io/current/jobs/3003",
+                    "source": "portal_greenhouse:current",
+                },
+                {
+                    "title": "Java Backend Developer",
+                    "company": "AggregatorOnlyCo",
+                    "location": "Bengaluru",
+                    "description": "Java Spring Boot",
+                    "apply_url": "https://www.indeed.com/viewjob?jk=999",
+                    "source": "google_jobs_chrome",
+                },
+            ]
+        }
+        raw_jobs_file.write_text(json.dumps(raw_payload), encoding="utf-8")
+
+        # Stage 2 subprocess
+        r2 = subprocess.run(
+            [sys.executable, str(SCRIPTS / "02_dedupe_and_filter_ats.py"), "--input", str(raw_jobs_file), "--output", str(filtered_file)],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertIn("kept_direct_jobs\": 3", r2.stdout)
+
+        # Stage 3 subprocess
+        subprocess.run(
+            [sys.executable, str(SCRIPTS / "03_job_role_matcher.py"), "--input", str(filtered_file), "--profile", str(profile_file), "--out-dir", str(matched_dir), "--min-score", "70"],
+            capture_output=True, text=True, check=True,
+        )
+        high_data = json.loads((matched_dir / "high_relevance_jobs.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(high_data["jobs"]), 2)
+
+        # Stage 4 (dry-run) subprocess
+        subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "04_prepare_and_autofill.py"),
+                "--input", str(matched_dir / "high_relevance_jobs.json"),
+                "--profile", str(profile_file),
+                "--tracker-csv", str(tracker_csv),
+                "--tracker-md", str(tracker_md),
+                "--packets-dir", str(packets_dir),
+                "--autofill-urls-file", str(autofill_urls_file),
+                "--autofill-report", str(autofill_report_file),
+                "--mode", "dry-run", "--max-apply", "5",
+            ],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(len(list(packets_dir.glob("*.md"))), 2)
+
+        # Helper stub simulating ats_autofill.py writing verified autofill_report.json
+        stub_script = self.tmp_path / "stub_autofill.py"
+        stub_script.write_text(
+            """import argparse, json, pathlib
+p = argparse.ArgumentParser()
+p.add_argument("--urls-file", type=pathlib.Path)
+p.add_argument("--profile", type=pathlib.Path)
+p.add_argument("--report-out", type=pathlib.Path)
+p.add_argument("--max-tabs", type=int, default=5)
+a = p.parse_args()
+urls = [u.strip() for u in a.urls_file.read_text(encoding="utf-8").splitlines() if u.strip()]
+results = []
+for u in urls:
+    if "stripe" in u:
+        results.append({
+            "original_url": u, "status": "SUBMITTED_CONFIRMED", "submitted": True,
+            "filled_fields": ["first_name", "last_name", "email", "phone"],
+            "verified_fields": ["first_name", "last_name", "email", "phone"],
+            "resume_uploaded": True, "resume_verified": True,
+            "confirmation_evidence": "DOM confirmation text: 'Thank you for applying'",
+        })
+    else:
+        results.append({
+            "original_url": u, "status": "FILLED_PENDING_SUBMIT", "submitted": False,
+            "filled_fields": ["full_name", "email", "phone"],
+            "verified_fields": ["full_name", "email", "phone"],
+            "resume_uploaded": True, "resume_verified": True,
+            "confirmation_evidence": "Awaiting manual user review and Submit.",
+        })
+a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
+
+        # Stage 4 (autofill) subprocess right after dry-run: must advance BOTH PREPARED_DRY_RUN jobs!
+        subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "04_prepare_and_autofill.py"),
+                "--input", str(matched_dir / "high_relevance_jobs.json"),
+                "--profile", str(profile_file),
+                "--tracker-csv", str(tracker_csv),
+                "--tracker-md", str(tracker_md),
+                "--packets-dir", str(packets_dir),
+                "--autofill-urls-file", str(autofill_urls_file),
+                "--autofill-report", str(autofill_report_file),
+                "--autofill-script", str(stub_script),
+                "--mode", "autofill", "--max-apply", "5",
+            ],
+            capture_output=True, text=True, check=True,
+        )
+        with tracker_csv.open("r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        latest = {r["company"]: r for r in rows}
+        self.assertEqual(latest["Stripe"]["status"], "SUBMITTED_CONFIRMED")
+        self.assertEqual(latest["Stripe"]["verified_fields"], "4/4")
+        self.assertEqual(latest["Stripe"]["resume_verified"], "YES")
+        self.assertIn("Thank you for applying", latest["Stripe"]["confirmation_evidence"])
+        self.assertEqual(latest["CRED"]["status"], "FILLED_PENDING_SUBMIT")
+
+        # Second Stage 4 (autofill) run: MUST skip Stripe (SUBMITTED_CONFIRMED) and ONLY retry CRED!
+        subprocess.run(
+            [
+                sys.executable, str(SCRIPTS / "04_prepare_and_autofill.py"),
+                "--input", str(matched_dir / "high_relevance_jobs.json"),
+                "--profile", str(profile_file),
+                "--tracker-csv", str(tracker_csv),
+                "--tracker-md", str(tracker_md),
+                "--packets-dir", str(packets_dir),
+                "--autofill-urls-file", str(autofill_urls_file),
+                "--autofill-report", str(autofill_report_file),
+                "--autofill-script", str(stub_script),
+                "--mode", "autofill", "--max-apply", "5",
+            ],
+            capture_output=True, text=True, check=True,
+        )
+        queued_second_run = [u.strip() for u in autofill_urls_file.read_text(encoding="utf-8").splitlines() if u.strip()]
+        self.assertEqual(len(queued_second_run), 1)
+        self.assertIn("jobs.lever.co/cred/2002", queued_second_run[0])
+
+    # --- Optional Live Chrome / Playwright E2E Test (Personal PC) ---
+
+    def test_live_chrome_browser_e2e_fill_and_manual_submit_confirmation(self) -> None:
+        if not RUN_LIVE_BROWSER and os.environ.get("RUN_LIVE_BROWSER_E2E", "").strip() != "1":
+            self.skipTest("Pass --live-browser (or RUN_LIVE_BROWSER_E2E=1) on a machine with Chrome/Playwright enabled.")
+        from playwright.sync_api import sync_playwright
+
+        shots_dir = self.tmp_path / "live_shots"
+        with sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch(channel="chrome", headless=False)
+            except Exception:
+                browser = pw.chromium.launch(headless=True)
+            context = browser.new_context(viewport={"width": 1280, "height": 850})
+            page = context.new_page()
+
+            # 1. Live Greenhouse page in real Chrome
+            gh_url = f"{self.server.base_url}/greenhouse/job/101"
+            page.goto(gh_url, wait_until="domcontentloaded")
+            report = af.fill_page_safe(page, self.cand)
+            self.assertEqual(report["status"], "FILLED_PENDING_SUBMIT")
+            self.assertFalse(report["submitted"])
+            self.assertGreaterEqual(len(report["verified_fields"]), 5)
+            self.assertTrue(report["resume_verified"])
+            # Confirm sensitive fields remain blank in real Chrome DOM
+            self.assertEqual(page.locator("input[name='visa_sponsorship']").input_value(), "")
+            self.assertEqual(page.locator("input[name='expected_ctc']").input_value(), "")
+
+            pre_shot = shots_dir / "live_gh_filled.png"
+            af._safe_screenshot(page, pre_shot)
+            self.assertTrue(pre_shot.read_bytes().startswith(b"\x89PNG"))
+
+            # 2. Simulate human manually clicking Submit in real Chrome
+            page.locator("#submit_app").click()
+            page.wait_for_load_state("domcontentloaded")
+            sub = af.detect_submission_status(page, initial_url=gh_url)
+            self.assertEqual(sub["status"], "SUBMITTED_CONFIRMED")
+            self.assertTrue(sub["submitted"])
+
+            post_shot = shots_dir / "live_gh_submitted.png"
+            af._safe_screenshot(page, post_shot)
+            self.assertTrue(post_shot.read_bytes().startswith(b"\x89PNG"))
+
+            # 3. Live Embedded Iframe page (?gh_jid= style) in real Chrome
+            page.goto(f"{self.server.base_url}/embedded-careers", wait_until="domcontentloaded")
+            _, active_emb = af.click_apply_button_if_needed(page, context)
+            emb_report = af.fill_page_safe(active_emb, self.cand)
+            self.assertIn("first_name", emb_report["verified_fields"])
+            self.assertTrue(emb_report["resume_verified"])
+
+            browser.close()
+
+
+if __name__ == "__main__":
+    if "--live-browser" in sys.argv:
+        RUN_LIVE_BROWSER = True
+        os.environ["RUN_LIVE_BROWSER_E2E"] = "1"
+        sys.argv.remove("--live-browser")
+    unittest.main(verbosity=2)

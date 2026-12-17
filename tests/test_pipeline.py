@@ -547,6 +547,8 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 ROOT / "config" / "candidate_profile.example.json",
                 max_tabs=2,
                 no_wait=True,
+                report_out=None,
+                screenshots_dir=None,
             )
 
         self.assertEqual(rc, 0)
@@ -560,6 +562,234 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "https://jobs.ashbyhq.com/Perplexity/043d6a58-87a1-4e3c-bf47-4dc351b94cf4/application",
             ],
         )
+
+    def test_end_to_end_google_jobs_scrape_to_career_page_new_tab_autofill(self) -> None:
+        """End-to-end test: Google Jobs Chrome scrape -> Stage 2 filter -> Stage 3 match -> Career page Apply click (new tab) + autofill."""
+        import types
+        from unittest.mock import patch
+
+        # 1. Mock Google Jobs Chrome DOM with an aggregator link + a direct company career page behind "More options" & /url?q=
+        class MockEl:
+            def __init__(self, text: str = "", attrs: dict[str, str] | None = None, on_click=None) -> None:
+                self._text = text
+                self._attrs = attrs or {}
+                self._on_click = on_click
+
+            def inner_text(self) -> str:
+                return self._text
+
+            def get_attribute(self, k: str) -> str:
+                return self._attrs.get(k, "")
+
+            def is_visible(self) -> bool:
+                return True
+
+            def scroll_into_view_if_needed(self, timeout: int = 2000) -> None:
+                pass
+
+            def click(self, timeout: int = 2000) -> None:
+                if self._on_click:
+                    self._on_click()
+
+        class MockGooglePanel:
+            def __init__(self) -> None:
+                self.expanded = False
+
+            def query_selector(self, sel: str):
+                if "More options" in sel:
+                    return MockEl("More options", on_click=lambda: setattr(self, "expanded", True))
+                if "h2.KLsYvd" in sel:
+                    return MockEl("Senior Backend Software Engineer - Java & Distributed Systems")
+                if "nJlQNd" in sel:
+                    return MockEl("AcmeCloud")
+                if "HBvzbc" in sel:
+                    return MockEl(
+                        "4+ years building Java 21, Spring Boot microservices, Apache Kafka, Redis, "
+                        "PostgreSQL, Kubernetes, AWS, and Agentic AI RAG pipelines."
+                    )
+                return None
+
+            def query_selector_all(self, sel: str):
+                if "Qk80Jf" in sel:
+                    return [MockEl("Bengaluru, India")]
+                if "I2Cbhb" in sel:
+                    return [MockEl("2 days ago"), MockEl("Full-time")]
+                if "a[href]" in sel:
+                    anchors = [MockEl("Apply on Indeed", {"href": "https://www.indeed.com/viewjob?jk=abc"})]
+                    if self.expanded:
+                        anchors.append(
+                            MockEl(
+                                "Apply on AcmeCloud Careers",
+                                {"data-url": "/url?q=https%3A%2F%2Fcareers.acmecloud.com%2Fjobs%2Fjava-sde-2&sa=U"},
+                            )
+                        )
+                    return anchors
+                return []
+
+        class MockGooglePage:
+            url = "https://www.google.com/search?q=Senior+Java&ibp=htl;jobs"
+
+            def __init__(self) -> None:
+                self.panel = MockGooglePanel()
+                self.mouse = types.SimpleNamespace(wheel=lambda x, y: None)
+
+            def set_default_timeout(self, ms: int) -> None:
+                pass
+
+            def goto(self, url: str, wait_until: str = "domcontentloaded") -> None:
+                pass
+
+            def inner_text(self, sel: str) -> str:
+                return "Google Jobs Results"
+
+            def locator(self, sel: str):
+                return types.SimpleNamespace(count=lambda: 0)
+
+            def query_selector_all(self, sel: str):
+                return [MockEl("card1")]
+
+            def query_selector(self, sel: str):
+                if sel == "#tl_ditc":
+                    return self.panel
+                return None
+
+        class MockGoogleCtx:
+            def __init__(self) -> None:
+                self.pages = [MockGooglePage()]
+
+            def close(self) -> None:
+                pass
+
+        class _FakeSyncPW:
+            def __enter__(self):
+                return types.SimpleNamespace(
+                    chromium=types.SimpleNamespace(launch_persistent_context=lambda **kw: MockGoogleCtx())
+                )
+
+            def __exit__(self, *a):
+                return False
+
+        fake_pw_mod = types.ModuleType("playwright.sync_api")
+        fake_pw_mod.sync_playwright = lambda: _FakeSyncPW()
+        fake_root_mod = types.ModuleType("playwright")
+        fake_root_mod.sync_api = fake_pw_mod
+
+        with patch.dict(sys.modules, {"playwright": fake_root_mod, "playwright.sync_api": fake_pw_mod}), \
+             patch.object(gj.time, "sleep", lambda _s: None):
+            raw_jobs, errs = gj.scrape_google_jobs_chrome(
+                [{"query": "Senior Java Backend", "location": "Bengaluru, India", "days_ago": 7, "limit": 5}],
+                headless=False,
+            )
+        self.assertEqual(errs, [])
+        self.assertEqual(len(raw_jobs), 1)
+        self.assertTrue(raw_jobs[0]["source"].startswith("google_jobs_chrome:"))
+
+        # 2. Stage 2 drops Indeed and keeps the direct company career page
+        kept, _ = s2.filter_and_dedupe(
+            raw_jobs,
+            allowed_domains=self.search_cfg["allowed_ats_domains"],
+            blocked_domains=self.search_cfg["blocked_aggregator_domains"],
+        )
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0]["apply_url"], "https://careers.acmecloud.com/jobs/java-sde-2")
+        self.assertEqual(kept[0]["ats_platform"], "company_career_site")
+        self.assertIn(kept[0]["ats_platform"], s4.AUTOFILL_SUPPORTED_ATS)
+
+        # 3. Stage 3 scores it HIGH
+        scored = s3.score_job(kept[0], self.profile)
+        self.assertEqual(scored["tier"], "HIGH")
+        self.assertGreaterEqual(scored["relevance_score"], 75)
+
+        # 4. Stage 4 ats_autofill clicks "Apply Now" on the company career overview -> opens new tab -> fills email & uploads resume
+        class _FormInput:
+            def __init__(self, attrs: dict[str, str]) -> None:
+                self.attrs = attrs
+                self.value = ""
+                self.uploaded = ""
+                self.first = self
+
+            def count(self) -> int:
+                return 1
+
+            def is_visible(self) -> bool:
+                return self.attrs.get("type") != "file"
+
+            def is_editable(self) -> bool:
+                return True
+
+            def get_attribute(self, k: str) -> str:
+                return self.attrs.get(k, "")
+
+            def input_value(self) -> str:
+                return self.value
+
+            def fill(self, val: str, timeout: int = 2000) -> None:
+                self.value = val
+
+            def set_input_files(self, path: str, timeout: int = 4000) -> None:
+                self.uploaded = path
+
+        class _Empty:
+            def __init__(self) -> None:
+                self.first = self
+
+            def count(self) -> int:
+                return 0
+
+        class _ApplyTab:
+            frames: list = []
+
+            def __init__(self) -> None:
+                self.email = _FormInput({"type": "email", "name": "email"})
+                self.resume = _FormInput({"type": "file", "id": "resume"})
+
+            def wait_for_load_state(self, state: str, timeout: int = 10000) -> None:
+                pass
+
+            def inner_text(self, sel: str) -> str:
+                return "AcmeCloud Application Form"
+
+            def locator(self, sel: str):
+                if sel == "input[type='email']":
+                    return self.email
+                if sel == "input[type='file'][id='resume']":
+                    return self.resume
+                return _Empty()
+
+        class _OverviewPage:
+            frames: list = []
+
+            def __init__(self, ctx_ref) -> None:
+                self.ctx_ref = ctx_ref
+
+            def locator(self, sel: str):
+                if sel == "button:has-text('Apply Now')":
+                    btn = types.SimpleNamespace(
+                        count=lambda: 1,
+                        is_visible=lambda: True,
+                        click=lambda timeout=3000: self.ctx_ref.pages.append(_ApplyTab()),
+                    )
+                    btn.first = btn
+                    return btn
+                return _Empty()
+
+        fake_ctx = types.SimpleNamespace(pages=[])
+        overview = _OverviewPage(fake_ctx)
+        fake_ctx.pages.append(overview)
+
+        with patch.object(af.time, "sleep", lambda _s: None), tempfile.TemporaryDirectory() as tmp:
+            fake_resume = pathlib.Path(tmp) / "Resume.docx"
+            fake_resume.write_bytes(b"PK\x03\x04test")
+            cand = {**self.profile["candidate"], "resume_docx_path": str(fake_resume)}
+            clicked, active_page = af.click_apply_button_if_needed(overview, fake_ctx)
+            self.assertTrue(clicked)
+            self.assertIsInstance(active_page, _ApplyTab)
+            rep = af.fill_page_safe(active_page, cand)
+            self.assertIn("email", rep["filled_fields"])
+            self.assertTrue(rep["resume_uploaded"])
+            self.assertFalse(rep["submitted"])
+            self.assertEqual(active_page.email.value, cand["email"])
+            self.assertEqual(active_page.resume.uploaded, str(fake_resume))
 
 
 if __name__ == "__main__":

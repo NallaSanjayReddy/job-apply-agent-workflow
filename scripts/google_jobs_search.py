@@ -372,10 +372,26 @@ def scrape_google_jobs_chrome(
                     desc_el = panel.query_selector("[class*='HBvzbc'], .YgLbBe, .NgUYpe, .HKW7df")
                     desc = desc_el.inner_text().strip() if desc_el else ""
 
+                    # Expand any collapsed "More options" apply list so direct employer career links surface
+                    for more_sel in ("button:has-text('More options')", "span:has-text('More options')", "button[aria-label*='more apply' i]"):
+                        try:
+                            mbtn = panel.query_selector(more_sel)
+                            if mbtn and mbtn.is_visible():
+                                mbtn.click(timeout=1200)
+                                time.sleep(0.25)
+                                break
+                        except Exception:
+                            continue
+
                     anchors: list[tuple[str, str]] = []
-                    for a in panel.query_selector_all("a[href]"):
-                        href = a.get_attribute("href") or ""
-                        label = (a.inner_text() or a.get_attribute("aria-label") or "").strip()
+                    for a in panel.query_selector_all("a[href], a[data-url], [data-apply-url]"):
+                        href = (
+                            a.get_attribute("href")
+                            or a.get_attribute("data-url")
+                            or a.get_attribute("data-apply-url")
+                            or ""
+                        )
+                        label = (a.inner_text() or a.get_attribute("aria-label") or a.get_attribute("title") or "").strip()
                         anchors.append((href, label))
                     apply_links = extract_apply_links_from_anchors(anchors)
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Stage 4: Self-Contained Application Prep Packets, Queue Tracker, and Safe Autofill / Portal Opener
+Stage 4: Self-Contained Application Prep Packets, Verified Queue Tracker, and Safe Autofill / Portal Opener
 
 Safety Guardrails:
   - Default mode is --mode dry-run (prepares all artifacts without touching any browser).
   - NEVER clicks final Submit automatically.
   - Flags all sensitive fields (work authorization, sponsorship, salary/CTC, notice period,
     criminal history, relocation, education & employment dates) for manual review.
-  - Uses our built-in scripts/ats_autofill.py for safe non-sensitive Playwright autofill.
+  - Uses our built-in scripts/ats_autofill.py for safe non-sensitive Playwright autofill
+    with DOM read-back verification and post-submit confirmation detection.
 """
 
 from __future__ import annotations
@@ -30,13 +31,39 @@ DEFAULT_TRACKER_CSV = ROOT / "data" / "applications_tracker.csv"
 DEFAULT_TRACKER_MD = ROOT / "data" / "applications_tracker.md"
 PACKETS_DIR = ROOT / "data" / "matched" / "packets"
 AUTOFILL_URLS_TXT = ROOT / "data" / "matched" / "autofill_urls.txt"
+AUTOFILL_REPORT_JSON = ROOT / "data" / "matched" / "autofill_report.json"
 ATS_AUTOFILL_SCRIPT = ROOT / "scripts" / "ats_autofill.py"
 
 AUTOFILL_SUPPORTED_ATS = {
     "workday", "lever", "greenhouse", "ashby",
     "smartrecruiters", "workable", "bamboohr", "recruitee", "rippling",
+    "oracle_cloud", "icims", "eightfold", "phenom", "jobvite", "successfactors", "taleo",
+    "company_career_site",
 }
-ACTIONED_STATUSES = {"OPENED_FOR_MANUAL_REVIEW", "QUEUED_AUTOFILL_REVIEW", "APPLIED", "SUBMITTED"}
+# Once a job reaches one of these statuses, subsequent autofill/open-portals runs skip it to prevent duplicates.
+# PREPARED_DRY_RUN, AUTOFILL_FAILED, FILLED_PENDING_SUBMIT, NO_FORM_DETECTED, and VALIDATION_ERROR remain retryable!
+ACTIONED_STATUSES = {
+    "SUBMITTED_CONFIRMED",
+    "APPLIED",
+    "SUBMITTED",
+    "QUEUED_AUTOFILL_REVIEW",
+    "OPENED_FOR_MANUAL_REVIEW",
+}
+
+TRACKER_FIELDNAMES = [
+    "timestamp",
+    "company",
+    "title",
+    "location",
+    "relevance_score",
+    "ats_platform",
+    "status",
+    "verified_fields",
+    "resume_verified",
+    "confirmation_evidence",
+    "apply_url",
+    "packet_file",
+]
 
 
 def slugify(text: str) -> str:
@@ -47,8 +74,8 @@ def slugify(text: str) -> str:
 def load_existing_tracker_urls(csv_path: pathlib.Path, *, mode: str = "dry-run") -> set[str]:
     """
     In dry-run mode, skip any URL already in the tracker to avoid duplicate dry-run rows.
-    In autofill / open-portals mode, ONLY skip URLs whose latest status was already actioned
-    (so PREPARED_DRY_RUN or AUTOFILL_FAILED jobs flow cleanly into Chrome on the next step!).
+    In autofill / open-portals mode, ONLY skip URLs whose latest status is confirmed/actioned
+    (so PREPARED_DRY_RUN, AUTOFILL_FAILED, or FILLED_PENDING_SUBMIT jobs flow cleanly into Chrome!).
     """
     if not csv_path.exists():
         return set()
@@ -63,11 +90,27 @@ def load_existing_tracker_urls(csv_path: pathlib.Path, *, mode: str = "dry-run")
     return {u for u, st in latest_status.items() if st in ACTIONED_STATUSES}
 
 
-def write_job_packet(job: dict[str, Any], profile: dict[str, Any]) -> pathlib.Path:
-    PACKETS_DIR.mkdir(parents=True, exist_ok=True)
+def load_autofill_report_by_url(report_path: pathlib.Path) -> dict[str, dict[str, Any]]:
+    if not report_path.exists():
+        return {}
+    try:
+        data = json.loads(report_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for rec in data.get("results") or []:
+        orig = (rec.get("original_url") or "").strip()
+        if orig:
+            out[orig] = rec
+    return out
+
+
+def write_job_packet(job: dict[str, Any], profile: dict[str, Any], packets_dir: pathlib.Path | None = None) -> pathlib.Path:
+    target_dir = packets_dir or PACKETS_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
     cand = profile["candidate"]
     filename = f"{job['relevance_score']:03d}_{slugify(job['company'])}_{slugify(job['title'])}.md"
-    packet_path = PACKETS_DIR / filename
+    packet_path = target_dir / filename
 
     matched = ", ".join(job.get("matched_skills") or []) or "General SDE match"
     bd = job.get("score_breakdown") or {}
@@ -107,40 +150,52 @@ def write_job_packet(job: dict[str, Any], profile: dict[str, Any]) -> pathlib.Pa
 
 def append_tracker(rows: list[dict[str, Any]], csv_path: pathlib.Path, md_path: pathlib.Path) -> None:
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    fieldnames = ["timestamp", "company", "title", "location", "relevance_score", "ats_platform", "status", "apply_url", "packet_file"]
-    write_header = not csv_path.exists()
-    with csv_path.open("a", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        if write_header:
-            writer.writeheader()
-        for r in rows:
-            writer.writerow(r)
+    existing_rows: list[dict[str, Any]] = []
+    if csv_path.exists():
+        with csv_path.open("r", encoding="utf-8", newline="") as f:
+            existing_rows = list(csv.DictReader(f))
 
-    with csv_path.open("r", encoding="utf-8", newline="") as f:
-        all_rows = list(csv.DictReader(f))
+    normalized_all: list[dict[str, Any]] = []
+    for r in existing_rows + rows:
+        normalized_all.append({k: r.get(k, "") for k in TRACKER_FIELDNAMES})
+
+    with csv_path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=TRACKER_FIELDNAMES)
+        writer.writeheader()
+        for r in normalized_all:
+            writer.writerow(r)
 
     md_lines = [
         "# SDE Direct Career Portal Applications Tracker",
         "",
-        f"_Last updated: {dt.datetime.now().isoformat(timespec='seconds')} | Total tracked: {len(all_rows)}_",
+        f"_Last updated: {dt.datetime.now().isoformat(timespec='seconds')} | Total tracked: {len(normalized_all)}_",
         "",
-        "| Date | Score | Company | Role | ATS | Status | Portal |",
-        "| :--- | :---: | :--- | :--- | :---: | :--- | :--- |",
+        "| Date | Score | Company | Role | ATS | Status | Filled | Resume | Confirmation | Portal |",
+        "| :--- | :---: | :--- | :--- | :---: | :--- | :---: | :---: | :--- | :--- |",
     ]
-    for r in reversed(all_rows):
+    for r in reversed(normalized_all):
         safe_comp = str(r["company"]).replace("|", "/")
         safe_title = str(r["title"]).replace("|", "/")
+        safe_ev = str(r.get("confirmation_evidence") or "-").replace("|", "/")[:60]
+        filled_col = str(r.get("verified_fields") or "-")
+        resume_col = str(r.get("resume_verified") or "-")
         md_lines.append(
             f"| {r['timestamp'][:10]} | **{r['relevance_score']}** | {safe_comp} | {safe_title} "
-            f"| `{r['ats_platform']}` | `{r['status']}` | [Open]({r['apply_url']}) |"
+            f"| `{r['ats_platform']}` | `{r['status']}` | {filled_col} | {resume_col} | {safe_ev} | [Open]({r['apply_url']}) |"
         )
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prepare tailoring packets, autofill URL queue, and safe review actions.")
+    parser = argparse.ArgumentParser(description="Prepare tailoring packets, autofill URL queue, and verified review actions.")
     parser.add_argument("--input", type=pathlib.Path, default=DEFAULT_INPUT)
     parser.add_argument("--profile", type=pathlib.Path, default=DEFAULT_PROFILE)
+    parser.add_argument("--tracker-csv", type=pathlib.Path, default=DEFAULT_TRACKER_CSV)
+    parser.add_argument("--tracker-md", type=pathlib.Path, default=DEFAULT_TRACKER_MD)
+    parser.add_argument("--packets-dir", type=pathlib.Path, default=PACKETS_DIR)
+    parser.add_argument("--autofill-urls-file", type=pathlib.Path, default=AUTOFILL_URLS_TXT)
+    parser.add_argument("--autofill-report", type=pathlib.Path, default=AUTOFILL_REPORT_JSON)
+    parser.add_argument("--autofill-script", type=pathlib.Path, default=ATS_AUTOFILL_SCRIPT)
     parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill"), default="dry-run")
     parser.add_argument("--max-apply", type=int, default=10, help="Max high-relevance jobs to queue per run.")
     parser.add_argument("--include-already-tracked", action="store_true")
@@ -151,7 +206,7 @@ def main() -> None:
     data = json.loads(args.input.read_text(encoding="utf-8"))
     jobs: list[dict[str, Any]] = data if isinstance(data, list) else data.get("jobs", [])
 
-    already_tracked = set() if args.include_already_tracked else load_existing_tracker_urls(DEFAULT_TRACKER_CSV, mode=args.mode)
+    already_tracked = set() if args.include_already_tracked else load_existing_tracker_urls(args.tracker_csv, mode=args.mode)
     selected = [j for j in jobs if j["apply_url"] not in already_tracked][: args.max_apply]
 
     if not selected:
@@ -164,19 +219,20 @@ def main() -> None:
     now = dt.datetime.now().isoformat(timespec="seconds")
 
     for j in selected:
-        pkt = write_job_packet(j, profile)
+        pkt = write_job_packet(j, profile, packets_dir=args.packets_dir)
         packets_by_url[j["apply_url"]] = pkt
         if j.get("ats_platform") in AUTOFILL_SUPPORTED_ATS:
             autofill_urls.append(j["apply_url"])
         else:
             other_urls.append(j["apply_url"])
 
-    AUTOFILL_URLS_TXT.parent.mkdir(parents=True, exist_ok=True)
-    AUTOFILL_URLS_TXT.write_text("\n".join(autofill_urls) + ("\n" if autofill_urls else ""), encoding="utf-8")
-    print(f"[Stage 4] Wrote {len(autofill_urls)} direct ATS autofill URLs -> {AUTOFILL_URLS_TXT}")
-    print(f"[Stage 4] Generated {len(selected)} application prep packets -> {PACKETS_DIR}")
+    args.autofill_urls_file.parent.mkdir(parents=True, exist_ok=True)
+    args.autofill_urls_file.write_text("\n".join(autofill_urls) + ("\n" if autofill_urls else ""), encoding="utf-8")
+    print(f"[Stage 4] Wrote {len(autofill_urls)} direct ATS autofill URLs -> {args.autofill_urls_file}")
+    print(f"[Stage 4] Generated {len(selected)} application prep packets -> {args.packets_dir}")
 
     autofill_ok = False
+    autofill_results_by_url: dict[str, dict[str, Any]] = {}
     if args.mode == "open-portals":
         for j in selected:
             print(f"[Stage 4 | Open Portal] {j['company']} - {j['title']} ({j['apply_url']})")
@@ -184,12 +240,26 @@ def main() -> None:
 
     elif args.mode == "autofill":
         if autofill_urls:
+            # Clear stale report so we never mix previous run results with this run
+            if args.autofill_report.exists():
+                try:
+                    args.autofill_report.unlink()
+                except Exception:
+                    pass
             print(f"[Stage 4 | Autofill] Launching built-in ats_autofill.py (manual Submit required) for {len(autofill_urls)} ATS jobs...")
             res = subprocess.run(
-                [sys.executable, str(ATS_AUTOFILL_SCRIPT), "--urls-file", str(AUTOFILL_URLS_TXT), "--profile", str(profile_path), "--max-tabs", str(args.max_apply)],
+                [
+                    sys.executable,
+                    str(args.autofill_script),
+                    "--urls-file", str(args.autofill_urls_file),
+                    "--profile", str(profile_path),
+                    "--report-out", str(args.autofill_report),
+                    "--max-tabs", str(args.max_apply),
+                ],
                 check=False,
             )
             autofill_ok = (res.returncode == 0)
+            autofill_results_by_url = load_autofill_report_by_url(args.autofill_report)
             if not autofill_ok:
                 print(
                     f"[Stage 4 | Autofill] WARN ats_autofill.py exited with code {res.returncode}. "
@@ -203,13 +273,27 @@ def main() -> None:
     tracker_rows: list[dict[str, Any]] = []
     for j in selected:
         status = "PREPARED_DRY_RUN"
+        verified_fields_col = ""
+        resume_verified_col = ""
+        evidence_col = ""
+
         if args.mode == "open-portals":
             status = "OPENED_FOR_MANUAL_REVIEW"
         elif args.mode == "autofill":
             if j.get("ats_platform") in AUTOFILL_SUPPORTED_ATS:
-                status = "QUEUED_AUTOFILL_REVIEW" if autofill_ok else "AUTOFILL_FAILED"
+                rec = autofill_results_by_url.get(j["apply_url"])
+                if rec:
+                    status = str(rec.get("status") or ("SUBMITTED_CONFIRMED" if rec.get("submitted") else "FILLED_PENDING_SUBMIT"))
+                    vf = rec.get("verified_fields") or []
+                    ff = rec.get("filled_fields") or []
+                    verified_fields_col = f"{len(vf)}/{len(ff)}" if ff else "0"
+                    resume_verified_col = "YES" if rec.get("resume_verified") else ("UPLOADED" if rec.get("resume_uploaded") else "NO")
+                    evidence_col = str(rec.get("confirmation_evidence") or rec.get("error") or "")
+                else:
+                    status = "QUEUED_AUTOFILL_REVIEW" if autofill_ok else "AUTOFILL_FAILED"
             else:
                 status = "OPENED_FOR_MANUAL_REVIEW"
+
         tracker_rows.append(
             {
                 "timestamp": now,
@@ -219,13 +303,16 @@ def main() -> None:
                 "relevance_score": j["relevance_score"],
                 "ats_platform": j["ats_platform"],
                 "status": status,
+                "verified_fields": verified_fields_col,
+                "resume_verified": resume_verified_col,
+                "confirmation_evidence": evidence_col,
                 "apply_url": j["apply_url"],
                 "packet_file": str(packets_by_url[j["apply_url"]]),
             }
         )
 
-    append_tracker(tracker_rows, DEFAULT_TRACKER_CSV, DEFAULT_TRACKER_MD)
-    print(f"[Stage 4] Updated application tracker -> {DEFAULT_TRACKER_MD}")
+    append_tracker(tracker_rows, args.tracker_csv, args.tracker_md)
+    print(f"[Stage 4] Updated application tracker -> {args.tracker_md}")
 
 
 if __name__ == "__main__":

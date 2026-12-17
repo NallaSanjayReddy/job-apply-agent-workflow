@@ -215,10 +215,18 @@ job-apply-agent-workflow/
 
 ---
 
-## Testing
+## Testing & End-to-End Validation
 
 ```bash
+# 1. Unit & integration tests (Python stdlib only)
 python tests/test_pipeline.py
+
+# 2. Full End-to-End validation suite (local mock Greenhouse/Lever/Workday/iframe ATS server,
+#    DOM read-back fill checks, sensitive-field exclusion, post-submit confirmation & tracker sync)
+python tests/test_e2e_validation.py
+
+# 3. Real Chrome / Playwright live E2E test against the local mock ATS server (safe — never touches real employers)
+python tests/test_e2e_validation.py --live-browser
 ```
 
 ## License
