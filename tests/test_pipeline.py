@@ -912,6 +912,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
     def test_gmail_otp_reader_extracts_greenhouse_8char_workday_6digit_and_filters_stale_imap(self) -> None:
         import datetime as dt
         import email.utils
+        import types
         from unittest.mock import patch
 
         # 1. Greenhouse 8-char alphanumeric security code
@@ -995,6 +996,25 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(hit["code"], "X9k2P4m1")
         self.assertEqual(hit["masked_code"], "X9*****1")
         self.assertEqual(hit["backend"], "imap")
+
+        # 5. Official Antigravity `gmail` plugin CLI (`gmail readonly read`) plain-text output parser & freshness guard
+        cli_plain = (
+            f"---\nFrom: no-reply@greenhouse.io\nSubject: Security code for Stripe\nDate: {old_date}\n\n"
+            "Your security code is: OLD99999\n"
+            f"---\nFrom: no-reply@us.greenhouse-mail.io\nSubject: Security code for Databricks\nDate: {fresh_date}\n\n"
+            "Paste this code into the security code field: K7m2P9q4\n"
+        )
+        fake_proc = types.SimpleNamespace(returncode=0, stdout=cli_plain, stderr="")
+        with patch.object(gotp.shutil, "which", lambda _b: "/usr/bin/gmail"), \
+             patch.object(gotp.subprocess, "run", lambda *a, **kw: fake_proc):
+            cli_hit = gotp.fetch_latest_code_gmail_cli(
+                company="Databricks",
+                ats_hint="greenhouse",
+                since_epoch=(now - dt.timedelta(minutes=2)).timestamp(),
+            )
+        self.assertIsNotNone(cli_hit)
+        self.assertEqual(cli_hit["code"], "K7m2P9q4")
+        self.assertEqual(cli_hit["backend"], "gmail_plugin_cli")
 
     def test_devtools_monitor_captures_console_network_and_submit_2xx_telemetry(self) -> None:
         import types

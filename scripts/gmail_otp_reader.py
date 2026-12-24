@@ -4,14 +4,17 @@ Self-Contained Gmail Verification / Confirmation Code Reader (`scripts/gmail_otp
 
 Retrieves ATS email verification & security codes (Greenhouse 8-char alphanumeric security codes,
 Workday / Lever / Ashby / iCIMS / SmartRecruiters / Oracle Cloud 4-8 digit OTPs) from the user's
-own Gmail inbox using sanctioned, user-authorized credentials configured strictly via environment
-variables or git-ignored `.env` (NEVER stored in source code):
+own Gmail inbox using sanctioned, user-authorized backends (zero credentials in Git):
 
-  Backend 1 — Official Gmail IMAP over TLS (`imap.gmail.com:993`, Python stdlib `imaplib`):
+  Backend 1 (Zero-Config in Antigravity) — Official Antigravity `gmail` Plugin CLI (`gmail readonly read`):
+      Automatically detected whenever `gmail` is on PATH (from `antigravity-plugins-official/plugin/gmail`).
+      Uses OAuth2 managed by Antigravity — no App Password required!
+
+  Backend 2 — Official Gmail IMAP over TLS (`imap.gmail.com:993`, Python stdlib `imaplib`):
       GMAIL_EMAIL="you@gmail.com"
       GMAIL_APP_PASSWORD="xxxx xxxx xxxx xxxx"   # Google Account App Password
 
-  Backend 2 — Official Gmail REST API (Python stdlib `urllib.request`):
+  Backend 3 — Official Gmail REST API (Python stdlib `urllib.request`):
       GMAIL_OAUTH_ACCESS_TOKEN="ya29...."
 
 Security & Privacy:
@@ -34,6 +37,8 @@ import json
 import os
 import pathlib
 import re
+import shutil
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -372,11 +377,173 @@ def fetch_latest_code_gmail_api(
     return None
 
 
+def parse_gmail_cli_read_output(raw_output: str) -> list[dict[str, Any]]:
+    """
+    Parse output from `gmail readonly read "<query>" --max N` (plain-text multi-message blocks
+    or JSON array/object). Returns normalized list of {sender, subject, date, epoch, body}.
+    """
+    text = (raw_output or "").strip()
+    if not text:
+        return []
+
+    # JSON output format (if caller or CLI emitted JSON)
+    if text.startswith(("[", "{")):
+        try:
+            parsed = json.loads(text)
+            rows = parsed if isinstance(parsed, list) else (parsed.get("messages") or [parsed])
+            out: list[dict[str, Any]] = []
+            for item in rows:
+                if not isinstance(item, dict):
+                    continue
+                date_str = str(item.get("date") or item.get("Date") or "")
+                epoch = 0.0
+                if item.get("internalDate"):
+                    try:
+                        epoch = float(item["internalDate"]) / 1000.0
+                    except Exception:
+                        pass
+                elif date_str:
+                    try:
+                        pdt = email.utils.parsedate_to_datetime(date_str)
+                        if pdt:
+                            epoch = (pdt if pdt.tzinfo else pdt.replace(tzinfo=dt.timezone.utc)).timestamp()
+                    except Exception:
+                        pass
+                out.append(
+                    {
+                        "sender": str(item.get("from") or item.get("From") or ""),
+                        "subject": str(item.get("subject") or item.get("Subject") or ""),
+                        "date": date_str,
+                        "epoch": epoch,
+                        "body": str(item.get("body") or item.get("text") or item.get("snippet") or ""),
+                    }
+                )
+            return out
+        except Exception:
+            pass
+
+    # Standard plain-text output of `gmail readonly read`:
+    # Messages separated by --- / === dividers or repeated `From:` / `Message ID:` headers
+    blocks = re.split(r"(?m)^(?:={3,}|-{3,}|Message\s+ID:[^\n]*)\s*$", text)
+    if len(blocks) == 1:
+        blocks = re.split(r"(?m)(?=^From:\s)", text)
+
+    messages: list[dict[str, Any]] = []
+    for blk in blocks:
+        blk = blk.strip()
+        if not blk:
+            continue
+        sender = ""
+        subject = ""
+        date_str = ""
+        body_lines: list[str] = []
+        in_headers = True
+        for ln in blk.splitlines():
+            if in_headers:
+                m_from = re.match(r"^From:\s*(.+)$", ln, re.I)
+                m_subj = re.match(r"^Subject:\s*(.+)$", ln, re.I)
+                m_date = re.match(r"^Date:\s*(.+)$", ln, re.I)
+                if m_from:
+                    sender = m_from.group(1).strip()
+                    continue
+                if m_subj:
+                    subject = m_subj.group(1).strip()
+                    continue
+                if m_date:
+                    date_str = m_date.group(1).strip()
+                    continue
+                if re.match(r"^(To|Cc|Bcc|ID|Thread|Labels|Message-ID):", ln, re.I):
+                    continue
+                if not ln.strip():
+                    in_headers = False
+                    continue
+                in_headers = False
+            body_lines.append(ln)
+
+        epoch = 0.0
+        if date_str:
+            try:
+                pdt = email.utils.parsedate_to_datetime(date_str)
+                if pdt:
+                    epoch = (pdt if pdt.tzinfo else pdt.replace(tzinfo=dt.timezone.utc)).timestamp()
+            except Exception:
+                pass
+
+        body = "\n".join(body_lines).strip() or blk
+        if sender or subject or body:
+            messages.append({"sender": sender, "subject": subject, "date": date_str, "epoch": epoch, "body": body})
+    return messages
+
+
+def fetch_latest_code_gmail_cli(
+    *,
+    company: str = "",
+    ats_hint: str = "",
+    since_epoch: float = 0.0,
+    max_scan: int = 8,
+    cli_bin: str = "gmail",
+) -> dict[str, Any] | None:
+    """Read-only lookup via the official Antigravity Gmail plugin CLI (`gmail readonly read`)."""
+    exe = shutil.which(cli_bin)
+    if not exe:
+        return None
+    query = "(verification OR security OR confirmation OR passcode OR otp OR greenhouse OR workday) newer_than:1d"
+    if company and len(company.strip()) >= 3:
+        safe_comp = re.sub(r"[^A-Za-z0-9 ]+", "", company).strip()
+        if safe_comp:
+            query = f"({safe_comp} OR verification OR security OR confirmation OR otp) newer_than:1d"
+
+    res = subprocess.run(
+        [exe, "readonly", "read", query, "--max", str(max_scan)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=25,
+        check=False,
+    )
+    if res.returncode != 0:
+        err = (res.stderr or res.stdout or "").strip()
+        raise RuntimeError(f"gmail CLI exited {res.returncode}: {err[:220]}")
+
+    for msg in parse_gmail_cli_read_output(res.stdout):
+        msg_epoch = float(msg.get("epoch") or 0.0)
+        if since_epoch > 0 and msg_epoch > 0 and msg_epoch < (since_epoch - 20.0):
+            continue
+        code = extract_verification_code(
+            msg["subject"],
+            msg["body"],
+            msg["sender"],
+            company=company,
+            ats_hint=ats_hint,
+        )
+        if code:
+            return {
+                "ok": True,
+                "code": code,
+                "masked_code": mask_code(code),
+                "sender": msg["sender"],
+                "subject": msg["subject"],
+                "received_at": msg["date"],
+                "backend": "gmail_plugin_cli",
+            }
+    return None
+
+
 def get_gmail_config_status() -> dict[str, Any]:
     load_local_env()
+    gmail_cli = shutil.which("gmail")
     gmail_email = os.environ.get("GMAIL_EMAIL", "").strip()
     app_pwd = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
     oauth_tok = os.environ.get("GMAIL_OAUTH_ACCESS_TOKEN", "").strip()
+    if gmail_cli:
+        return {
+            "configured": True,
+            "backend": "gmail_plugin_cli",
+            "cli_path": gmail_cli,
+            "email": gmail_email or "(managed by Antigravity Gmail plugin OAuth)",
+            "fallback_imap_configured": bool(gmail_email and app_pwd),
+        }
     if gmail_email and app_pwd:
         return {"configured": True, "backend": "imap", "email": gmail_email}
     if oauth_tok:
@@ -385,8 +552,9 @@ def get_gmail_config_status() -> dict[str, Any]:
         "configured": False,
         "backend": "none",
         "note": (
-            "Set GMAIL_EMAIL and GMAIL_APP_PASSWORD (Google Account App Password) or GMAIL_OAUTH_ACCESS_TOKEN "
-            "in your environment or git-ignored .env.local to enable automatic Gmail verification code retrieval."
+            "Install & sign in to the official Antigravity Gmail plugin (zero-config `gmail` CLI), OR set "
+            "GMAIL_EMAIL and GMAIL_APP_PASSWORD (Google Account App Password) or GMAIL_OAUTH_ACCESS_TOKEN "
+            "in your environment or git-ignored .env.local."
         ),
     }
 
@@ -401,7 +569,10 @@ def wait_for_verification_code(
 ) -> dict[str, Any]:
     """
     Poll the user's configured Gmail account until a fresh ATS verification/security code arrives.
-    Never crashes if Gmail is unconfigured — returns a structured dict so the caller can pause cleanly.
+    Order of backends:
+      1. Official Antigravity `gmail` plugin CLI (`gmail readonly read`) if installed on PATH
+      2. Official Gmail IMAP TLS (`GMAIL_EMAIL` + `GMAIL_APP_PASSWORD`)
+      3. Official Gmail REST API (`GMAIL_OAUTH_ACCESS_TOKEN`)
     """
     load_local_env()
     cfg = get_gmail_config_status()
@@ -411,10 +582,22 @@ def wait_for_verification_code(
     cutoff = since_epoch if since_epoch is not None else (time.time() - 300.0)
     deadline = time.time() + max(1, timeout_s)
     last_err = ""
+    has_imap = bool(os.environ.get("GMAIL_EMAIL", "").strip() and os.environ.get("GMAIL_APP_PASSWORD", "").strip())
+    has_api = bool(os.environ.get("GMAIL_OAUTH_ACCESS_TOKEN", "").strip())
 
     while True:
-        try:
-            if cfg["backend"] == "imap":
+        # 1. Try official Antigravity Gmail plugin CLI first when available
+        if cfg["backend"] == "gmail_plugin_cli":
+            try:
+                hit = fetch_latest_code_gmail_cli(company=company, ats_hint=ats_hint, since_epoch=cutoff)
+                if hit:
+                    return hit
+            except Exception as exc:
+                last_err = str(exc)
+
+        # 2. Fallback / primary: Gmail IMAP TLS
+        if has_imap:
+            try:
                 hit = fetch_latest_code_imap(
                     os.environ["GMAIL_EMAIL"].strip(),
                     os.environ["GMAIL_APP_PASSWORD"].strip(),
@@ -422,17 +605,24 @@ def wait_for_verification_code(
                     ats_hint=ats_hint,
                     since_epoch=cutoff,
                 )
-            else:
+                if hit:
+                    return hit
+            except Exception as exc:
+                last_err = str(exc)
+
+        # 3. Fallback / primary: Gmail REST API OAuth token
+        if has_api:
+            try:
                 hit = fetch_latest_code_gmail_api(
                     os.environ["GMAIL_OAUTH_ACCESS_TOKEN"].strip(),
                     company=company,
                     ats_hint=ats_hint,
                     since_epoch=cutoff,
                 )
-            if hit:
-                return hit
-        except Exception as exc:
-            last_err = str(exc)
+                if hit:
+                    return hit
+            except Exception as exc:
+                last_err = str(exc)
 
         if time.time() >= deadline:
             break
