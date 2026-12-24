@@ -69,7 +69,7 @@ The bootstrap creates three private local files from `.example` templates (all l
 
 ## Step 3 — Verify Real Chrome Autofill Safely (Zero Risk)
 
-Before touching any real company career portal, verify Chrome launches, fills non-sensitive fields, uploads your resume, reads back DOM values, captures proof screenshots, and never clicks Submit against the built-in local mock ATS server:
+Before touching any real company career portal, verify Chrome launches, fills fields & uploads your resume, reads back DOM values, captures proof screenshots, and completes verified auto-submit + Gmail OTP against the built-in local mock ATS server:
 
 ```powershell
 .\.venv\Scripts\python.exe tests\test_e2e_validation.py --live-browser
@@ -79,18 +79,18 @@ Before touching any real company career portal, verify Chrome launches, fills no
 
 ## Step 4 — Daily Run Commands
 
-### A. Scrape Google Jobs in Chrome + Direct Portals → Score → Autofill Top 5 (Manual Submit)
+### A. Scrape Google Jobs in Chrome + Direct Portals → Score → Verified Auto-Apply Top 5
 ```powershell
 # 1. Discover from Google Jobs (visible isolated Chrome) + direct portals & score 0-100 (dry-run)
 .\.venv\Scripts\python.exe scripts\run_pipeline.py --source all --google-backend chrome --min-score 70 --mode dry-run --max-apply 10
 
 # 2. Review data\matched\match_report.md and data\matched\packets\*.md
 
-# 3a. Default safe mode: fill non-sensitive fields & upload resume (stops before Submit):
-.\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode autofill --max-apply 5
-
-# 3b. Opt-in Verified Auto-Apply (+ Continuous Chrome DevTools Inspection + Gmail Verification Code + Submit):
+# 3a. Default Verified Auto-Apply (+ Continuous Chrome DevTools Inspection + Gmail Verification Code + Auto-Submit):
 .\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode auto-apply --max-apply 5
+
+# 3b. Optional manual-review mode (pause before Submit):
+.\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode autofill --no-submit --max-apply 5
 ```
 
 ### B. One-Shot Ad-Hoc Google Jobs Search + Autofill

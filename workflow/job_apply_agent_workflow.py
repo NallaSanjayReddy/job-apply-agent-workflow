@@ -4,7 +4,7 @@ Self-Contained Multi-Agent Dynamic Workflow (`run_workflow`) for SDE Direct Care
 Phases:
   1. Deterministic Discovery, Deduplication, Direct-ATS Filtering & 0-100 SDE Role Matching
   2. Built-in Prompt-Injection Sanitization (`scripts/posting_guard.py`) + Parallel AI Tailoring Agents
-  3. Consolidated AI Review Shortlist & Safe Manual-Submit Autofill Handoff
+  3. Consolidated AI Review Shortlist & Verified Auto-Apply Handoff
 """
 
 import importlib.util
@@ -146,7 +146,7 @@ out_json.write_text(json.dumps(evaluations, indent=2, ensure_ascii=False), encod
 md_lines = [
     "# AI-Tailored SDE Direct Career Portal Shortlist",
     "",
-    f"_Evaluated {len(evaluations)} HIGH-relevance roles. Final Submit is ALWAYS manual._",
+    f"_Evaluated {len(evaluations)} HIGH-relevance roles. Ready for verified Chrome DevTools auto-apply + Gmail OTP._",
     "",
 ]
 for ev in evaluations:
@@ -165,5 +165,5 @@ for ev in evaluations:
 out_md = ROOT / "data" / "matched" / "ai_tailored_shortlist.md"
 out_md.write_text("\n".join(md_lines), encoding="utf-8")
 log(f"Wrote AI tailored shortlist -> {out_md}")
-log("Next step: run `python scripts/04_prepare_and_autofill.py --mode autofill` (stops before Submit).")
+log("Next step: run `python scripts/04_prepare_and_autofill.py --mode auto-apply --max-apply 5` (auto-fills verified answers, fetches Gmail OTP, and submits).")
 print(json.dumps({"evaluated": len(evaluations), "shortlist_md": str(out_md)}, indent=2))

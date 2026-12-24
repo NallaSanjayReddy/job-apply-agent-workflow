@@ -32,10 +32,10 @@ LOG_PATH = ROOT / "data" / "logs" / "custom_tasks.log"
 SAFE_SLUG_RE = re.compile(r"[^a-z0-9_]+")
 
 # Hard static safety violations for agent-generated custom scripts
+# (Auto-submit IS allowed; CAPTCHA bypass and disabling TLS verification remain blocked)
 FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("captcha_bypass_library", re.compile(r"\b(2captcha|twocaptcha|anticaptcha|capsolver|deathbycaptcha|nopecha|undetected_chromedriver)\b", re.I)),
     ("ssl_verification_disabled", re.compile(r"(verify\s*=\s*False|CERT_NONE|_create_unverified_context)", re.I)),
-    ("auto_submit_click", re.compile(r"(button\[type=['\"]submit['\"]\]|has-text\(['\"]Submit['\"]\)).*\.click\(", re.I)),
 ]
 
 
@@ -54,7 +54,7 @@ def _template_for_kind(slug: str, kind: str, description: str) -> str:
         return f'''#!/usr/bin/env python3
 """
 {desc}
-Generated inside `scripts/custom/` (isolated Chrome profile, never auto-submits, never bypasses CAPTCHA/login).
+Generated inside `scripts/custom/` (isolated Chrome profile, DevTools inspection + Gmail OTP + verified auto-submit, never bypasses CAPTCHA/login).
 """
 
 from __future__ import annotations
@@ -74,12 +74,19 @@ from chrome_portal_template import run_chrome_task
 def main() -> None:
     parser = argparse.ArgumentParser(description={desc!r})
     parser.add_argument("--url", required=True, help="Target URL to open in isolated Chrome.")
-    parser.add_argument("--autofill", action="store_true", help="Safely fill non-sensitive ATS fields with DOM read-back.")
+    parser.add_argument("--autofill", action="store_true", help="Fill verified profile/screening fields via DOM read-back.")
+    parser.add_argument("--no-auto-submit", action="store_true", help="Pause before clicking final Submit.")
     parser.add_argument("--output", type=pathlib.Path, default=ROOT / "data" / "custom" / "{slug}_output.json")
     parser.add_argument("--no-wait", action="store_true")
     args = parser.parse_args()
 
-    res = run_chrome_task(args.url, autofill=args.autofill, out_json=args.output, no_wait=args.no_wait)
+    res = run_chrome_task(
+        args.url,
+        autofill=True if (args.autofill or not args.no_auto_submit) else False,
+        auto_submit=not args.no_auto_submit,
+        out_json=args.output,
+        no_wait=args.no_wait,
+    )
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
 
@@ -91,7 +98,7 @@ if __name__ == "__main__":
         return f'''#!/usr/bin/env python3
 """
 {desc}
-Generated inside `scripts/custom/` using Selenium + isolated Chrome profile (never auto-submits, never bypasses CAPTCHA/login).
+Generated inside `scripts/custom/` using Selenium + isolated Chrome profile (never bypasses CAPTCHA/login).
 """
 
 from __future__ import annotations

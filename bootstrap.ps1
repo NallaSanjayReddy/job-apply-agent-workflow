@@ -109,6 +109,6 @@ Write-Host "Bootstrap complete! Next:" -ForegroundColor Green
 Write-Host "  1. Drop your resume (.docx/.pdf) into .\resume\ and edit .\config\candidate_profile.json (git-ignored)."
 Write-Host "  2. Run Google Jobs Chrome search + direct portals (safe dry-run):"
 Write-Host "       .\.venv\Scripts\python.exe scripts\run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10"
-Write-Host "  3. Autofill top HIGH matches in Chrome (always stops before Submit):"
-Write-Host "       .\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode autofill --max-apply 5"
+Write-Host "  3. Auto-apply to top HIGH matches in Chrome (DevTools + Gmail OTP + Auto-Submit):"
+Write-Host "       .\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode auto-apply --max-apply 5"
 Write-Host "  4. Full personal-PC guide: PERSONAL_PC_SETUP.md"

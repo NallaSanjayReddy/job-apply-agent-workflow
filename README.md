@@ -5,7 +5,7 @@
 <h1 align="center">job-apply-agent-workflow</h1>
 
 <p align="center">
-  <strong>100% self-contained, local-first multi-agent job application workflow powered by active Google Jobs search + direct company career portals — scores role relevance (0–100), sanitizes untrusted job descriptions, generates tailored prep packets, and safely autofills repetitive ATS forms while keeping final Submit strictly under your control.</strong>
+  <strong>100% self-contained, local-first multi-agent job application workflow powered by active Google Jobs search + direct company career portals — scores role relevance (0–100), sanitizes untrusted job descriptions, generates tailored prep packets, inspects live DOM/JS via Chrome DevTools, retrieves Gmail verification codes, and auto-submits verified applications with screenshot &amp; DOM proof.</strong>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Discovery-Google%20Jobs%20%2B%20600%2B%20Career%20Portals-4285F4?logo=google&logoColor=white" alt="Google Jobs + 600+ Career Portals" />
   <img src="https://img.shields.io/badge/Python-3.11%2B%20(Zero%20Core%20Deps)-3776AB?logo=python&logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/MCP-Built--in%20Stdio%20Server-6366F1" alt="Built-in MCP Server" />
-  <img src="https://img.shields.io/badge/Submit%20Policy-Human--in--the--Loop-10B981" alt="Human-in-the-Loop Submit" />
+  <img src="https://img.shields.io/badge/Apply%20Engine-DevTools%20%2B%20Gmail%20OTP%20Auto--Apply-10B981" alt="DevTools + Gmail OTP Auto-Apply" />
 </p>
 
 ---
@@ -26,7 +26,7 @@ Most job-search scripts rely on fragile external wrappers, scrape third-party ag
 1. **Active Google Jobs + 600+ Company Multi-Platform Career Scrapers (`scripts/google_jobs_search.py` + `scripts/scrapers/` + `config/companies_registry.json`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (auto `hl=en` & country `gl=`, freshness chips `today`/`3days`/`week`/`month`, left-rail infinite scroll pagination, full-description expansion, Google `/url?q=` redirect unwrapping, metadata pill parsing, human CAPTCHA pause, plus optional `SERPAPI_API_KEY` JSON backend), paired with **602 curated companies** (Microsoft, Uber, Google, Amazon, Apple, Meta, Netflix, Atlassian, Groww, Flipkart, Myntra, Swiggy, Zomato, Razorpay, PhonePe, Meesho, Zepto, CRED, Paytm, Oracle, Goldman Sachs, JPMorgan, NVIDIA, Adobe, Salesforce, Intuit, PayPal, Cisco, Walmart, Stripe, Databricks, and 570+ more) routed across **16 native ATS API scrapers** (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle Recruiting Cloud, Eightfold AI, Workable, BambooHR, Recruitee, Rippling, iCIMS, SAP SuccessFactors, Teamtailor, Avature, Skillate/Freshteam), **12 first-party company portal scrapers**, and a **Universal Career Website Scraper** (Auto-ATS iframe/redirect detection → Schema.org `JobPosting` JSON-LD → Next.js `__NEXT_DATA__` → HTML job links → optional Playwright JS / Google Jobs fallback).
 2. **Direct-ATS Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party job aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), and retains only direct employer career sites and ATS links (including embedded `?gh_jid=` Greenhouse links and direct `google.com/about/careers` links).
 3. **Explainable 0–100 SDE Job Role Matcher (`scripts/03_job_role_matcher.py`)** — scores every direct job across Title Fit, Weighted Technical Skill Overlap, Experience Band Alignment, Location Fit, and Direct ATS Readiness; automatically excludes your current employer and irrelevant titles.
-4. **Prompt-Injection Guard, Tailored Prep & Safe Autofill (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`)** — sanitizes untrusted JD text, writes per-job prep packets with a mandatory manual-review checklist, runs optional parallel AI tailoring agents (`workflow/job_apply_agent_workflow.py`), and fills only non-sensitive repetitive ATS fields — **always stopping before Submit**.
+4. **Prompt-Injection Guard, Tailored Prep & Verified Auto-Apply (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`, `scripts/devtools_inspector.py`, `scripts/gmail_otp_reader.py`)** — sanitizes untrusted JD text, writes per-job prep packets, runs optional parallel AI tailoring agents (`workflow/job_apply_agent_workflow.py`), fills core + verified screening answers across text/`<select>`/react-select/radio/checkbox widgets, fetches Gmail verification/security codes, and **auto-submits verified applications** with proof screenshots & DOM read-back (`--no-submit` available if you want to pause before Submit).
 5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
 
 ---
@@ -51,7 +51,7 @@ flowchart LR
     subgraph S4["Stage 4 · Guard, Tailor & Human-Reviewed Apply"]
         PG["posting_guard.py<br/>Strip hidden Unicode &<br/>flag prompt injections"]
         PK["Per-Job Prep Packets &<br/>Parallel AI Tailoring Workflow"]
-        AF["ats_autofill.py (Playwright)<br/>Non-sensitive fields + resume upload<br/>(Never Clicks Submit)"]
+        AF["ats_autofill.py (Playwright + CDP)<br/>Verified fields + resume + Gmail OTP<br/>(Auto-Submit + Proof Screenshots)"]
         TR["applications_tracker.md / .csv"]
     end
 
@@ -121,15 +121,14 @@ Review the generated outputs:
 # are harvested safely into git-ignored config/candidate_profile.json (secrets/IDs hard-redacted):
 python scripts/import_portal_answers.py --portals amazon,microsoft --also-scan-gmail
 
-# Option A (Default Safe Mode): Autofill non-sensitive ATS fields & upload resume (stops before Submit)
-python scripts/04_prepare_and_autofill.py --mode autofill --max-apply 5
-
-# Option B (Opt-In Verified Auto-Apply): Continuous Chrome DevTools (CDP) DOM/JS inspection,
+# Default Verified Auto-Apply: Continuous Chrome DevTools (CDP) DOM/JS inspection,
 # fills explicitly verified answers from config/candidate_profile.json (text, <select>, react-select,
 # radio groups, verified consent checkboxes), automatically fetches Greenhouse 8-char / Workday
-# verification codes from Gmail (official Antigravity `gmail` CLI or `.env.local`), and submits
-# ONLY when 0 CAPTCHAs, 0 unanswered required fields, and 0 validation errors remain:
+# verification codes from Gmail (official Antigravity `gmail` CLI or `.env.local`), and auto-submits:
 python scripts/04_prepare_and_autofill.py --mode auto-apply --max-apply 5
+
+# Optional review-only pause before Submit:
+python scripts/04_prepare_and_autofill.py --mode autofill --no-submit --max-apply 5
 
 # Inspect any live job portal's HTML/JS/Shadow-DOM/DevTools state directly:
 python scripts/devtools_inspector.py --url "https://boards.greenhouse.io/..."
@@ -267,7 +266,7 @@ job-apply-agent-workflow/
 - **Never store passwords or API keys** in source or config files.
 - **Isolated browser profile** (`~/.sde_job_agent_chrome_profile`) for optional Playwright Chrome runs.
 - **Never bypass CAPTCHAs, consent screens, login protections, or organizational IT policies.**
-- **Manual review before Submit:** always verify work authorization, visa sponsorship, salary/CTC, notice period, criminal history, relocation, education dates, and employment dates before clicking **Submit**.
+- **Verified answers only (zero fabrication):** populate truthful screening answers in git-ignored `config/candidate_profile.json` (manually or via `scripts/import_portal_answers.py`); passwords, SSN, Aadhaar, PAN, passport, bank/card numbers, and DOB are never stored or auto-filled.
 
 ---
 

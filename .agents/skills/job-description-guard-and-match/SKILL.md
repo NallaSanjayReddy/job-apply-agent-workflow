@@ -27,4 +27,4 @@ When generating tailored summaries, resume highlight bullets, or "Why this role?
 1. Ground every skill, project, metric, and date strictly in `config/candidate_profile.json` and `config/resume_data.json` (or the user's verified master resume).
 2. Never fabricate technologies, years of experience, or metrics.
 3. Avoid generic AI clichés and avoid lifting verbatim 5+ word marketing phrases from the job description (echo traps).
-4. Highlight sensitive fields (`work_authorization`, `visa_sponsorship`, `current_ctc`, `expected_ctc`, `notice_period`, `relocation`, `criminal_history`, `dates`) for manual human review before Submit.
+4. Pull verified screening answers (`work_authorization`, `visa_sponsorship_needed`, `current_ctc`, `expected_ctc`, `notice_period_days`, `willing_to_relocate`, `eeo_*`, dates) strictly from `config/candidate_profile.json`; flag only fields still marked `REVIEW_REQUIRED` for human input.

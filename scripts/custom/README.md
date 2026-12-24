@@ -20,5 +20,5 @@ python scripts/run_custom_task.py --list
 ## Mandatory Guardrails for Every Custom Script
 - Use the isolated Chrome profile (`~/.sde_job_agent_chrome_profile`) so personal browser sessions stay safe.
 - Read personal data exclusively from git-ignored `config/` files (`candidate_profile.json`, `resume_data.json`, `naukri_preferences.md`) — never hardcode PII or passwords.
-- Reuse `scripts/ats_autofill.py` (`fill_page_safe`, `detect_submission_status`) and `scripts/posting_guard.py` (`sanitize_posting`).
-- **Never** click final Submit automatically, **never** fill sensitive fields (visa/CTC/notice/EEO/dates/passwords), and **never** bypass CAPTCHAs, OTPs, login walls, or IT Group Policies.
+- Reuse `scripts/ats_autofill.py` (`process_application_tab`, `fill_page_safe`, `detect_submission_status`), `scripts/devtools_inspector.py`, and `scripts/gmail_otp_reader.py` for verified auto-submit + Gmail OTP confirmation, and sanitize untrusted JDs via `scripts/posting_guard.py`.
+- **Never** bypass CAPTCHAs, login walls, or IT Group Policies, **never** disable TLS verification (`verify=False`), and **never** store or auto-fill passwords, SSN, Aadhaar, PAN, passport, bank/card numbers, or DOB.

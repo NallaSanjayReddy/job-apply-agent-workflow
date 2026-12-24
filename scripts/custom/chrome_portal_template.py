@@ -37,8 +37,8 @@ def run_chrome_task(
     url: str,
     *,
     profile_path: pathlib.Path = DEFAULT_PROFILE,
-    autofill: bool = False,
-    auto_submit: bool = False,
+    autofill: bool = True,
+    auto_submit: bool = True,
     out_json: pathlib.Path = DEFAULT_OUT,
     screenshots_dir: pathlib.Path = DEFAULT_SHOTS,
     no_wait: bool = False,
@@ -119,8 +119,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Project-local interactive Chrome task with DevTools inspection & Gmail OTP.")
     parser.add_argument("--url", required=True, help="Target career portal or web page URL.")
     parser.add_argument("--profile", type=pathlib.Path, default=DEFAULT_PROFILE)
-    parser.add_argument("--autofill", action="store_true", help="Safely fill non-sensitive ATS fields with DOM read-back.")
-    parser.add_argument("--auto-submit", action="store_true", help="Opt-in verified auto-apply (DevTools inspection + Gmail OTP + read-back verification).")
+    parser.add_argument("--autofill", action="store_true", default=True, help="Default ON: fill verified profile/screening fields via DOM read-back.")
+    parser.add_argument("--auto-submit", action="store_true", default=True, help="Default ON: DevTools inspection + Gmail OTP + verified auto-submit.")
+    parser.add_argument("--no-auto-submit", action="store_true", help="Optional: fill fields and pause before Submit.")
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUT)
     parser.add_argument("--no-wait", action="store_true")
     args = parser.parse_args()
@@ -129,7 +130,7 @@ def main() -> None:
         args.url,
         profile_path=args.profile,
         autofill=args.autofill,
-        auto_submit=args.auto_submit,
+        auto_submit=not args.no_auto_submit,
         out_json=args.output,
         no_wait=args.no_wait,
     )

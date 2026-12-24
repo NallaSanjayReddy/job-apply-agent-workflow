@@ -1117,6 +1117,7 @@ class TestE2EValidation(unittest.TestCase):
                 ],
                 profile_file,
                 max_tabs=2,
+                auto_submit=False,
                 report_out=report_file,
                 screenshots_dir=shots_dir,
             )

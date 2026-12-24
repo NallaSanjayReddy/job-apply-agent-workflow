@@ -6,7 +6,7 @@
   "suggestedPrompts": [
     "Search Google Jobs for Senior Java Backend roles in Bengaluru and score matches in dry-run mode",
     "Scrape Microsoft, Google, Amazon, Atlassian, Groww, Razorpay, Stripe, and Databricks and rank top SDE roles",
-    "Trigger verified Chrome autofill on my top 5 HIGH-relevance jobs (stop before Submit)",
+    "Auto-apply to my top 5 HIGH-relevance jobs in Chrome with DevTools inspection and Gmail OTP verification",
     "Build my ATS .docx resume from config/resume_data.json and enforce Workday's 2,000-character role limit",
     "Create and run a project-local Playwright Chrome script in scripts/custom/ for a custom company career portal",
     "Refresh my Naukri resume and review Recommended Jobs against config/naukri_preferences.md"

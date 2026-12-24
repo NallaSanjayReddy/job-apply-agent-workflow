@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
 """
-Self-contained Playwright ATS Autofill & Verified Auto-Apply Engine (`scripts/ats_autofill.py`).
+Self-contained Playwright ATS Verified Auto-Apply & Autofill Engine (`scripts/ats_autofill.py`).
 
 Two explicit modes:
-  1. Default Safe Review Mode (`--mode autofill`, `auto_submit=False`):
-     - Fills ONLY non-sensitive repetitive fields + uploads resume.
-     - Verifies every filled value via live DOM read-back (`input_value()` + `files[0].name`).
-     - Saves pre-submit proof screenshot & live Chrome DevTools DOM/JS state snapshot.
-     - NEVER fills sensitive fields and NEVER clicks Submit — monitors tabs for your manual Submit.
-
-  2. Opt-In Verified Auto-Apply Mode (`--auto-submit` / Stage 4 `--mode auto-apply`):
+  1. Default Verified Auto-Apply Mode (`--auto-submit` enabled by default / Stage 4 `--mode auto-apply` or `--mode autofill`):
      - Runs a continuous Chrome DevTools (CDP) + DOM/JS inspection loop across multi-step ATS forms:
-       Observe DOM/JS/Console/Network -> Fill Core & Explicitly Verified Profile Answers ->
+       Observe DOM/JS/Console/Network -> Fill Core & Verified Profile/Screening Answers ->
        Verify DOM Read-Back -> Advance Multi-Step Wizards -> Fetch Fresh Gmail Verification/Security
-       Code (Greenhouse 8-char / Workday 6-digit OTP via `scripts/gmail_otp_reader.py`) ->
-       Submit ONLY When 0 Unanswered Required Fields & 0 Validation Errors -> Confirm via DOM + HTTP 2xx.
-     - HARD SAFETY STOPS (never bypassed):
+       Code (Greenhouse 8-char / Workday/Amazon/Microsoft 6-digit OTP via `scripts/gmail_otp_reader.py`) ->
+       Click Submit -> Confirm via DOM + HTTP 2xx + Proof Screenshots.
+     - Remaining Safety Boundaries:
        * CAPTCHA / reCAPTCHA / hCaptcha / Cloudflare Turnstile / Altcha -> pauses (`CAPTCHA_PAUSED`).
        * Unanswered required fields with no verified answer (`REVIEW_REQUIRED`) -> stops (`NEEDS_HUMAN_INPUT`)
-         and writes a full DOM/HTML snapshot so you or the agent can inspect & resolve it without guessing.
+         and writes a full DOM/HTML snapshot so you or the agent can resolve it without fabricating.
        * Login / password walls -> pauses (`LOGIN_REQUIRED`) so you sign in once in the isolated Chrome profile.
-       * NEVER touches password, SSN, DOB, or criminal-history disclosures automatically.
+       * NEVER stores or auto-fills passwords, SSN, Aadhaar, PAN, passport, bank/card numbers, or DOB.
+
+  2. Optional Manual-Review Mode (`--no-auto-submit` / `auto_submit=False`):
+     - Fills core repetitive fields + uploads resume, verifies DOM read-back, saves proof screenshot,
+       and waits for manual Submit in Chrome.
 """
 
 from __future__ import annotations
@@ -1334,7 +1332,7 @@ def process_application_tab(
     *,
     idx: int = 1,
     company: str = "",
-    auto_submit: bool = False,
+    auto_submit: bool = True,
     use_gmail_otp: bool = True,
     max_steps: int = 6,
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
@@ -1706,7 +1704,7 @@ def run_autofill(
     *,
     dry_run: bool = False,
     no_wait: bool = False,
-    auto_submit: bool = False,
+    auto_submit: bool = True,
     use_gmail_otp: bool = True,
     max_steps: int = 6,
     otp_timeout_s: int = 90,
@@ -1855,9 +1853,10 @@ def main() -> None:
     parser.add_argument("--screenshots-dir", type=pathlib.Path, default=DEFAULT_SCREENSHOTS)
     parser.add_argument("--snapshots-dir", type=pathlib.Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--max-tabs", type=int, default=5)
-    parser.add_argument("--auto-submit", action="store_true", help="Opt-in: fill explicitly verified screening answers, fetch Gmail OTP, and submit ONLY when 0 required fields/errors/CAPTCHAs remain.")
+    parser.add_argument("--auto-submit", action="store_true", default=True, help="Default ON: fill verified screening answers, fetch Gmail OTP, and submit applications automatically.")
+    parser.add_argument("--no-auto-submit", "--manual-review", dest="no_auto_submit", action="store_true", help="Pause before clicking Submit (manual review mode).")
     parser.add_argument("--no-gmail-otp", action="store_true", help="Disable automatic Gmail confirmation code lookup.")
-    parser.add_argument("--max-steps", type=int, default=6, help="Max multi-step wizard pages to advance in --auto-submit mode.")
+    parser.add_argument("--max-steps", type=int, default=6, help="Max multi-step wizard pages to advance during auto-submit.")
     parser.add_argument("--otp-timeout", type=int, default=90, help="Seconds to poll Gmail for a fresh verification code.")
     parser.add_argument("--dry-run", action="store_true", help="Print normalized apply URLs, resume check, and Gmail OTP status without launching Chrome.")
     parser.add_argument("--no-wait", action="store_true", help="Exit immediately after pass (for automated testing).")
@@ -1888,7 +1887,7 @@ def main() -> None:
             max_tabs=args.max_tabs,
             dry_run=args.dry_run,
             no_wait=args.no_wait,
-            auto_submit=args.auto_submit,
+            auto_submit=not args.no_auto_submit,
             use_gmail_otp=not args.no_gmail_otp,
             max_steps=args.max_steps,
             otp_timeout_s=args.otp_timeout,

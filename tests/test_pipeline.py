@@ -557,6 +557,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 ROOT / "config" / "candidate_profile.example.json",
                 max_tabs=2,
                 no_wait=True,
+                auto_submit=False,
                 report_out=None,
                 screenshots_dir=None,
             )
@@ -882,7 +883,13 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertEqual(json.loads(out_json.read_text(encoding="utf-8"))["status"], "OK")
             self.assertTrue(fake_log.is_file())
 
-            # 3. Guardrail audit MUST reject scripts with CAPTCHA bypass libs, verify=False, or outside repo root
+            # 3. Auto-submit click inside custom Chrome script MUST now be permitted!
+            submit_script = fake_custom / "ok_auto_submit.py"
+            submit_script.write_text("def go(page):\n    page.locator(\"button[type='submit']\").click()\n", encoding="utf-8")
+            sub_audit = ct.audit_custom_script(submit_script, repo_root=fake_root)
+            self.assertTrue(sub_audit["ok"], f"Auto-submit should be allowed in custom scripts: {sub_audit}")
+
+            # 4. Guardrail audit MUST still reject scripts with CAPTCHA bypass libs, verify=False, or outside repo root
             bad_script = fake_custom / "bad_bypass.py"
             bad_script.write_text("import requests, twocaptcha\nrequests.get('https://x', verify=False)\n", encoding="utf-8")
             bad_audit = ct.audit_custom_script(bad_script, repo_root=fake_root)
@@ -891,7 +898,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertIn("captcha_bypass_library", joined)
             self.assertIn("ssl_verification_disabled", joined)
 
-            # 4. Out-of-project script MUST be rejected
+            # 5. Out-of-project script MUST be rejected
             with tempfile.TemporaryDirectory() as outside_tmp:
                 outside_script = pathlib.Path(outside_tmp) / "stray.py"
                 outside_script.write_text("print('hi')\n", encoding="utf-8")

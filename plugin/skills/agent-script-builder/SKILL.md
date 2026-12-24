@@ -31,9 +31,9 @@ python scripts/run_custom_task.py --scaffold <task_slug> --kind misc --descripti
 ## Step 2: Implement Clean, Reusable, PII-Free Logic
 Edit `scripts/custom/<task_slug>.py` to complete the user's task while enforcing all project guardrails:
 1. Read personal details exclusively from git-ignored `config/` files (`config/candidate_profile.json`, `config/resume_data.json`, `config/naukri_preferences.md`) — never hardcode PII, passwords, or tokens.
-2. For Chrome tasks, use the isolated profile (`~/.sde_job_agent_chrome_profile`), reuse `scripts/ats_autofill.py` (`fill_page_safe`, `detect_submission_status`, `click_apply_button_if_needed`), and sanitize untrusted JD text with `scripts/posting_guard.py`.
+2. For Chrome tasks, use the isolated profile (`~/.sde_job_agent_chrome_profile`), reuse `scripts/ats_autofill.py` (`process_application_tab`, `fill_page_safe`, `detect_submission_status`), `scripts/devtools_inspector.py`, and `scripts/gmail_otp_reader.py` for full verified filling, Gmail OTP lookup, and submission, and sanitize untrusted JD text with `scripts/posting_guard.py`.
 3. Write runtime outputs under git-ignored `data/custom/`.
-4. **Never** click final Submit automatically, **never** auto-fill sensitive fields (visa/CTC/notice/EEO/dates/passwords), **never** disable TLS verification (`verify=False`), and **never** bypass CAPTCHAs, OTPs, login walls, or corporate IT Group Policies.
+4. **Auto-submit IS allowed** when using verified answers from `config/candidate_profile.json` and DOM read-back verification. **Never** store/auto-fill passwords, SSN, Aadhaar, PAN, passport, bank/card numbers, or DOB, **never** disable TLS verification (`verify=False`), and **never** bypass CAPTCHAs, login walls, or corporate IT Group Policies.
 
 ## Step 3: Guardrail-Audit, Install Missing Packages (If Needed) & Run Inside Project Space
 Execute through `scripts/run_custom_task.py` so syntax, repository-boundary confinement, and safety guardrails are verified automatically before execution:

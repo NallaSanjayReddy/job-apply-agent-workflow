@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Stage 4: Self-Contained Application Prep Packets, Verified Queue Tracker, and Safe Autofill / Verified Auto-Apply
+Stage 4: Self-Contained Application Prep Packets, Verified Queue Tracker & Automated Chrome Apply
 
-Safety Guardrails:
-  - Default mode is --mode dry-run (prepares all artifacts without touching any browser).
-  - Default --mode autofill fills non-sensitive fields only and NEVER clicks final Submit.
-  - Opt-in --mode auto-apply launches scripts/ats_autofill.py --auto-submit with continuous
-    Chrome DevTools DOM/JS inspection, verified screening answers (from candidate_profile.json /
-    imported Amazon & Microsoft history), and automatic Gmail OTP lookup — still hard-stopping
-    on CAPTCHAs, login walls, or unanswered REVIEW_REQUIRED questions.
+Modes:
+  - --mode dry-run      : Prepares prep packets & URL queue without opening Chrome.
+  - --mode auto-apply   : Launches scripts/ats_autofill.py with continuous Chrome DevTools DOM/JS
+                          inspection, verified answers from config/candidate_profile.json, Gmail OTP
+                          verification code lookup, and automatic verified Submit.
+  - --mode autofill     : Same verified auto-apply flow (pass --no-submit to pause before Submit).
+  - --mode open-portals : Opens direct career portal tabs in the default browser.
 """
 
 from __future__ import annotations
@@ -197,6 +197,7 @@ def main() -> None:
     parser.add_argument("--autofill-report", type=pathlib.Path, default=AUTOFILL_REPORT_JSON)
     parser.add_argument("--autofill-script", type=pathlib.Path, default=ATS_AUTOFILL_SCRIPT)
     parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill", "auto-apply"), default="dry-run")
+    parser.add_argument("--no-submit", action="store_true", help="Optional: fill fields & pause before clicking final Submit.")
     parser.add_argument("--max-apply", type=int, default=10, help="Max high-relevance jobs to queue per run.")
     parser.add_argument("--include-already-tracked", action="store_true")
     args = parser.parse_args()
@@ -257,8 +258,8 @@ def main() -> None:
                     args.autofill_report.unlink()
                 except Exception:
                     pass
-            is_auto = (args.mode == "auto-apply")
-            mode_label = "VERIFIED AUTO-APPLY + GMAIL OTP" if is_auto else "SAFE AUTOFILL (manual Submit)"
+            is_auto = not args.no_submit
+            mode_label = "VERIFIED AUTO-APPLY + GMAIL OTP + AUTO-SUBMIT" if is_auto else "AUTOFILL (pause before Submit)"
             print(f"[Stage 4 | {mode_label}] Launching built-in ats_autofill.py for {len(autofill_urls)} ATS jobs...")
             af_cmd = [
                 sys.executable,
@@ -270,8 +271,10 @@ def main() -> None:
             ]
             if args.autofill_script.resolve() == ATS_AUTOFILL_SCRIPT.resolve():
                 af_cmd.extend(["--jobs-json", str(autofill_jobs_json)])
-            if is_auto:
-                af_cmd.append("--auto-submit")
+                if args.no_submit:
+                    af_cmd.append("--no-auto-submit")
+                else:
+                    af_cmd.append("--auto-submit")
             res = subprocess.run(af_cmd, check=False)
             autofill_ok = (res.returncode == 0)
             autofill_results_by_url = load_autofill_report_by_url(args.autofill_report)
