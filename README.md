@@ -114,14 +114,20 @@ Review the generated outputs:
 - `data/matched/autofill_urls.txt` — direct Workday / Greenhouse / Lever / Ashby URLs
 - `data/applications_tracker.md` & `.csv` — persistent tracker
 
-### 4. Verified Chrome Autofill OR Opt-In Verified Auto-Apply (+ Gmail Confirmation Code)
+### 4. Import Previous Amazon & Microsoft Answers + Run Autofill OR Verified Auto-Apply (+ Gmail OTP)
 ```bash
+# Optional one-time import: sign in to Amazon Jobs & Microsoft Careers in isolated Chrome so your
+# verified screening answers (work auth, sponsorship, relocation, notice, CTC, EEO, dates, custom Q&A)
+# are harvested safely into git-ignored config/candidate_profile.json (secrets/IDs hard-redacted):
+python scripts/import_portal_answers.py --portals amazon,microsoft --also-scan-gmail
+
 # Option A (Default Safe Mode): Autofill non-sensitive ATS fields & upload resume (stops before Submit)
 python scripts/04_prepare_and_autofill.py --mode autofill --max-apply 5
 
 # Option B (Opt-In Verified Auto-Apply): Continuous Chrome DevTools (CDP) DOM/JS inspection,
-# fills explicitly verified answers from config/candidate_profile.json, automatically fetches
-# Greenhouse 8-char / Workday 6-digit verification codes from Gmail (.env.local), and submits
+# fills explicitly verified answers from config/candidate_profile.json (text, <select>, react-select,
+# radio groups, verified consent checkboxes), automatically fetches Greenhouse 8-char / Workday
+# verification codes from Gmail (official Antigravity `gmail` CLI or `.env.local`), and submits
 # ONLY when 0 CAPTCHAs, 0 unanswered required fields, and 0 validation errors remain:
 python scripts/04_prepare_and_autofill.py --mode auto-apply --max-apply 5
 
@@ -184,7 +190,7 @@ Everything lives **inside this repository** (zero reliance on external workspace
   - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
   - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
 - **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 8 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, and `inspect_job_page_devtools`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, and `import_portal_application_answers`.
 - **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---

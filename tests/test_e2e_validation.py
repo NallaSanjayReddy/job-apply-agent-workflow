@@ -57,6 +57,7 @@ def load_module(name: str, path: pathlib.Path):
 
 af = load_module("af_e2e", SCRIPTS / "ats_autofill.py")
 s4 = load_module("s4_e2e", SCRIPTS / "04_prepare_and_autofill.py")
+pimp = load_module("pimp_e2e", SCRIPTS / "import_portal_answers.py")
 
 
 # ---------------------------------------------------------------------------
@@ -235,6 +236,104 @@ MOCK_PAGES: dict[str, str] = {
   <h1>Thank you for applying!</h1>
   <p>Your application has been submitted. Application confirmation number: #GH-OTP-777.</p>
 </body></html>""",
+    "/mock-amazon/dashboard": """<!doctype html>
+<html><head><title>Amazon Jobs Applicant Dashboard</title></head>
+<body>
+  <h1>Your Amazon Applications</h1>
+  <a href="/mock-amazon/applications/AMZ-901">SDE II - Distributed Systems (Submitted)</a>
+  <dl>
+    <dt>Are you legally authorized to work in India?</dt><dd>Yes</dd>
+    <dt>Will you now or in the future require visa sponsorship?</dt><dd>No</dd>
+    <dt>Account Password</dt><dd>DoNotStorePwd99!</dd>
+    <dt>Social Security Number</dt><dd>123-45-6789</dd>
+  </dl>
+</body></html>""",
+    "/mock-amazon/applications/AMZ-901": """<!doctype html>
+<html><head><title>Amazon Application AMZ-901</title></head>
+<body>
+  <h1>Submitted Application Details</h1>
+  <dl>
+    <dt>Expected CTC</dt><dd>36 LPA</dd>
+    <dt>Notice Period</dt><dd>30</dd>
+    <dt>Are you willing to relocate?</dt><dd>Yes</dd>
+    <dt>Have you signed a non-compete agreement?</dt><dd>No</dd>
+  </dl>
+</body></html>""",
+    "/mock-microsoft/profile": """<!doctype html>
+<html><head><title>Microsoft Careers Action Center Profile</title></head>
+<body>
+  <h1>Microsoft Action Center</h1>
+  <dl>
+    <dt>Gender Identity</dt><dd>Decline to self-identify</dd>
+    <dt>Veteran Status</dt><dd>I do not wish to answer</dd>
+    <dt>Do you acknowledge and agree to the Privacy Policy?</dt><dd>Yes</dd>
+    <dt>Date of Birth</dt><dd>1999-04-20</dd>
+  </dl>
+</body></html>""",
+    "/multi-widget-otp/job/303": """<!doctype html>
+<html><head><title>Senior Java SDE - Multi-Widget ATS</title></head>
+<body>
+  <h1>Apply for Senior Java SDE</h1>
+  <form id="mw_form" action="/multi-widget-otp/verify" method="POST">
+    <label for="mw_fn">First Name *</label>
+    <input id="mw_fn" type="text" autocomplete="given-name" required="required" />
+
+    <label for="mw_ln">Last Name *</label>
+    <input id="mw_ln" type="text" autocomplete="family-name" required="required" />
+
+    <label for="mw_em">Email *</label>
+    <input id="mw_em" type="email" autocomplete="email" required="required" />
+
+    <label for="mw_ph">Phone *</label>
+    <input id="mw_ph" type="tel" required="required" />
+
+    <label for="resume">Resume/CV *</label>
+    <input id="resume" type="file" required="required" />
+
+    <label for="mw_auth">Are you legally authorized to work in India? *</label>
+    <select id="mw_auth" name="work_authorization" required="required">
+      <option value="">-- Select --</option>
+      <option value="Yes">Yes</option>
+      <option value="No">No</option>
+    </select>
+
+    <fieldset id="fs_sponsor">
+      <legend>Will you require visa sponsorship? *</legend>
+      <input id="rad_sp_yes" type="radio" name="visa_sponsorship" value="Yes" required="required" />
+      <label for="rad_sp_yes">Yes</label>
+      <input id="rad_sp_no" type="radio" name="visa_sponsorship" value="No" required="required" />
+      <label for="rad_sp_no">No</label>
+    </fieldset>
+
+    <label for="mw_ctc">Expected CTC *</label>
+    <input id="mw_ctc" name="expected_ctc" type="text" required="required" />
+
+    <label for="mw_nc">Have you signed a non-compete agreement? *</label>
+    <input id="mw_nc" name="non_compete" type="text" required="required" />
+
+    <label for="mw_priv">I acknowledge and agree to the Privacy Policy *</label>
+    <input id="mw_priv" name="privacy_consent" type="checkbox" required="required" />
+
+    <button id="submit_app" type="submit">Submit Application</button>
+  </form>
+</body></html>""",
+    "/multi-widget-otp/verify": """<!doctype html>
+<html><head><title>Email Confirmation Code</title></head>
+<body>
+  <h1>Confirm your email</h1>
+  <p>Enter the 6-digit verification code sent to your Gmail.</p>
+  <form action="/multi-widget-otp/confirmation" method="POST">
+    <label for="otp_code">Verification Code</label>
+    <input id="otp_code" name="verification_code" autocomplete="one-time-code" type="text" />
+    <button type="submit">Verify Code</button>
+  </form>
+</body></html>""",
+    "/multi-widget-otp/confirmation": """<!doctype html>
+<html><head><title>Application Confirmed</title></head>
+<body>
+  <h1>Thank you for applying!</h1>
+  <p>Your application has been submitted. Confirmation #MW-303-OK.</p>
+</body></html>""",
 }
 
 
@@ -292,6 +391,9 @@ class _SimpleDOMParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.inputs: list[dict[str, str]] = []
+        self.selects: list[dict[str, Any]] = []
+        self.fieldsets: list[dict[str, Any]] = []
+        self.dl_pairs: list[tuple[str, str]] = []
         self.buttons: list[dict[str, str]] = []
         self.iframes: list[dict[str, str]] = []
         self.forms: list[dict[str, str]] = []
@@ -301,6 +403,15 @@ class _SimpleDOMParser(HTMLParser):
         self._current_label_for: str | None = None
         self._current_label_buf: list[str] = []
         self._current_btn: dict[str, str] | None = None
+        self._current_select: dict[str, Any] | None = None
+        self._current_option: dict[str, str] | None = None
+        self._current_fieldset: dict[str, Any] | None = None
+        self._in_legend = False
+        self._in_dt = False
+        self._in_dd = False
+        self._dt_buf: list[str] = []
+        self._dd_buf: list[str] = []
+        self._last_dt: str = ""
         self._in_title_or_script = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -310,14 +421,32 @@ class _SimpleDOMParser(HTMLParser):
             self._in_title_or_script = True
         elif t == "form":
             self.forms.append(ad)
+        elif t == "fieldset":
+            self._current_fieldset = {**ad, "_legend": "", "_radios": []}
+        elif t == "legend" and self._current_fieldset is not None:
+            self._in_legend = True
+        elif t == "dt":
+            self._in_dt = True
+            self._dt_buf = []
+        elif t == "dd":
+            self._in_dd = True
+            self._dd_buf = []
         elif t == "label":
             self._current_label_for = ad.get("for", "")
             self._current_label_buf = []
+        elif t == "select":
+            lbl = self._labels_by_for.get(ad.get("id", ""), "") or (self._pending_label_text or "")
+            self._pending_label_text = None
+            self._current_select = {**ad, "_tag": "select", "_label": lbl, "_value": "", "_options": []}
+        elif t == "option" and self._current_select is not None:
+            self._current_option = {"value": ad.get("value", ""), "text": ""}
         elif t == "input":
             lbl = self._labels_by_for.get(ad.get("id", ""), "") or (self._pending_label_text or "")
             self._pending_label_text = None
-            entry = {**ad, "_label": lbl, "_value": ad.get("value", "")}
+            entry: dict[str, Any] = {**ad, "_tag": "input", "_label": lbl, "_value": ad.get("value", ""), "_checked": ("checked" in ad)}
             self.inputs.append(entry)
+            if self._current_fieldset is not None and ad.get("type", "").lower() == "radio":
+                self._current_fieldset["_radios"].append(entry)
         elif t in ("button", "a"):
             self._current_btn = {"tag": t, **ad, "_text": ""}
         elif t == "iframe":
@@ -327,10 +456,34 @@ class _SimpleDOMParser(HTMLParser):
         t = tag.lower()
         if t in ("script", "style", "title"):
             self._in_title_or_script = False
+        elif t == "legend":
+            self._in_legend = False
+        elif t == "fieldset" and self._current_fieldset is not None:
+            self.fieldsets.append(self._current_fieldset)
+            self._current_fieldset = None
+        elif t == "dt":
+            self._in_dt = False
+            self._last_dt = " ".join("".join(self._dt_buf).split())
+        elif t == "dd":
+            self._in_dd = False
+            dd_txt = " ".join("".join(self._dd_buf).split())
+            if self._last_dt and dd_txt:
+                self.dl_pairs.append((self._last_dt, dd_txt))
+        elif t == "option" and self._current_select is not None and self._current_option is not None:
+            self._current_option["text"] = " ".join(self._current_option["text"].split())
+            self._current_select["_options"].append(self._current_option)
+            self._current_option = None
+        elif t == "select" and self._current_select is not None:
+            self.selects.append(self._current_select)
+            self._current_select = None
         elif t == "label":
             txt = " ".join("".join(self._current_label_buf).split())
             if self._current_label_for:
                 self._labels_by_for[self._current_label_for] = txt
+                # Backfill radio labels appearing after <input type="radio" id="...">
+                for inp in self.inputs:
+                    if inp.get("id") == self._current_label_for and not inp.get("_label"):
+                        inp["_label"] = txt
             self._pending_label_text = txt
             self._current_label_for = None
             self._current_label_buf = []
@@ -342,6 +495,14 @@ class _SimpleDOMParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._in_title_or_script:
             return
+        if self._in_legend and self._current_fieldset is not None:
+            self._current_fieldset["_legend"] += data
+        if self._in_dt:
+            self._dt_buf.append(data)
+        if self._in_dd:
+            self._dd_buf.append(data)
+        if self._current_option is not None:
+            self._current_option["text"] += data
         if self._current_label_for is not None:
             self._current_label_buf.append(data)
         if self._current_btn is not None:
@@ -351,7 +512,7 @@ class _SimpleDOMParser(HTMLParser):
 
 
 class _InputLocator:
-    def __init__(self, elem: dict[str, str] | None, *, simulate_react_reset: bool = False, items: list[dict[str, str]] | None = None) -> None:
+    def __init__(self, elem: dict[str, Any] | None, *, simulate_react_reset: bool = False, items: list[dict[str, Any]] | None = None) -> None:
         self.items = items if items is not None else ([elem] if elem is not None else [])
         self.elem = self.items[0] if self.items else None
         self.simulate_react_reset = simulate_react_reset
@@ -373,14 +534,36 @@ class _InputLocator:
         return self.elem is not None
 
     def get_attribute(self, name: str) -> str:
-        return (self.elem or {}).get(name.lower(), "")
+        return str((self.elem or {}).get(name.lower(), ""))
 
     def input_value(self) -> str:
-        return (self.elem or {}).get("_value", "")
+        return str((self.elem or {}).get("_value", ""))
 
     def fill(self, val: str, timeout: int = 2000) -> None:
         if self.elem is not None:
             self.elem["_value"] = "" if self.simulate_react_reset else val
+
+    def check(self, timeout: int = 2000) -> None:
+        if self.elem is not None:
+            self.elem["_checked"] = True
+            if not self.elem.get("_value"):
+                self.elem["_value"] = "checked"
+
+    def click(self, timeout: int = 2000) -> None:
+        if self.elem is not None and self.elem.get("type", "").lower() in ("radio", "checkbox"):
+            self.check(timeout=timeout)
+
+    def is_checked(self) -> bool:
+        return bool((self.elem or {}).get("_checked", False))
+
+    def select_option(self, *, label: str | None = None, value: str | None = None, timeout: int = 2000) -> None:
+        if self.elem is None or self.elem.get("_tag") != "select":
+            raise ValueError("not a select")
+        for opt in self.elem.get("_options") or []:
+            if (label is not None and opt["text"] == label) or (value is not None and opt["value"] == value):
+                self.elem["_value"] = opt["value"] or opt["text"]
+                return
+        raise ValueError(f"option not found: label={label} value={value}")
 
     def set_input_files(self, path: str, timeout: int = 4000) -> None:
         if self.elem is not None:
@@ -388,8 +571,38 @@ class _InputLocator:
             self.elem["_value"] = f"C:\\fakepath\\{fname}"
             self.elem["_file_name"] = fname
 
-    def evaluate(self, script: str) -> str:
-        return (self.elem or {}).get("_file_name", "")
+    def evaluate(self, script: str):
+        if self.elem is None:
+            return ""
+        if "tagName" in script:
+            return self.elem.get("_tag", "input")
+        if "el.options" in script:
+            return [[o["value"], o["text"]] for o in (self.elem.get("_options") or [])]
+        return self.elem.get("_file_name", "")
+
+
+class _FieldsetLocator:
+    def __init__(self, groups: list[dict[str, Any]]) -> None:
+        self.groups = groups
+
+    def count(self) -> int:
+        return len(self.groups)
+
+    def nth(self, idx: int) -> "_FieldsetItem":
+        return _FieldsetItem(self.groups[idx])
+
+
+class _FieldsetItem:
+    def __init__(self, grp: dict[str, Any]) -> None:
+        self.grp = grp
+
+    def inner_text(self) -> str:
+        return " ".join(str(self.grp.get("_legend", "")).split())
+
+    def locator(self, sel: str):
+        if "radio" in sel:
+            return _InputLocator(None, items=list(self.grp.get("_radios") or []))
+        return _InputLocator(None)
 
 
 class _ButtonLocator:
@@ -474,12 +687,65 @@ class HtmlBackedPage:
         return "\n".join(self.dom.text_parts)
 
     def evaluate(self, script: str):
-        """Synthesize live DOM_INSPECT_JS output directly from the parsed real HTML served by MockATSServer."""
+        """Synthesize live DOM_INSPECT_JS and PORTAL_QA_EXTRACT_JS output directly from real MockATSServer HTML."""
+        if "pushQA" in script:
+            qa = [{"question": q, "answer": a, "kind": "dl"} for q, a in self.dom.dl_pairs]
+            links = [
+                {"text": b.get("_text", ""), "href": urllib.parse.urljoin(self.url, b.get("href", ""))}
+                for b in self.dom.buttons
+                if b.get("tag") == "a" and b.get("href")
+            ]
+            has_pwd = any(inp.get("type", "").lower() == "password" for inp in self.dom.inputs)
+            return {
+                "url": self.url,
+                "title": "",
+                "has_password_input": has_pwd,
+                "body_excerpt": "\n".join(self.dom.text_parts)[:1500],
+                "qa": qa,
+                "links": links,
+            }
         if "form_html_excerpt" in script:
             fields = []
+            radio_group_checked: dict[str, bool] = {}
+            for inp in self.dom.inputs:
+                if inp.get("type", "").lower() == "radio":
+                    nm = inp.get("name", "")
+                    radio_group_checked[nm] = radio_group_checked.get(nm, False) or bool(inp.get("_checked"))
+            seen_radios: set[str] = set()
             for inp in self.dom.inputs:
                 t = inp.get("type", "text").lower()
                 if t == "hidden":
+                    continue
+                if t == "radio":
+                    nm = inp.get("name", "")
+                    if nm in seen_radios:
+                        continue
+                    seen_radios.add(nm)
+                    legend = ""
+                    for fs in self.dom.fieldsets:
+                        if inp in (fs.get("_radios") or []):
+                            legend = " ".join(str(fs.get("_legend", "")).split())
+                            break
+                    lbl = legend or inp.get("_label", "") or nm
+                    req = ("required" in inp) or ("*" in lbl)
+                    is_empty = not radio_group_checked.get(nm, False)
+                    fields.append({
+                        "tag": "input", "role": "", "type": "radio", "name": nm, "id": inp.get("id", ""),
+                        "autocomplete": "", "placeholder": "", "data_automation_id": "", "label": lbl,
+                        "required": req, "visible": True, "disabled": False, "is_empty": is_empty,
+                        "value_length": 0 if is_empty else 3, "aria_invalid": False, "validation_message": "", "options": [],
+                    })
+                    continue
+                if t == "checkbox":
+                    lbl = inp.get("_label", "")
+                    req = ("required" in inp) or ("*" in lbl)
+                    is_empty = not bool(inp.get("_checked"))
+                    fields.append({
+                        "tag": "input", "role": "", "type": "checkbox", "name": inp.get("name", ""), "id": inp.get("id", ""),
+                        "autocomplete": "", "placeholder": "", "data_automation_id": "", "label": lbl,
+                        "required": req, "visible": True, "disabled": False, "is_empty": is_empty,
+                        "value_length": 0 if is_empty else 3, "aria_invalid": False, "validation_message": "", "options": [],
+                    })
                     continue
                 val = inp.get("_file_name") or inp.get("_value", "")
                 lbl = inp.get("_label", "")
@@ -502,6 +768,17 @@ class HtmlBackedPage:
                     "aria_invalid": False,
                     "validation_message": "",
                     "options": [],
+                })
+            for sel in self.dom.selects:
+                val = str(sel.get("_value") or "").strip()
+                lbl = sel.get("_label", "")
+                req = ("required" in sel) or ("*" in lbl)
+                fields.append({
+                    "tag": "select", "role": "", "type": "select", "name": sel.get("name", ""), "id": sel.get("id", ""),
+                    "autocomplete": "", "placeholder": "", "data_automation_id": "", "label": lbl,
+                    "required": req, "visible": True, "disabled": False, "is_empty": not bool(val),
+                    "value_length": len(val), "aria_invalid": False, "validation_message": "",
+                    "options": [o["text"] for o in (sel.get("_options") or [])],
                 })
             buttons = [
                 {
@@ -539,11 +816,14 @@ class HtmlBackedPage:
         p.write_bytes(b"\x89PNG\r\n\x1a\nMOCK_PROOF")
         self.screenshots_taken.append(str(p))
 
-    def _matches_input_selector(self, elem: dict[str, str], sel: str) -> bool:
-        if not sel.startswith("input"):
+    def _matches_input_selector(self, elem: dict[str, Any], sel: str) -> bool:
+        tag = elem.get("_tag", "input")
+        if sel.startswith("#"):
+            return elem.get("id", "") == sel[1:]
+        if not sel.startswith(tag):
             return False
         for attr, op, val in re.findall(r"\[([a-z0-9_-]+)(\^=|\*=|=)['\"]([^'\"]+)['\"](?:\s+i)?\]", sel, re.I):
-            actual = elem.get(attr.lower(), "").lower()
+            actual = str(elem.get(attr.lower(), "")).lower()
             target = val.lower()
             if op == "=" and actual != target:
                 return False
@@ -554,6 +834,17 @@ class HtmlBackedPage:
         return True
 
     def locator(self, sel: str):
+        if sel == "fieldset":
+            return _FieldsetLocator(self.dom.fieldsets)
+        if sel.startswith("label[for="):
+            m_for = re.search(r"for=['\"]([^'\"]+)['\"]", sel)
+            txt = self.dom._labels_by_for.get(m_for.group(1), "") if m_for else ""
+            if txt:
+                lbl_obj = types.SimpleNamespace(count=lambda: 1, inner_text=lambda: txt)
+                lbl_obj.first = lbl_obj
+                return lbl_obj
+            return _InputLocator(None)
+
         # Support iframe detection selectors (e.g. recaptcha)
         if "iframe[" in sel:
             matched = [
@@ -580,10 +871,11 @@ class HtmlBackedPage:
                 return _ButtonLocator(self, b)
             return _ButtonLocator(self, None)
 
-        # Support comma-separated input selectors (e.g. "input[name*='x' i], textarea[name*='x' i]")
+        # Support comma-separated input/select/#id selectors
         sub_sels = [s.strip() for s in sel.split(",") if s.strip()]
+        pool = list(self.dom.inputs) + list(self.dom.selects)
         matches = [
-            elem for elem in self.dom.inputs
+            elem for elem in pool
             if any(self._matches_input_selector(elem, sub) for sub in sub_sels)
         ]
         if matches:
@@ -592,7 +884,7 @@ class HtmlBackedPage:
         return _InputLocator(None)
 
     def get_by_label(self, pat: re.Pattern[str]):
-        for elem in self.dom.inputs:
+        for elem in list(self.dom.inputs) + list(self.dom.selects):
             if pat.search(elem.get("_label", "")):
                 return _InputLocator(elem)
         return _InputLocator(None)
@@ -1141,6 +1433,98 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
         self.assertFalse(rec["submitted"])
         self.assertFalse(rec["auto_submitted"])
 
+    def test_e2e_amazon_microsoft_import_feeds_multi_widget_auto_apply_with_gmail_otp_and_submits(self) -> None:
+        """
+        Full end-to-end chain against local MockATSServer:
+          1. Harvest previous application answers from mock Amazon Jobs (dashboard + detail page)
+             and mock Microsoft Careers Action Center profile — verifying password/SSN/DOB are REDACTED.
+          2. Merge imported verified answers into a fresh `candidate_profile.json`.
+          3. Run `ats_autofill.process_application_tab(..., auto_submit=True, company='Databricks')`
+             against `/multi-widget-otp/job/303` containing `<input>`, `<select>`, radio `<fieldset>`,
+             consent `<input type='checkbox'>`, and a post-submit 6-digit Gmail OTP screen.
+          4. Verify EVERY widget was filled via imported answers, `company='Databricks'` was sent to
+             Gmail OTP lookup, and final status is `SUBMITTED_CONFIRMED` with screenshots & DOM snapshots!
+        """
+        amz_cfg = {
+            "display_name": "Mock Amazon Jobs",
+            "start_urls": [f"{self.server.base_url}/mock-amazon/dashboard"],
+            "login_url_hints": ("/signin",),
+            "api_host_hints": (),
+            "app_link_re": re.compile(r"/mock-amazon/applications/", re.I),
+        }
+        ms_cfg = {
+            "display_name": "Mock Microsoft Careers",
+            "start_urls": [f"{self.server.base_url}/mock-microsoft/profile"],
+            "login_url_hints": ("/signin",),
+            "api_host_hints": (),
+            "app_link_re": re.compile(r"/mock-microsoft/applications/", re.I),
+        }
+
+        harvest_page = HtmlBackedPage()
+        with patch.object(pimp.time, "sleep", lambda _s: None):
+            amz_rep = pimp.harvest_portal_pages(harvest_page, "amazon", amz_cfg, interactive=False)
+            ms_rep = pimp.harvest_portal_pages(harvest_page, "microsoft", ms_cfg, interactive=False)
+
+        consolidated = pimp.consolidate_harvested_records([amz_rep, ms_rep])
+        # Password, SSN, and Date of Birth MUST be redacted (3 secrets across both mock portals)
+        self.assertGreaterEqual(consolidated["redacted_secret_fields_count"], 3)
+        raw_dump = json.dumps(consolidated)
+        for secret in ("DoNotStorePwd99!", "123-45-6789", "1999-04-20"):
+            self.assertNotIn(secret, raw_dump)
+
+        prof_file = self.tmp_path / "imported_profile.json"
+        prof_file.write_text(json.dumps({**self.profile, "candidate": self.cand}, indent=2), encoding="utf-8")
+        merge_out = pimp.merge_imported_into_profile(consolidated, profile_path=prof_file)
+        self.assertGreaterEqual(merge_out["canonical_fields_updated"], 7)
+
+        imported_profile = json.loads(prof_file.read_text(encoding="utf-8"))
+        gmail_calls: list[dict] = []
+
+        def fake_gmail(**kwargs):
+            gmail_calls.append(kwargs)
+            return {
+                "ok": True,
+                "code": "648291",
+                "masked_code": "64***1",
+                "sender": "no-reply@databricks.careers",
+                "subject": "Verification code for your Databricks application",
+                "backend": "gmail_plugin_cli",
+            }
+
+        apply_page = HtmlBackedPage()
+        fake_ctx = types.SimpleNamespace(pages=[apply_page])
+        shots_dir = self.tmp_path / "mw_shots"
+        snaps_dir = self.tmp_path / "mw_snaps"
+
+        with patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = af.process_application_tab(
+                apply_page,
+                fake_ctx,
+                f"{self.server.base_url}/multi-widget-otp/job/303",
+                f"{self.server.base_url}/multi-widget-otp/job/303",
+                imported_profile,
+                idx=1,
+                company="Databricks",
+                auto_submit=True,
+                use_gmail_otp=True,
+                screenshots_dir=shots_dir,
+                snapshots_dir=snaps_dir,
+                code_fetcher=fake_gmail,
+            )
+
+        self.assertEqual(rec["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec["submitted"])
+        self.assertTrue(rec["auto_submitted"])
+        self.assertTrue(rec["gmail_otp_used"])
+        self.assertEqual(rec["gmail_otp_masked"], "64***1")
+        self.assertEqual(len(gmail_calls), 1)
+        self.assertEqual(gmail_calls[0].get("company"), "Databricks")
+        for key in ("work_authorization", "visa_sponsorship_needed", "expected_ctc", "non_compete_agreement", "privacy_consent"):
+            self.assertIn(key, rec["verified_screening_fields"], f"Expected {key} filled from Amazon/Microsoft import")
+        self.assertTrue(rec["confirmation_url"].endswith("/multi-widget-otp/confirmation"))
+        self.assertTrue(pathlib.Path(rec["filled_screenshot"]).is_file())
+        self.assertTrue(pathlib.Path(rec["submitted_screenshot"]).is_file())
+
     # --- Optional Live Chrome / Playwright E2E Test (Personal PC) ---
 
     def test_live_chrome_browser_e2e_fill_and_manual_submit_confirmation(self) -> None:
@@ -1217,6 +1601,59 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
             emb_report = af.fill_page_safe(active_emb, self.cand)
             self.assertIn("first_name", emb_report["verified_fields"])
             self.assertTrue(emb_report["resume_verified"])
+
+            # 5. Live Amazon/Microsoft DOM Harvester + Multi-Widget (<select>/radio/checkbox) Auto-Apply + Gmail OTP in real Chrome
+            harv_page = context.new_page()
+            amz_live = pimp.harvest_portal_pages(
+                harv_page,
+                "amazon",
+                {
+                    "display_name": "Live Mock Amazon",
+                    "start_urls": [f"{self.server.base_url}/mock-amazon/dashboard"],
+                    "login_url_hints": ("/signin",),
+                    "api_host_hints": (),
+                    "app_link_re": re.compile(r"/mock-amazon/applications/", re.I),
+                },
+                interactive=False,
+            )
+            ms_live = pimp.harvest_portal_pages(
+                harv_page,
+                "microsoft",
+                {
+                    "display_name": "Live Mock Microsoft",
+                    "start_urls": [f"{self.server.base_url}/mock-microsoft/profile"],
+                    "login_url_hints": ("/signin",),
+                    "api_host_hints": (),
+                    "app_link_re": re.compile(r"/mock-microsoft/applications/", re.I),
+                },
+                interactive=False,
+            )
+            live_cons = pimp.consolidate_harvested_records([amz_live, ms_live])
+            live_prof_path = self.tmp_path / "live_imported_profile.json"
+            live_prof_path.write_text(json.dumps({**self.profile, "candidate": self.cand}), encoding="utf-8")
+            pimp.merge_imported_into_profile(live_cons, profile_path=live_prof_path)
+            live_imported = json.loads(live_prof_path.read_text(encoding="utf-8"))
+
+            mw_page = context.new_page()
+            _, mw_rec = af.process_application_tab(
+                mw_page,
+                context,
+                f"{self.server.base_url}/multi-widget-otp/job/303",
+                f"{self.server.base_url}/multi-widget-otp/job/303",
+                live_imported,
+                idx=3,
+                company="Databricks",
+                auto_submit=True,
+                use_gmail_otp=True,
+                screenshots_dir=shots_dir,
+                snapshots_dir=snaps_dir,
+                code_fetcher=lambda **kw: {"ok": True, "code": "648291", "masked_code": "64***1", "sender": "no-reply@databricks.careers", "backend": "mock"},
+            )
+            self.assertEqual(mw_rec["status"], "SUBMITTED_CONFIRMED")
+            self.assertTrue(mw_rec["gmail_otp_used"])
+            self.assertIn("work_authorization", mw_rec["verified_screening_fields"])
+            self.assertIn("visa_sponsorship_needed", mw_rec["verified_screening_fields"])
+            self.assertIn("privacy_consent", mw_rec["verified_screening_fields"])
 
             browser.close()
 

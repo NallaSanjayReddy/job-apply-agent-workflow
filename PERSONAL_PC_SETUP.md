@@ -19,7 +19,7 @@ Everything needed to run **`job-apply-agent-workflow`** (active Google Jobs Chro
 git clone https://github.com/NallaSanjayReddy/job-apply-agent-workflow.git
 cd job-apply-agent-workflow
 
-# Creates .venv, installs Playwright + Chromium, registers all 7 Antigravity skills + live MCP server,
+# Creates .venv, installs Playwright + Chromium, registers all 8 Antigravity skills + live MCP server,
 # runs all unit & mock-ATS E2E tests, and runs scripts/doctor.py:
 powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
 ```
@@ -48,8 +48,19 @@ The bootstrap creates three private local files from `.example` templates (all l
    .\.venv\Scripts\python.exe scripts\build_resume_docx.py
    ```
 2. Edit **`config/candidate_profile.json`** with your real name, email, phone, LinkedIn, GitHub, target skills/roles, excluded companies (your current employer), and `candidate.resume_docx_path`.
-3. *(Optional, for Naukri automation)* Edit **`config/naukri_preferences.md`**, open Chrome to `chrome://inspect/#remote-debugging` to enable remote debugging, and sign in to `https://www.naukri.com`.
-4. Confirm everything is green:
+3. **(Recommended for Auto-Apply) Import Your Verified Answers from Previous Amazon & Microsoft Applications:**
+   ```powershell
+   # Opens Amazon Jobs & Microsoft Careers in isolated Chrome — sign in directly (including MFA/CAPTCHA),
+   # then press ENTER to harvest work authorization, visa sponsorship, relocation, notice, CTC, EEO self-ID,
+   # work/education dates & custom Q&A (secrets/IDs are hard-redacted; saved only to git-ignored local JSON):
+   .\.venv\Scripts\python.exe scripts\import_portal_answers.py --portals amazon,microsoft --also-scan-gmail
+   ```
+4. **Verify Gmail OTP Backend** (official Antigravity Gmail plugin `gmail` CLI works zero-config, or copy `.env.example` → `.env.local` for IMAP App Password):
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\gmail_otp_reader.py --check-config
+   ```
+5. *(Optional, for Naukri automation)* Edit **`config/naukri_preferences.md`**, open Chrome to `chrome://inspect/#remote-debugging` to enable remote debugging, and sign in to `https://www.naukri.com`.
+6. Confirm everything is green:
    ```powershell
    .\.venv\Scripts\python.exe scripts\doctor.py --check-chrome
    ```
@@ -75,9 +86,11 @@ Before touching any real company career portal, verify Chrome launches, fills no
 
 # 2. Review data\matched\match_report.md and data\matched\packets\*.md
 
-# 3. Open top 5 HIGH-relevance company career pages in Chrome, click Apply, fill non-sensitive fields & upload resume
-#    (ALWAYS stops before Submit — review visa/CTC/notice/dates and click Submit manually!)
+# 3a. Default safe mode: fill non-sensitive fields & upload resume (stops before Submit):
 .\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode autofill --max-apply 5
+
+# 3b. Opt-in Verified Auto-Apply (+ Continuous Chrome DevTools Inspection + Gmail Verification Code + Submit):
+.\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode auto-apply --max-apply 5
 ```
 
 ### B. One-Shot Ad-Hoc Google Jobs Search + Autofill

@@ -2,11 +2,17 @@
 """
 Self-contained zero-dependency JSON-RPC stdio MCP server for job-apply-agent-workflow (Google Jobs + Direct Portals).
 
-Exposes 4 native MCP tools over stdio:
-  - discover_direct_jobs   : Discover live openings across Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Amazon
-  - score_job_relevance    : Run the 0-100 SDE Job Role Matcher on any job title/company/location/JD
-  - list_high_matches      : Read the latest HIGH-relevance shortlist from data/matched/high_relevance_jobs.json
-  - sanitize_job_posting   : Strip hidden Unicode & detect prompt-injection directives in untrusted JD text
+Exposes 10 native MCP tools over stdio:
+  - search_google_jobs              : Actively search Google Jobs via Chrome Playwright or SerpApi
+  - scrape_company_registry         : Scrape direct career portals across the 602-company registry
+  - discover_direct_jobs            : Discover live openings across Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Amazon
+  - score_job_relevance             : Run the 0-100 SDE Job Role Matcher on any job title/company/location/JD
+  - list_high_matches               : Read the latest HIGH-relevance shortlist from data/matched/high_relevance_jobs.json
+  - sanitize_job_posting            : Strip hidden Unicode & detect prompt-injection directives in untrusted JD text
+  - list_custom_scripts             : List project-local custom Chrome/misc scripts in scripts/custom/
+  - fetch_gmail_verification_code   : Read-only lookup of fresh ATS email verification/security codes from Gmail
+  - inspect_job_page_devtools       : Inspect live DOM/Shadow-DOM/iframes/JS/CDP state on any job portal URL
+  - import_portal_application_answers: Authenticated Amazon/Microsoft previous-application answer import into git-ignored profile
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ gjobs = _load("gjobs_mod", "google_jobs_search.py")
 ctask = _load("ctask_mod", "run_custom_task.py")
 gotp = _load("gotp_mod", "gmail_otp_reader.py")
 dtinsp = _load("dtinsp_mod", "devtools_inspector.py")
+pimp = _load("pimp_mod", "import_portal_answers.py")
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from scrapers import scrape_all_companies as reg_scraper
@@ -153,6 +160,23 @@ TOOLS = [
             "required": ["url"],
         },
     },
+    {
+        "name": "import_portal_application_answers",
+        "description": "Open Amazon Jobs and/or Microsoft Careers in visible isolated Chrome so the user can authenticate, then harvest verified previous application answers (redacting secrets/government IDs) into git-ignored config/candidate_profile.json.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "portals": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": ["amazon", "microsoft"]},
+                    "default": ["amazon", "microsoft"],
+                },
+                "max_applications": {"type": "integer", "default": 12},
+                "also_scan_gmail": {"type": "boolean", "default": False},
+                "dry_run": {"type": "boolean", "default": False},
+            },
+        },
+    },
 ]
 
 
@@ -229,6 +253,16 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return dtinsp.inspect_url_live(
             str(arguments.get("url", "")).strip(),
             headless=bool(arguments.get("headless", False)),
+        )
+
+    if name == "import_portal_application_answers":
+        portals = list(arguments.get("portals") or ["amazon", "microsoft"])
+        return pimp.run_import(
+            portals,
+            max_applications=int(arguments.get("max_applications", 12)),
+            also_scan_gmail=bool(arguments.get("also_scan_gmail", False)),
+            dry_run=bool(arguments.get("dry_run", False)),
+            interactive=False,
         )
 
     raise ValueError(f"Unknown tool: {name}")

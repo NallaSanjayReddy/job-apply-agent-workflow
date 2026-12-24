@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Stage 4: Self-Contained Application Prep Packets, Verified Queue Tracker, and Safe Autofill / Portal Opener
+Stage 4: Self-Contained Application Prep Packets, Verified Queue Tracker, and Safe Autofill / Verified Auto-Apply
 
 Safety Guardrails:
   - Default mode is --mode dry-run (prepares all artifacts without touching any browser).
-  - NEVER clicks final Submit automatically.
-  - Flags all sensitive fields (work authorization, sponsorship, salary/CTC, notice period,
-    criminal history, relocation, education & employment dates) for manual review.
-  - Uses our built-in scripts/ats_autofill.py for safe non-sensitive Playwright autofill
-    with DOM read-back verification and post-submit confirmation detection.
+  - Default --mode autofill fills non-sensitive fields only and NEVER clicks final Submit.
+  - Opt-in --mode auto-apply launches scripts/ats_autofill.py --auto-submit with continuous
+    Chrome DevTools DOM/JS inspection, verified screening answers (from candidate_profile.json /
+    imported Amazon & Microsoft history), and automatic Gmail OTP lookup — still hard-stopping
+    on CAPTCHAs, login walls, or unanswered REVIEW_REQUIRED questions.
 """
 
 from __future__ import annotations
@@ -214,6 +214,7 @@ def main() -> None:
         return
 
     autofill_urls: list[str] = []
+    autofill_jobs_meta: list[dict[str, str]] = []
     other_urls: list[str] = []
     packets_by_url: dict[str, pathlib.Path] = {}
     now = dt.datetime.now().isoformat(timespec="seconds")
@@ -223,11 +224,21 @@ def main() -> None:
         packets_by_url[j["apply_url"]] = pkt
         if j.get("ats_platform") in AUTOFILL_SUPPORTED_ATS:
             autofill_urls.append(j["apply_url"])
+            autofill_jobs_meta.append(
+                {
+                    "apply_url": j["apply_url"],
+                    "company": str(j.get("company") or ""),
+                    "title": str(j.get("title") or ""),
+                    "ats_platform": str(j.get("ats_platform") or ""),
+                }
+            )
         else:
             other_urls.append(j["apply_url"])
 
     args.autofill_urls_file.parent.mkdir(parents=True, exist_ok=True)
     args.autofill_urls_file.write_text("\n".join(autofill_urls) + ("\n" if autofill_urls else ""), encoding="utf-8")
+    autofill_jobs_json = args.autofill_urls_file.with_name("autofill_jobs.json")
+    autofill_jobs_json.write_text(json.dumps({"jobs": autofill_jobs_meta}, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[Stage 4] Wrote {len(autofill_urls)} direct ATS autofill URLs -> {args.autofill_urls_file}")
     print(f"[Stage 4] Generated {len(selected)} application prep packets -> {args.packets_dir}")
 
@@ -257,6 +268,8 @@ def main() -> None:
                 "--report-out", str(args.autofill_report),
                 "--max-tabs", str(args.max_apply),
             ]
+            if args.autofill_script.resolve() == ATS_AUTOFILL_SCRIPT.resolve():
+                af_cmd.extend(["--jobs-json", str(autofill_jobs_json)])
             if is_auto:
                 af_cmd.append("--auto-submit")
             res = subprocess.run(af_cmd, check=False)

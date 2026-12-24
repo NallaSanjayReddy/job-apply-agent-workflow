@@ -6,6 +6,13 @@
     "email": "alex.rivera@example.com",
     "phone": "+1-555-0100",
     "location": "Bengaluru, India",
+    "address": {
+      "street": "",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "postal_code": "",
+      "country": "India"
+    },
     "preferred_locations": [
       "Bengaluru",
       "Bangalore",
@@ -22,17 +29,28 @@
     "years_of_experience": 4.5,
     "current_title": "Senior Software Engineer",
     "current_company": "Current Employer Inc",
+    "work_experience": [
+      {
+        "company": "Current Employer Inc",
+        "title": "Senior Software Engineer",
+        "start_date": "",
+        "end_date": "Present",
+        "current": true
+      }
+    ],
     "education": {
       "degree": "Bachelor of Technology (B.Tech)",
       "major": "Computer Science / Information Technology",
       "university": "Your University",
       "cgpa": "8.5",
+      "start_date": "",
+      "end_date": "",
       "graduation_year": 2022
     },
     "certifications": []
   },
   "verified_application_answers": {
-    "note": "Replace REVIEW_REQUIRED with your truthful verified answers ONLY if you want --mode auto-apply / --auto-submit to fill screening questions automatically. Any field left as REVIEW_REQUIRED or blank is NEVER guessed and pauses before Submit.",
+    "note": "Populate via `python scripts/import_portal_answers.py --portals amazon,microsoft` (after authenticating in Chrome) or edit manually. Any field left as REVIEW_REQUIRED or blank is NEVER guessed and pauses before Submit.",
     "work_authorization": "REVIEW_REQUIRED",
     "visa_sponsorship_needed": "REVIEW_REQUIRED",
     "current_ctc": "REVIEW_REQUIRED",
@@ -41,10 +59,23 @@
     "willing_to_relocate": "REVIEW_REQUIRED",
     "work_mode_preference": "Hybrid",
     "heard_about_us": "Company Career Page",
-    "eeo_default": "Decline to self-identify"
+    "eeo_gender": "REVIEW_REQUIRED",
+    "eeo_race_ethnicity": "REVIEW_REQUIRED",
+    "eeo_veteran_status": "REVIEW_REQUIRED",
+    "eeo_disability_status": "REVIEW_REQUIRED",
+    "eeo_default": "Decline to self-identify",
+    "previously_employed_at_company": "REVIEW_REQUIRED",
+    "non_compete_agreement": "REVIEW_REQUIRED",
+    "government_official_disclosure": "REVIEW_REQUIRED",
+    "over_18_legally_eligible": "REVIEW_REQUIRED",
+    "background_check_consent": "REVIEW_REQUIRED",
+    "criminal_history_disclosure": "REVIEW_REQUIRED",
+    "privacy_consent": "REVIEW_REQUIRED"
   },
+  "custom_qa_bank": {},
+  "imported_applied_history": [],
   "sensitive_fields_manual_review_only": {
-    "note": "In default --mode autofill, these fields are NEVER filled automatically. In opt-in --mode auto-apply, only explicitly verified non-REVIEW_REQUIRED answers from verified_application_answers are used.",
+    "note": "In default --mode autofill, these fields are NEVER filled automatically. In opt-in --mode auto-apply, only explicitly verified non-REVIEW_REQUIRED answers from verified_application_answers or custom_qa_bank are used. Passwords, SSN/Aadhaar/PAN/Passport, bank details, and DOB are NEVER stored or auto-filled.",
     "work_authorization": "REVIEW_REQUIRED",
     "visa_sponsorship_needed": "REVIEW_REQUIRED",
     "current_ctc": "REVIEW_REQUIRED",

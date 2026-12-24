@@ -57,13 +57,21 @@ def _load_sibling(name: str, filename: str):
 _otp_mod = _load_sibling("gmail_otp_reader_mod", "gmail_otp_reader.py")
 _devtools_mod = _load_sibling("devtools_inspector_mod", "devtools_inspector.py")
 
-# Hard guard: NEVER fill these in default autofill mode (and NEVER touch password/criminal/ssn/dob even in auto-submit)
+# Hard guard: NEVER fill these in default autofill mode.
+# In opt-in --auto-submit mode, verified non-REVIEW_REQUIRED answers from candidate_profile.json
+# (including verified answers imported from your previous Amazon/Microsoft applications) ARE allowed,
+# EXCEPT strict secrets & government/financial IDs in NEVER_AUTO_FILL_RE which are NEVER auto-filled.
 SENSITIVE_FIELD_RE = re.compile(
     r"(visa|sponsor|authoriz|eligib|salary|ctc|compensation|pay\b|notice|criminal|felony|convict|"
     r"gender|sex\b|race|ethnic|hispanic|veteran|disabilit|eeo|pronoun|relocat|password|ssn|birth|dob|start.?date|end.?date)",
     re.I,
 )
-NEVER_AUTO_FILL_RE = re.compile(r"(password|passphrase|\bssn\b|social\s+security|criminal|felony|convict|date\s+of\s+birth|\bdob\b)", re.I)
+NEVER_AUTO_FILL_RE = re.compile(
+    r"(password|passphrase|\bssn\b|social\s+security|aadhaar|aadhar|\bpan\s*(?:card|number|no)\b|"
+    r"passport\s*(?:number|no|id)?|driver'?s?\s*licen[cs]e|bank\s*account|routing\s*number|"
+    r"credit\s*card|\bcvv\b|date\s+of\s+birth|\bdob\b)",
+    re.I,
+)
 
 # Confirmation & validation detection patterns
 CONFIRMATION_URL_RE = re.compile(
@@ -204,18 +212,39 @@ FIELD_SPECS: list[tuple[str, list[str], re.Pattern[str]]] = [
     ),
 ]
 
-# Opt-in verified screening question mappings (ONLY used when --auto-submit / --fill-verified-answers AND answer != REVIEW_REQUIRED)
+# Opt-in verified screening question mappings (ONLY used when --auto-submit AND answer != REVIEW_REQUIRED)
 SCREENING_LABEL_RULES: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"(sponsor|visa\s+sponsorship|require\s+sponsorship)", re.I), "visa_sponsorship_needed"),
-    (re.compile(r"(authorized\s+to\s+work|legally\s+authorized|work\s+authorization|eligible\s+to\s+work)", re.I), "work_authorization"),
-    (re.compile(r"(expected\s+(?:ctc|salary|compensation|pay)|desired\s+salary)", re.I), "expected_ctc"),
-    (re.compile(r"(current\s+(?:ctc|salary|compensation|pay))", re.I), "current_ctc"),
-    (re.compile(r"(notice\s+period|how\s+soon\s+can\s+you\s+start|availability\s+to\s+join)", re.I), "notice_period_days"),
-    (re.compile(r"(willing\s+to\s+relocate|open\s+to\s+relocat)", re.I), "willing_to_relocate"),
-    (re.compile(r"(years?\s+of\s+(?:total\s+|relevant\s+|professional\s+)?experience)", re.I), "years_of_experience"),
-    (re.compile(r"(how\s+did\s+you\s+hear|where\s+did\s+you\s+hear|source)", re.I), "heard_about_us"),
-    (re.compile(r"(work\s+mode|hybrid|remote\s+preference)", re.I), "work_mode_preference"),
-    (re.compile(r"(gender|race|ethnicity|veteran|disability|hispanic)", re.I), "eeo_default"),
+    (re.compile(r"(sponsor|visa\s+sponsorship|require\s+(?:visa\s+)?sponsorship|immigration\s+sponsorship)", re.I), "visa_sponsorship_needed"),
+    (re.compile(r"(authorized\s+to\s+work|legally\s+authorized|work\s+authorization|eligible\s+to\s+work|right\s+to\s+work)", re.I), "work_authorization"),
+    (re.compile(r"(expected\s+(?:ctc|salary|compensation|pay|base)|desired\s+(?:salary|compensation|pay))", re.I), "expected_ctc"),
+    (re.compile(r"(current\s+(?:ctc|salary|compensation|pay|base))", re.I), "current_ctc"),
+    (re.compile(r"(notice\s+period|how\s+soon\s+can\s+you\s+start|availability\s+to\s+join|days?\s+notice)", re.I), "notice_period_days"),
+    (re.compile(r"(willing\s+to\s+relocate|open\s+to\s+relocat|relocation\s+preference)", re.I), "willing_to_relocate"),
+    (re.compile(r"(years?\s+of\s+(?:total\s+|relevant\s+|professional\s+|software\s+)?experience)", re.I), "years_of_experience"),
+    (re.compile(r"(how\s+did\s+you\s+hear|where\s+did\s+you\s+hear|referral\s+source|application\s+source)", re.I), "heard_about_us"),
+    (re.compile(r"(work\s+mode|hybrid|remote\s+(?:work\s+)?preference)", re.I), "work_mode_preference"),
+    (re.compile(r"(\bgender\b|gender\s+identity|\bsex\b)", re.I), "eeo_gender"),
+    (re.compile(r"(\brace\b|\bethnicity\b|hispanic\s+or\s+latino)", re.I), "eeo_race_ethnicity"),
+    (re.compile(r"(veteran\s+status|protected\s+veteran)", re.I), "eeo_veteran_status"),
+    (re.compile(r"(disability\s+status|voluntary\s+self[- ]?identification\s+of\s+disability|have\s+a\s+disability)", re.I), "eeo_disability_status"),
+    (re.compile(r"(previously\s+(?:worked|employed)|former\s+employee|ever\s+been\s+employed)", re.I), "previously_employed_at_company"),
+    (re.compile(r"(non[- ]?compete|restrictive\s+covenant|non[- ]?solicitation)", re.I), "non_compete_agreement"),
+    (re.compile(r"(government\s+official|public\s+official|conflict\s+of\s+interest)", re.I), "government_official_disclosure"),
+    (re.compile(r"(at\s+least\s+18|over\s+(?:the\s+age\s+of\s+)?18|18\s+years\s+of\s+age|legal\s+working\s+age)", re.I), "over_18_legally_eligible"),
+    (re.compile(r"(background\s+check|pre[- ]?employment\s+screening)", re.I), "background_check_consent"),
+    (re.compile(r"(criminal\s+(?:history|conviction|record)|convicted\s+of\s+a\s+(?:felony|crime))", re.I), "criminal_history_disclosure"),
+    (re.compile(r"(privacy\s+(?:policy|notice|consent)|data\s+processing\s+consent|acknowledge\s+and\s+agree|terms\s+and\s+conditions)", re.I), "privacy_consent"),
+]
+
+SEND_CODE_BUTTON_SELECTORS = [
+    "button:has-text('Send Verification Code')",
+    "button:has-text('Send verification code')",
+    "button:has-text('Send Security Code')",
+    "button:has-text('Send Code')",
+    "button:has-text('Send code')",
+    "button:has-text('Email me a code')",
+    "button:has-text('Request Code')",
+    "button:has-text('Send OTP')",
 ]
 
 APPLY_BUTTON_SELECTORS = [
@@ -465,10 +494,17 @@ def _read_page_text_and_url(page: Any) -> tuple[str, str]:
     return cur_url, "\n".join(chunks)
 
 
+def _norm_question(text: str) -> str:
+    q = re.sub(r"[^a-z0-9\s]+", " ", (text or "").lower())
+    return re.sub(r"\s+", " ", q).strip()
+
+
 def resolve_verified_screening_answer(question_text: str, profile: dict[str, Any]) -> tuple[str, str] | None:
     """
-    Look up an explicitly user-verified screening answer from `profile['verified_application_answers']`
-    (or `candidate.years_of_experience` / `candidate.education`).
+    Look up an explicitly user-verified screening answer from:
+      1. `profile['verified_application_answers']` (including EEO fallbacks to `eeo_default`),
+      2. `profile['candidate']` (`years_of_experience`, `education`, `address`, `work_experience`),
+      3. `profile['custom_qa_bank']` (verified Q&A imported from previous Amazon/Microsoft applications).
     NEVER fabricates — returns None whenever the configured value is missing, blank, or 'REVIEW_REQUIRED'.
     """
     if not question_text or _is_never_auto_fill(question_text):
@@ -476,61 +512,307 @@ def resolve_verified_screening_answer(question_text: str, profile: dict[str, Any
     answers = profile.get("verified_application_answers") or {}
     cand = profile.get("candidate") or {}
     edu = cand.get("education") or {}
+    addr = cand.get("address") or {}
+    work_exp = cand.get("work_experience") or []
 
+    def _clean_val(raw: Any) -> str | None:
+        if raw is None:
+            return None
+        val = ("Yes" if raw else "No") if isinstance(raw, bool) else str(raw).strip()
+        if not val or val.upper() == "REVIEW_REQUIRED":
+            return None
+        return val
+
+    # 1. Canonical screening rules
     for pat, key in SCREENING_LABEL_RULES:
         if pat.search(question_text):
             raw = answers.get(key)
             if raw is None and key == "years_of_experience":
                 raw = cand.get("years_of_experience")
-            if raw is None:
-                return None
-            if isinstance(raw, bool):
-                val = "Yes" if raw else "No"
-            else:
-                val = str(raw).strip()
-            if not val or val.upper() == "REVIEW_REQUIRED":
-                return None
-            return key, val
+            val = _clean_val(raw)
+            if not val and key.startswith("eeo_"):
+                val = _clean_val(answers.get("eeo_default"))
+            if val:
+                return key, val
 
+    # 2. Structured education / address / work history dates
     ql = question_text.lower()
     if "university" in ql or "school" in ql or "college" in ql:
-        v = str(edu.get("university") or "").strip()
-        return ("education.university", v) if v and v.upper() != "REVIEW_REQUIRED" else None
+        v = _clean_val(edu.get("university"))
+        return ("education.university", v) if v else None
     if "degree" in ql:
-        v = str(edu.get("degree") or "").strip()
-        return ("education.degree", v) if v and v.upper() != "REVIEW_REQUIRED" else None
+        v = _clean_val(edu.get("degree"))
+        return ("education.degree", v) if v else None
     if "major" in ql or "discipline" in ql or "field of study" in ql:
-        v = str(edu.get("major") or "").strip()
-        return ("education.major", v) if v and v.upper() != "REVIEW_REQUIRED" else None
+        v = _clean_val(edu.get("major"))
+        return ("education.major", v) if v else None
     if "graduation" in ql and "year" in ql:
-        v = str(edu.get("graduation_year") or "").strip()
+        v = _clean_val(edu.get("graduation_year"))
         return ("education.graduation_year", v) if v else None
+    if any(k in ql for k in ("gpa", "cgpa")):
+        v = _clean_val(edu.get("cgpa"))
+        return ("education.cgpa", v) if v else None
+    if any(k in ql for k in ("postal code", "zip code", "pincode", "pin code")):
+        v = _clean_val(addr.get("postal_code"))
+        return ("address.postal_code", v) if v else None
+    if re.search(r"\b(?:state|province)\b", ql):
+        v = _clean_val(addr.get("state"))
+        return ("address.state", v) if v else None
+    if re.search(r"\bcountry\b", ql) and "authorization" not in ql:
+        v = _clean_val(addr.get("country"))
+        return ("address.country", v) if v else None
+    if ("start date" in ql or "from date" in ql) and work_exp:
+        v = _clean_val(work_exp[0].get("start_date"))
+        return ("work_experience.start_date", v) if v else None
+
+    # 3. Verified `custom_qa_bank` (imported from Amazon/Microsoft previous applications)
+    bank = profile.get("custom_qa_bank") or {}
+    if bank:
+        nq = _norm_question(question_text)
+        if nq in bank:
+            entry = bank[nq]
+            raw_a = entry.get("answer") if isinstance(entry, dict) else entry
+            v = _clean_val(raw_a)
+            if v:
+                return f"custom_qa:{nq[:36]}", v
+        q_tokens = {w for w in nq.split() if len(w) > 2}
+        if len(q_tokens) >= 3:
+            best_score = 0.0
+            best_hit: tuple[str, str] | None = None
+            for bk, entry in bank.items():
+                b_tokens = {w for w in _norm_question(bk).split() if len(w) > 2}
+                if not b_tokens:
+                    continue
+                overlap = len(q_tokens & b_tokens) / max(len(q_tokens), len(b_tokens))
+                if overlap >= 0.85 and overlap > best_score:
+                    raw_a = entry.get("answer") if isinstance(entry, dict) else entry
+                    v = _clean_val(raw_a)
+                    if v:
+                        best_score = overlap
+                        best_hit = (f"custom_qa:{bk[:36]}", v)
+            if best_hit:
+                return best_hit
     return None
 
 
-def fill_verified_screening_fields(page: Any, profile: dict[str, Any]) -> dict[str, Any]:
+def _select_matching_option(select_loc: Any, ans_val: str) -> bool:
+    """Select the best matching option in a native `<select>` (exact, case-insensitive, prefix, or Decline)."""
+    sel_fn = getattr(select_loc, "select_option", None)
+    if not callable(sel_fn):
+        return False
+    ans_l = ans_val.strip().lower()
+    for kw in ({"label": ans_val}, {"value": ans_val}):
+        try:
+            sel_fn(**kw, timeout=2000)
+            return True
+        except Exception:
+            pass
+    opts: list[tuple[str, str]] = []
+    eval_fn = getattr(select_loc, "evaluate", None)
+    if callable(eval_fn):
+        try:
+            raw_opts = eval_fn("el => Array.from(el.options || []).map(o => [o.value || '', (o.textContent || '').trim()])")
+            if isinstance(raw_opts, list):
+                opts = [(str(v), str(t)) for v, t in raw_opts if str(t).strip()]
+        except Exception:
+            pass
+    for opt_val, opt_txt in opts:
+        tl = opt_txt.lower()
+        vl = opt_val.lower()
+        if tl == ans_l or vl == ans_l or tl.startswith(ans_l) or ans_l in tl:
+            try:
+                sel_fn(value=opt_val, timeout=2000)
+                return True
+            except Exception:
+                try:
+                    sel_fn(label=opt_txt, timeout=2000)
+                    return True
+                except Exception:
+                    continue
+        if "decline" in ans_l and any(k in tl for k in ("decline", "prefer not", "do not wish", "choose not")):
+            try:
+                sel_fn(label=opt_txt, timeout=2000)
+                return True
+            except Exception:
+                continue
+    return False
+
+
+def _fill_aria_combobox(target: Any, combo_loc: Any, ans_val: str) -> bool:
+    """Fill a React-Select / ARIA `[role='combobox']` dropdown and click the matching `[role='option']`."""
+    try:
+        combo_loc.click(timeout=2000)
+        time.sleep(0.3)
+        ans_l = ans_val.strip().lower()
+        opt_group = target.locator("[role='option']")
+        cnt = opt_group.count()
+        for i in range(min(cnt, 40)):
+            opt = opt_group.nth(i)
+            try:
+                txt = (opt.inner_text() or "").strip()
+                tl = txt.lower()
+                if tl == ans_l or tl.startswith(ans_l) or ans_l in tl or (
+                    "decline" in ans_l and any(k in tl for k in ("decline", "prefer not", "do not wish"))
+                ):
+                    opt.click(timeout=2000)
+                    return True
+            except Exception:
+                continue
+        try:
+            combo_loc.fill(ans_val, timeout=1500)
+            press_fn = getattr(combo_loc, "press", None)
+            if callable(press_fn):
+                press_fn("Enter")
+                return True
+        except Exception:
+            pass
+    except Exception:
+        pass
+    return False
+
+
+def _check_matching_radio(target: Any, question_re: re.Pattern[str], ans_val: str) -> bool:
+    """Find a radio group matching `question_re` and check the radio whose label/value matches `ans_val`."""
+    ans_l = ans_val.strip().lower()
+    for group_sel in ("fieldset", "[role='radiogroup']"):
+        try:
+            groups = target.locator(group_sel)
+            gcnt = groups.count()
+            for gi in range(min(gcnt, 30)):
+                grp = groups.nth(gi)
+                gtxt = (grp.inner_text() or "").strip()
+                if not question_re.search(gtxt):
+                    continue
+                radios = grp.locator("input[type='radio']")
+                rcnt = radios.count()
+                for ri in range(min(rcnt, 12)):
+                    rad = radios.nth(ri)
+                    rval = str(rad.get_attribute("value") or "").strip().lower()
+                    raria = str(rad.get_attribute("aria-label") or "").strip().lower()
+                    rlbl = ""
+                    rid = str(rad.get_attribute("id") or "").strip()
+                    if rid:
+                        try:
+                            l_el = target.locator(f"label[for='{rid}']").first
+                            if l_el.count() > 0:
+                                rlbl = (l_el.inner_text() or "").strip().lower()
+                        except Exception:
+                            pass
+                    cand_txts = [t for t in (rlbl, raria, rval) if t]
+                    if any(t == ans_l or t.startswith(ans_l) or ans_l in t for t in cand_txts):
+                        check_fn = getattr(rad, "check", None)
+                        if callable(check_fn):
+                            check_fn(timeout=2000)
+                        else:
+                            rad.click(timeout=2000)
+                        is_chk = getattr(rad, "is_checked", None)
+                        return bool(is_chk()) if callable(is_chk) else True
+        except Exception:
+            continue
+    return False
+
+
+def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: dict[str, Any] | None = None) -> dict[str, Any]:
     """
-    Opt-in screening question filler (used only in `--auto-submit` / `--fill-verified-answers`).
-    Fills ONLY fields with explicit, non-REVIEW_REQUIRED verified answers in candidate_profile.json.
-    Supports text inputs, textareas, native `<select>`, and ARIA comboboxes (`react-select`).
+    Opt-in multi-widget screening question filler (used only in `--auto-submit` / `--mode auto-apply`).
+    Fills ONLY fields with explicit, non-REVIEW_REQUIRED verified answers from `verified_application_answers`
+    or `custom_qa_bank` (e.g. imported via `scripts/import_portal_answers.py`).
+    Supports:
+      - Text / number / date `<input>` & `<textarea>` (with DOM read-back verification)
+      - Native `<select>` dropdowns
+      - ARIA `[role="combobox"]` / `react-select` dropdowns
+      - Radio button groups (`<fieldset>` / `[role="radiogroup"]`)
+      - Consent / privacy checkboxes (ONLY when explicitly verified `"Yes"`)
     """
     filled_keys: list[str] = []
     verified_keys: list[str] = []
     targets = _iter_targets(page)
 
+    def _record(k: str, verified: bool) -> None:
+        if k not in filled_keys:
+            filled_keys.append(k)
+        if verified and k not in verified_keys:
+            verified_keys.append(k)
+
+    # Pass A: Drive directly from live DevTools-discovered empty fields (covers custom_qa_bank + exact labels!)
+    for fld in (state or {}).get("fields") or []:
+        if not fld.get("is_empty") or fld.get("disabled") or fld.get("is_otp_field"):
+            continue
+        lbl = str(fld.get("label") or fld.get("name") or fld.get("id") or "").strip()
+        if not lbl or _is_never_auto_fill(lbl):
+            continue
+        resolved = resolve_verified_screening_answer(lbl, profile)
+        if not resolved:
+            continue
+        ans_key, ans_val = resolved
+        f_idx = int(fld.get("frame_index") or 0)
+        target = targets[f_idx] if 0 <= f_idx < len(targets) else targets[0]
+        tag = str(fld.get("tag") or "").lower()
+        ftype = str(fld.get("type") or "").lower()
+        role = str(fld.get("role") or "").lower()
+        fid = str(fld.get("id") or "").strip()
+        fname = str(fld.get("name") or "").strip()
+
+        loc = None
+        if fid and fid.lower() != "false":
+            loc = target.locator(f"#{fid}").first
+        elif fname:
+            loc = target.locator(f"{tag or 'input'}[name='{fname}']").first
+        else:
+            get_by_label = getattr(target, "get_by_label", None)
+            if callable(get_by_label):
+                try:
+                    loc = get_by_label(re.compile(re.escape(lbl[:60]), re.I)).first
+                except Exception:
+                    loc = None
+        if loc is None:
+            continue
+        try:
+            if loc.count() <= 0:
+                continue
+            if tag == "select":
+                if _select_matching_option(loc, ans_val):
+                    _record(ans_key, True)
+            elif role == "combobox":
+                if _fill_aria_combobox(target, loc, ans_val):
+                    _record(ans_key, True)
+            elif ftype == "checkbox":
+                if ans_val.lower() in ("yes", "true", "checked"):
+                    chk_fn = getattr(loc, "check", None)
+                    if callable(chk_fn):
+                        chk_fn(timeout=2000)
+                    else:
+                        loc.click(timeout=2000)
+                    is_chk = getattr(loc, "is_checked", None)
+                    _record(ans_key, bool(is_chk()) if callable(is_chk) else True)
+            elif ftype == "radio":
+                if _check_matching_radio(target, re.compile(re.escape(lbl[:40]), re.I), ans_val):
+                    _record(ans_key, True)
+            else:
+                outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
+                if outcome in ("filled_verified", "filled_unverified"):
+                    _record(ans_key, is_ver)
+        except Exception:
+            continue
+
+    # Pass B: Canonical label & attribute sweep (works even when DevTools JS `evaluate` isn't available)
     for pat, key in SCREENING_LABEL_RULES:
+        if key in verified_keys:
+            continue
         resolved = resolve_verified_screening_answer(key.replace("_", " "), profile)
         if not resolved:
             continue
         ans_key, ans_val = resolved
         for target in targets:
-            # 1. Try semantic label match (`get_by_label`)
+            # 1. Semantic label match (`get_by_label`)
             get_by_label = getattr(target, "get_by_label", None)
             if callable(get_by_label):
                 try:
                     loc = get_by_label(pat).first
                     if loc.count() > 0 and loc.is_visible():
                         tag_name = ""
+                        ftype = str(loc.get_attribute("type") or "").lower()
+                        frole = str(loc.get_attribute("role") or "").lower()
                         eval_fn = getattr(loc, "evaluate", None)
                         if callable(eval_fn):
                             try:
@@ -538,35 +820,59 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any]) -> dict[s
                             except Exception:
                                 tag_name = ""
                         if tag_name == "select":
-                            sel_fn = getattr(loc, "select_option", None)
-                            if callable(sel_fn):
-                                try:
-                                    sel_fn(label=ans_val, timeout=2000)
-                                except Exception:
-                                    sel_fn(value=ans_val, timeout=2000)
-                                filled_keys.append(ans_key)
-                                verified_keys.append(ans_key)
+                            if _select_matching_option(loc, ans_val):
+                                _record(ans_key, True)
+                                break
+                        elif frole == "combobox":
+                            if _fill_aria_combobox(target, loc, ans_val):
+                                _record(ans_key, True)
+                                break
+                        elif ftype == "checkbox":
+                            if ans_val.lower() in ("yes", "true", "checked"):
+                                chk_fn = getattr(loc, "check", None)
+                                (chk_fn(timeout=2000) if callable(chk_fn) else loc.click(timeout=2000))
+                                is_chk = getattr(loc, "is_checked", None)
+                                _record(ans_key, bool(is_chk()) if callable(is_chk) else True)
                                 break
                         else:
                             outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
                             if outcome in ("filled_verified", "filled_unverified"):
-                                filled_keys.append(ans_key)
-                                if is_ver:
-                                    verified_keys.append(ans_key)
+                                _record(ans_key, is_ver)
                                 break
                 except Exception:
                     pass
 
-            # 2. Try attribute name match for inputs (`input[name*='expected_ctc' i]`, etc.)
-            for attr_hint in (key, key.replace("_needed", ""), key.replace("_days", "")):
+            # 2. Radio button group match
+            if _check_matching_radio(target, pat, ans_val):
+                _record(ans_key, True)
+                break
+
+            # 3. Attribute name match (`input[name*='expected_ctc' i]`, `select[name*='...']`, etc.)
+            for attr_hint in (key, key.replace("_needed", ""), key.replace("_days", ""), key.replace("eeo_", "")):
+                if len(attr_hint) < 3:
+                    continue
+                try:
+                    sloc = target.locator(f"select[name*='{attr_hint}' i], select[id*='{attr_hint}' i]").first
+                    if sloc.count() > 0 and sloc.is_visible() and _select_matching_option(sloc, ans_val):
+                        _record(ans_key, True)
+                        break
+                except Exception:
+                    pass
                 try:
                     loc = target.locator(f"input[name*='{attr_hint}' i], textarea[name*='{attr_hint}' i]").first
-                    outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
-                    if outcome in ("filled_verified", "filled_unverified"):
-                        filled_keys.append(ans_key)
-                        if is_ver:
-                            verified_keys.append(ans_key)
-                        break
+                    ftype = str(loc.get_attribute("type") or "").lower() if loc.count() > 0 else ""
+                    if ftype == "checkbox":
+                        if ans_val.lower() in ("yes", "true", "checked") and loc.is_visible():
+                            chk_fn = getattr(loc, "check", None)
+                            (chk_fn(timeout=2000) if callable(chk_fn) else loc.click(timeout=2000))
+                            is_chk = getattr(loc, "is_checked", None)
+                            _record(ans_key, bool(is_chk()) if callable(is_chk) else True)
+                            break
+                    elif ftype != "radio":
+                        outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
+                        if outcome in ("filled_verified", "filled_unverified"):
+                            _record(ans_key, is_ver)
+                            break
                 except Exception:
                     continue
             if ans_key in filled_keys:
@@ -701,9 +1007,12 @@ def handle_email_verification_code(
     fill_res = fill_otp_code(page, code)
     clicked_btn = ""
     if fill_res["filled"] and fill_res["verified"] and auto_click_verify:
-        did_click, clicked_btn = click_action_button(page, VERIFY_CODE_BUTTON_SELECTORS + SUBMIT_BUTTON_SELECTORS)
-        if did_click:
-            time.sleep(2.0)
+        time.sleep(0.8)
+        already = detect_submission_status(page)
+        if not already["submitted"]:
+            did_click, clicked_btn = click_action_button(page, VERIFY_CODE_BUTTON_SELECTORS + SUBMIT_BUTTON_SELECTORS)
+            if did_click:
+                time.sleep(2.0)
 
     return {
         "ok": bool(fill_res["filled"] and fill_res["verified"]),
@@ -995,6 +1304,27 @@ def _has_otp_prompt(page: Any, state: dict[str, Any]) -> bool:
     return False
 
 
+def _infer_company_hint(url: str, explicit_company: str = "") -> str:
+    if (explicit_company or "").strip():
+        return explicit_company.strip()
+    parsed = urllib.parse.urlparse(url or "")
+    host = (parsed.netloc or "").lower()
+    segs = [s for s in (parsed.path or "").split("/") if s]
+    if any(k in host for k in ("greenhouse.io", "lever.co", "ashbyhq.com", "smartrecruiters.com")) and segs:
+        return segs[0]
+    if "myworkdayjobs.com" in host:
+        return host.split(".")[0]
+    if "amazon.jobs" in host:
+        return "Amazon"
+    if "microsoft.com" in host:
+        return "Microsoft"
+    host_only = host.split(":")[0]
+    if host_only in ("localhost", "127.0.0.1") or re.fullmatch(r"[\d.]+", host_only):
+        return ""
+    parts = [p for p in host_only.split(".") if p not in ("www", "jobs", "careers", "apply", "boards", "com", "io", "co", "in", "org")]
+    return parts[0] if parts else ""
+
+
 def process_application_tab(
     page: Any,
     ctx: Any,
@@ -1003,6 +1333,7 @@ def process_application_tab(
     profile: dict[str, Any],
     *,
     idx: int = 1,
+    company: str = "",
     auto_submit: bool = False,
     use_gmail_otp: bool = True,
     max_steps: int = 6,
@@ -1016,9 +1347,11 @@ def process_application_tab(
     """
     cand = profile.get("candidate", {})
     ats_hint = _infer_ats_hint(orig_url)
+    company_hint = _infer_company_hint(orig_url, company)
     rec: dict[str, Any] = {
         "original_url": orig_url,
         "normalized_url": norm_url,
+        "company": company_hint,
         "clicked_apply": False,
         "status": "NO_FORM_DETECTED",
         "filled_fields": [],
@@ -1057,6 +1390,7 @@ def process_application_tab(
             monitor = _devtools_mod.DevToolsMonitor(active_page, ctx)
 
         steps_limit = max(1, max_steps) if auto_submit else 1
+        sent_pre_code_once = False
         for step in range(1, steps_limit + 1):
             rec["steps_executed"] = step
 
@@ -1072,9 +1406,12 @@ def process_application_tab(
                 rec["resume_filename"] = core_rep.get("resume_filename") or rec["resume_filename"]
             rec["captcha_detected"] = bool(rec["captcha_detected"] or core_rep.get("captcha_detected"))
 
-            # 2. In opt-in auto-apply mode, also fill explicitly user-verified screening answers (never REVIEW_REQUIRED!)
+            # 2. Live Chrome DevTools + DOM/JS inspection (initial pass so screening filler sees real DOM widgets)
+            pre_state = _devtools_mod.inspect_page_state(active_page, monitor)
+
+            # 3. In opt-in auto-apply mode, fill explicitly user-verified screening answers (never REVIEW_REQUIRED!)
             if auto_submit:
-                scr = fill_verified_screening_fields(active_page, profile)
+                scr = fill_verified_screening_fields(active_page, profile, state=pre_state)
                 for k in scr.get("verified_screening") or []:
                     if k not in rec["verified_screening_fields"]:
                         rec["verified_screening_fields"].append(k)
@@ -1082,9 +1419,10 @@ def process_application_tab(
                         rec["verified_fields"].append(k)
                     if k not in rec["filled_fields"]:
                         rec["filled_fields"].append(k)
+                state = _devtools_mod.inspect_page_state(active_page, monitor) if scr.get("filled_screening") else pre_state
+            else:
+                state = pre_state
 
-            # 3. Live Chrome DevTools + DOM/JS inspection & snapshot
-            state = _devtools_mod.inspect_page_state(active_page, monitor)
             rec["devtools"] = state.get("devtools") or {}
             rec["unanswered_required"] = state.get("unanswered_required") or []
             if snapshots_dir is not None:
@@ -1117,10 +1455,37 @@ def process_application_tab(
                 rec["confirmation_evidence"] = "Portal login wall detected — sign in once in Chrome to persist session."
                 break
 
-            # 6. Pre-submit or active Email Verification / OTP code step (e.g. Workday / Greenhouse)
+            # 6a. Pre-submit "Send Verification Code" trigger (e.g. email-OTP verification step before Submit)
+            if auto_submit and use_gmail_otp and not sent_pre_code_once:
+                send_ts = time.time()
+                did_send, send_lbl = click_action_button(active_page, SEND_CODE_BUTTON_SELECTORS)
+                if did_send:
+                    sent_pre_code_once = True
+                    print(f"[ats_autofill]   Triggered '{send_lbl}' — polling Gmail for fresh code...", flush=True)
+                    time.sleep(2.5)
+                    otp_out = handle_email_verification_code(
+                        active_page,
+                        company=company_hint,
+                        ats_hint=ats_hint,
+                        since_epoch=send_ts,
+                        timeout_s=otp_timeout_s,
+                        auto_click_verify=True,
+                        code_fetcher=code_fetcher,
+                    )
+                    if otp_out["ok"]:
+                        rec["gmail_otp_used"] = True
+                        rec["gmail_otp_masked"] = otp_out["masked_code"]
+                        rec["gmail_otp_sender"] = otp_out.get("sender", "")
+                        continue
+                    rec["status"] = "OTP_REQUIRED"
+                    rec["confirmation_evidence"] = otp_out.get("reason", "Gmail verification code required.")
+                    break
+
+            # 6b. Active Email Verification / OTP code step already visible on page
             if use_gmail_otp and _has_otp_prompt(active_page, state):
                 otp_out = handle_email_verification_code(
                     active_page,
+                    company=company_hint,
                     ats_hint=ats_hint,
                     since_epoch=time.time() - 300.0,
                     timeout_s=otp_timeout_s,
@@ -1206,9 +1571,10 @@ def process_application_tab(
                 break
 
             if use_gmail_otp and _has_otp_prompt(active_page, post_state):
-                print(f"[ats_autofill]   Email verification code prompt detected after Submit — polling Gmail...", flush=True)
+                print(f"[ats_autofill]   Email verification code prompt detected after Submit — polling Gmail for {company_hint or ats_hint}...", flush=True)
                 otp_out = handle_email_verification_code(
                     active_page,
+                    company=company_hint,
                     ats_hint=ats_hint,
                     since_epoch=submit_trigger_ts,
                     timeout_s=otp_timeout_s,
@@ -1348,6 +1714,7 @@ def run_autofill(
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
     snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
     code_fetcher: Callable[..., dict[str, Any]] | None = None,
+    company_by_url: dict[str, str] | None = None,
 ) -> int:
     profile = load_profile(profile_path)
     cand = profile.get("candidate", {})
@@ -1422,6 +1789,7 @@ def run_autofill(
                     norm_url,
                     profile,
                     idx=idx,
+                    company=(company_by_url or {}).get(orig_url, ""),
                     auto_submit=auto_submit,
                     use_gmail_otp=use_gmail_otp,
                     max_steps=max_steps,
@@ -1480,6 +1848,7 @@ def run_autofill(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Playwright ATS autofill & opt-in verified auto-apply with DevTools inspection & Gmail OTP.")
     parser.add_argument("--urls-file", type=pathlib.Path, default=DEFAULT_URLS)
+    parser.add_argument("--jobs-json", type=pathlib.Path, default=None, help="Optional JSON queue with {apply_url, company, title} for accurate Gmail OTP matching.")
     parser.add_argument("--url", action="append", default=[], help="Specific direct ATS URL(s) to process.")
     parser.add_argument("--profile", type=pathlib.Path, default=DEFAULT_PROFILE)
     parser.add_argument("--report-out", type=pathlib.Path, default=DEFAULT_REPORT)
@@ -1495,6 +1864,20 @@ def main() -> None:
     args = parser.parse_args()
 
     urls = list(args.url)
+    company_by_url: dict[str, str] = {}
+    if args.jobs_json and args.jobs_json.is_file():
+        try:
+            qdata = json.loads(args.jobs_json.read_text(encoding="utf-8"))
+            qrows = qdata if isinstance(qdata, list) else (qdata.get("jobs") or [])
+            for item in qrows:
+                u = str(item.get("apply_url") or "").strip()
+                if u:
+                    if not args.url:
+                        urls.append(u)
+                    if item.get("company"):
+                        company_by_url[u] = str(item["company"]).strip()
+        except Exception:
+            pass
     if not urls and args.urls_file.exists():
         urls = [line.strip() for line in args.urls_file.read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -1512,6 +1895,7 @@ def main() -> None:
             report_out=args.report_out,
             screenshots_dir=args.screenshots_dir,
             snapshots_dir=args.snapshots_dir,
+            company_by_url=company_by_url,
         )
     )
 

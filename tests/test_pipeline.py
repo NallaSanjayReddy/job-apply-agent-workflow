@@ -39,6 +39,7 @@ su = load_module("su", SCRIPTS / "setup.py")
 ct = load_module("ct", SCRIPTS / "run_custom_task.py")
 gotp = load_module("gotp", SCRIPTS / "gmail_otp_reader.py")
 dtinsp = load_module("dtinsp", SCRIPTS / "devtools_inspector.py")
+pimp = load_module("pimp", SCRIPTS / "import_portal_answers.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -255,6 +256,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertIn("list_custom_scripts", tool_names)
             self.assertIn("fetch_gmail_verification_code", tool_names)
             self.assertIn("inspect_job_page_devtools", tool_names)
+            self.assertIn("import_portal_application_answers", tool_names)
 
             scored = json.loads(r_call["result"]["content"][0]["text"])
             self.assertEqual(scored["tier"], "HIGH")
@@ -1047,6 +1049,190 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(len(snap["console_errors"]), 1)
         self.assertEqual(snap["failed_requests"][0]["status"], 422)
         self.assertEqual(snap["submit_post_2xx"][0]["status"], 201)
+
+    def test_portal_answer_importer_redacts_secrets_maps_amazon_microsoft_and_safely_merges(self) -> None:
+        # 1. Secret & government-ID redaction checks
+        self.assertTrue(pimp.is_forbidden_secret_field("Social Security Number (SSN)"))
+        self.assertTrue(pimp.is_forbidden_secret_field("Aadhaar Number"))
+        self.assertTrue(pimp.is_forbidden_secret_field("Account Password"))
+        self.assertTrue(pimp.is_forbidden_secret_field("Date of Birth"))
+        self.assertTrue(pimp.contains_forbidden_secret_value("123-45-6789"))
+        self.assertTrue(pimp.contains_forbidden_secret_value("ABCDE1234F"))
+        self.assertTrue(pimp.contains_forbidden_secret_value("1234 5678 9012"))
+        self.assertFalse(pimp.contains_forbidden_secret_value("+91-9876543210"))
+        self.assertFalse(pimp.contains_forbidden_secret_value("38 LPA"))
+
+        # 2. Extract structured Q&A, dates & history from mock Amazon & Microsoft authenticated API JSON
+        amazon_api_json = {
+            "candidateProfile": {
+                "address": {"city": "Bengaluru", "state": "Karnataka", "postalCode": "560103", "country": "India"},
+                "password": "SuperSecretPassword123!",
+                "ssn": "123-45-6789",
+                "workHistory": [
+                    {"companyName": "Acme Systems", "jobTitle": "Senior Java Engineer", "startDate": "2022-06", "endDate": "Present", "isCurrent": True}
+                ],
+                "education": [
+                    {"university": "NIT Warangal", "degree": "B.Tech", "major": "Computer Science", "startDate": "2018-08", "endDate": "2022-05", "graduationYear": "2022", "cgpa": "8.9"}
+                ],
+            },
+            "applications": [
+                {
+                    "jobId": "AMZ-2849101",
+                    "jobTitle": "SDE II - Distributed Systems",
+                    "applicationStatus": "Submitted",
+                    "submittedDate": "2026-10-12",
+                    "screeningQuestions": [
+                        {"questionText": "Are you legally authorized to work in India?", "answerText": "Yes, I am authorized to work in India"},
+                        {"questionText": "Will you now or in the future require visa sponsorship?", "answerText": "No, I will not require sponsorship"},
+                        {"questionText": "What is your expected CTC?", "answerText": "38 LPA"},
+                        {"questionText": "What is your notice period in days?", "answerText": "30"},
+                        {"questionText": "Are you willing to relocate?", "answerText": "Yes"},
+                        {"questionText": "Date of Birth", "answerText": "1999-01-15"},
+                        {"questionText": "Have you signed a non-compete agreement?", "answerText": "No"},
+                        {"questionText": "Are you comfortable participating in an on-call rotation for tier-1 services?", "answerText": "Yes"},
+                    ],
+                }
+            ],
+        }
+        ms_api_json = {
+            "applications": [
+                {
+                    "requisitionId": "MS-1782041",
+                    "title": "Senior Software Engineer - Azure",
+                    "status": "Under Review",
+                    "appliedDate": "2026-11-02",
+                    "answers": [
+                        {"prompt": "Veteran Status", "response": "I do not wish to answer"},
+                        {"prompt": "Gender Identity", "response": "Prefer not to disclose"},
+                        {"prompt": "Do you acknowledge and agree to the Privacy Policy?", "response": True},
+                        {"prompt": "PAN Card Number", "response": "ABCDE1234F"},
+                    ],
+                }
+            ]
+        }
+
+        def _tap_one(portal: str, payload: dict) -> dict:
+            qa, work, edu, addr, apps, red = [], [], [], {}, [], [0]
+            pimp.extract_structured_from_api_json(
+                payload, portal=portal, qa_out=qa, work_out=work, edu_out=edu, addr_out=addr, apps_out=apps, redacted_counter=red
+            )
+            return {
+                "portal": portal,
+                "visited_urls": [f"https://{portal}.example/dashboard"],
+                "api_endpoints_tapped": 1,
+                "qa_pairs": qa,
+                "work_experience": work,
+                "education": edu,
+                "address": addr,
+                "applications": apps,
+                "redacted_secret_fields_count": red[0],
+            }
+
+        consolidated = pimp.consolidate_harvested_records([
+            _tap_one("amazon", amazon_api_json),
+            _tap_one("microsoft", ms_api_json),
+        ])
+
+        ca = consolidated["canonical_answers"]
+        self.assertEqual(ca["work_authorization"], "Yes")
+        self.assertEqual(ca["visa_sponsorship_needed"], "No")
+        self.assertEqual(ca["expected_ctc"], "38 LPA")
+        self.assertEqual(ca["notice_period_days"], "30")
+        self.assertEqual(ca["willing_to_relocate"], "Yes")
+        self.assertEqual(ca["non_compete_agreement"], "No")
+        self.assertEqual(ca["eeo_veteran_status"], "Decline to self-identify")
+        self.assertEqual(ca["eeo_gender"], "Decline to self-identify")
+        self.assertEqual(ca["privacy_consent"], "Yes")
+        self.assertGreaterEqual(consolidated["redacted_secret_fields_count"], 4)
+        # Ensure zero secrets survived anywhere in consolidated JSON
+        serialized = json.dumps(consolidated)
+        for secret in ("SuperSecretPassword123!", "123-45-6789", "ABCDE1234F", "1999-01-15"):
+            self.assertNotIn(secret, serialized)
+
+        # 3. Safe merge with backup + non-destructive preservation + dry-run check
+        with tempfile.TemporaryDirectory() as tmp:
+            prof_p = pathlib.Path(tmp) / "candidate_profile.json"
+            seed = json.loads((ROOT / "config" / "candidate_profile.example.json").read_text(encoding="utf-8"))
+            seed["verified_application_answers"]["current_ctc"] = "28 LPA"
+            prof_p.write_text(json.dumps(seed, indent=2), encoding="utf-8")
+
+            dry_res = pimp.merge_imported_into_profile(consolidated, profile_path=prof_p, dry_run=True)
+            self.assertTrue(dry_res["dry_run"])
+            self.assertGreaterEqual(dry_res["canonical_fields_updated"], 8)
+            # Profile must be unchanged after dry-run
+            self.assertEqual(json.loads(prof_p.read_text(encoding="utf-8"))["verified_application_answers"]["expected_ctc"], "REVIEW_REQUIRED")
+
+            live_res = pimp.merge_imported_into_profile(consolidated, profile_path=prof_p, dry_run=False)
+            self.assertTrue(pathlib.Path(live_res["backup_path"]).is_file())
+            merged = json.loads(prof_p.read_text(encoding="utf-8"))
+            self.assertEqual(merged["verified_application_answers"]["work_authorization"], "Yes")
+            self.assertEqual(merged["verified_application_answers"]["visa_sponsorship_needed"], "No")
+            self.assertEqual(merged["verified_application_answers"]["expected_ctc"], "38 LPA")
+            # Existing non-placeholder current_ctc preserved
+            self.assertEqual(merged["verified_application_answers"]["current_ctc"], "28 LPA")
+            self.assertEqual(merged["candidate"]["address"]["postal_code"], "560103")
+            self.assertEqual(merged["candidate"]["work_experience"][0]["start_date"], "2022-06")
+            self.assertEqual(len(merged["imported_applied_history"]), 2)
+
+            # 4. Resolver uses canonical + imported custom_qa_bank and still blocks secrets
+            self.assertEqual(
+                af.resolve_verified_screening_answer("Are you comfortable participating in an on-call rotation for tier-1 services?", merged)[1],
+                "Yes",
+            )
+            self.assertEqual(
+                af.resolve_verified_screening_answer("Disability Status", merged)[1],
+                "Decline to self-identify",
+            )
+            self.assertIsNone(af.resolve_verified_screening_answer("Social Security Number", merged))
+            self.assertIsNone(af.resolve_verified_screening_answer("Account Password", merged))
+
+    def test_gmail_amazon_microsoft_otp_and_confirmation_email_parser(self) -> None:
+        self.assertEqual(
+            gotp.extract_verification_code(
+                "Amazon Jobs - One-time verification code",
+                "Use this verification code to sign in to Amazon Jobs: 739104",
+                "no-reply@amazon.jobs",
+                company="Amazon",
+            ),
+            "739104",
+        )
+        self.assertEqual(
+            gotp.extract_verification_code(
+                "Microsoft Careers Email Verification Code",
+                "Your confirmation code is: 518290",
+                "donotreply@careers.microsoft.com",
+                company="Microsoft",
+            ),
+            "518290",
+        )
+        parsed = gotp.parse_application_confirmation_messages(
+            [
+                {
+                    "sender": "Amazon Jobs <no-reply@amazon.jobs>",
+                    "subject": "Thank you for applying for Software Development Engineer II at Amazon",
+                    "date": "Mon, 12 Oct 2026 10:00:00 +0000",
+                    "body": "We received your application for Job ID: 2849101.",
+                },
+                {
+                    "sender": "Microsoft Careers <noreply@careers.microsoft.com>",
+                    "subject": "Application received for Senior Backend Engineer",
+                    "date": "Tue, 03 Nov 2026 11:00:00 +0000",
+                    "body": "Requisition ID: MS-1782041. Thank you for applying to Microsoft.",
+                },
+                {
+                    "sender": "promo@shop.example",
+                    "subject": "50% off laptops",
+                    "date": "Wed, 04 Nov 2026 12:00:00 +0000",
+                    "body": "Shop now",
+                },
+            ],
+            companies=("amazon", "microsoft"),
+        )
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["company"], "Amazon")
+        self.assertEqual(parsed[0]["job_id"], "2849101")
+        self.assertEqual(parsed[1]["company"], "Microsoft")
+        self.assertEqual(parsed[1]["job_id"], "MS-1782041")
 
 
 if __name__ == "__main__":

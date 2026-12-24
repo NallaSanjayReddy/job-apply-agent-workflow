@@ -49,9 +49,10 @@ TAG_RE = re.compile(r"<[^>]+>")
 WS_RE = re.compile(r"\s+")
 
 ATS_EMAIL_HINTS = (
-    "greenhouse", "workday", "myworkday", "lever", "ashby", "smartrecruiters",
+    "greenhouse", "greenhouse-mail", "workday", "myworkday", "lever", "ashby", "smartrecruiters",
     "icims", "oraclecloud", "rippling", "workable", "bamboohr", "eightfold",
-    "successfactors", "taleo", "jobvite", "recruitee", "career", "recruit",
+    "successfactors", "taleo", "jobvite", "recruitee", "amazon", "amazon.jobs",
+    "microsoft", "careers.microsoft", "career", "recruit",
     "talent", "application", "security code", "verification code",
     "confirmation code", "confirm your email", "verify your email", "one-time",
     "passcode", "otp",
@@ -487,11 +488,11 @@ def fetch_latest_code_gmail_cli(
     exe = shutil.which(cli_bin)
     if not exe:
         return None
-    query = "(verification OR security OR confirmation OR passcode OR otp OR greenhouse OR workday) newer_than:1d"
+    query = "(verification OR security OR confirmation OR passcode OR \"one-time\" OR otp OR greenhouse OR workday OR amazon OR microsoft) newer_than:1d"
     if company and len(company.strip()) >= 3:
         safe_comp = re.sub(r"[^A-Za-z0-9 ]+", "", company).strip()
         if safe_comp:
-            query = f"({safe_comp} OR verification OR security OR confirmation OR otp) newer_than:1d"
+            query = f"({safe_comp} OR verification OR security OR confirmation OR passcode OR otp) newer_than:1d"
 
     res = subprocess.run(
         [exe, "readonly", "read", query, "--max", str(max_scan)],
@@ -635,6 +636,118 @@ def wait_for_verification_code(
         "reason": last_err or f"Timed out after {timeout_s}s waiting for a fresh verification code in Gmail.",
         "backend": cfg["backend"],
     }
+
+
+APP_CONFIRMATION_SUBJECT_RE = re.compile(
+    r"(thank\s+you\s+for\s+applying|application\s+(?:received|submitted|confirmation)|"
+    r"we\s+received\s+your\s+application|your\s+application\s+(?:to|for|at))",
+    re.I,
+)
+JOB_ID_IN_EMAIL_RE = re.compile(r"(?:job\s*id|requisition\s*id|req\s*#?|id)\s*[:#-]?\s*([A-Z0-9-]{4,18})", re.I)
+
+
+def parse_application_confirmation_messages(
+    messages: list[dict[str, Any]],
+    companies: tuple[str, ...] = ("amazon", "microsoft"),
+) -> list[dict[str, Any]]:
+    """Extract normalized past-application records from Gmail confirmation emails."""
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    comp_lows = [c.strip().lower() for c in companies if c.strip()]
+
+    for msg in messages:
+        subj = str(msg.get("subject") or "")
+        sender = str(msg.get("sender") or "")
+        body = _strip_html(str(msg.get("body") or ""))
+        hay = f"{subj}\n{sender}\n{body[:1500]}"
+        hay_l = hay.lower()
+
+        matched_comp = next((c for c in comp_lows if c in hay_l), "")
+        if comp_lows and not matched_comp:
+            continue
+        if not (APP_CONFIRMATION_SUBJECT_RE.search(subj) or APP_CONFIRMATION_SUBJECT_RE.search(body[:800])):
+            continue
+
+        m_jid = JOB_ID_IN_EMAIL_RE.search(hay)
+        job_id = m_jid.group(1).strip() if m_jid else ""
+        # Infer role title from subject ("Thank you for applying for Software Engineer at ...")
+        title = subj.strip()
+        m_title = re.search(r"(?:applying\s+(?:for|to)|application\s+for)\s+(.+?)(?:\s+at\s+|\s*\(|\s*-\s*|$)", subj, re.I)
+        if m_title and len(m_title.group(1).strip()) >= 4:
+            title = m_title.group(1).strip()
+
+        comp_label = matched_comp.title() if matched_comp else sender.split("<")[0].strip()[:40]
+        dedupe_key = (comp_label.lower(), (job_id or title).lower())
+        if dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
+        out.append(
+            {
+                "portal": "gmail",
+                "company": comp_label,
+                "job_id": job_id,
+                "title": title[:140],
+                "status": "APPLIED_CONFIRMED_IN_GMAIL",
+                "applied_at": str(msg.get("date") or ""),
+            }
+        )
+    return out
+
+
+def fetch_application_confirmation_emails(
+    *,
+    companies: tuple[str, ...] = ("amazon", "microsoft"),
+    max_scan: int = 25,
+) -> list[dict[str, Any]]:
+    """Read-only Gmail scan for past application confirmation receipts (used for deduplication & audit)."""
+    load_local_env()
+    cfg = get_gmail_config_status()
+    if not cfg["configured"]:
+        return []
+
+    messages: list[dict[str, Any]] = []
+    if cfg["backend"] == "gmail_plugin_cli":
+        exe = shutil.which("gmail")
+        if exe:
+            comp_q = " OR ".join(re.sub(r"[^A-Za-z0-9]+", "", c) for c in companies if c.strip()) or "careers"
+            query = f"({comp_q}) (\"thank you for applying\" OR \"application received\" OR \"application submitted\")"
+            res = subprocess.run(
+                [exe, "readonly", "read", query, "--max", str(max_scan)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+                check=False,
+            )
+            if res.returncode == 0:
+                messages = parse_gmail_cli_read_output(res.stdout)
+    elif os.environ.get("GMAIL_EMAIL") and os.environ.get("GMAIL_APP_PASSWORD"):
+        conn = imaplib.IMAP4_SSL("imap.gmail.com", 993)
+        try:
+            conn.login(os.environ["GMAIL_EMAIL"].strip(), os.environ["GMAIL_APP_PASSWORD"].replace(" ", ""))
+            conn.select("INBOX", readonly=True)
+            typ, data = conn.search(None, "ALL")
+            if typ == "OK" and data and data[0]:
+                for mid in reversed(data[0].split()[-max_scan:]):
+                    ftyp, fdata = conn.fetch(mid, "(BODY.PEEK[])")
+                    if ftyp == "OK" and fdata and isinstance(fdata[0], tuple):
+                        m = email.message_from_bytes(fdata[0][1])
+                        messages.append(
+                            {
+                                "sender": _decode_mime_header(m.get("From") or ""),
+                                "subject": _decode_mime_header(m.get("Subject") or ""),
+                                "date": m.get("Date") or "",
+                                "body": _extract_email_body(m),
+                            }
+                        )
+        finally:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+
+    return parse_application_confirmation_messages(messages, companies=companies)
 
 
 def main() -> None:
