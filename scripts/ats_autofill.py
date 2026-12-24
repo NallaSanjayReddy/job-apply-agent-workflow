@@ -56,6 +56,7 @@ def _load_sibling(name: str, filename: str):
 
 _otp_mod = _load_sibling("gmail_otp_reader_mod", "gmail_otp_reader.py")
 _devtools_mod = _load_sibling("devtools_inspector_mod", "devtools_inspector.py")
+_wd_mod = _load_sibling("dom_widget_driver_mod", "dom_widget_driver.py")
 
 # Hard guard: NEVER fill these in default autofill mode.
 # In opt-in --auto-submit mode, verified non-REVIEW_REQUIRED answers from candidate_profile.json
@@ -1204,18 +1205,24 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
             if wkind == "native_select" or tag == "select":
                 if _select_matching_option(loc, ans_val):
                     _record(ans_key, True)
+            elif wkind == "multi_select_dropbox":
+                if _wd_mod.interact_widget(target, loc, "multi_select_dropbox", ans_val, scorer=_option_match_score).get("ok"):
+                    _record(ans_key, True)
             elif wkind == "location_autocomplete":
                 if _fill_aria_combobox(target, loc, ans_val, is_location=True):
                     _record(ans_key, True)
-            elif wkind in ("react_select", "combobox") or role == "combobox":
-                if _fill_aria_combobox(target, loc, ans_val, is_location=False):
+            elif wkind in ("react_select", "combobox", "custom_dropbox") or role == "combobox":
+                if _wd_mod.select_custom_dropbox(target, loc, ans_val, is_location=False, scorer=_option_match_score).get("ok"):
                     _record(ans_key, True)
-            elif ftype == "checkbox":
+            elif wkind in ("checkbox", "toggle_switch") or ftype == "checkbox":
                 if ans_val.lower() in ("yes", "true", "checked"):
-                    if _force_check_checkbox(target, loc):
+                    if _wd_mod.set_checkbox_or_switch(target, loc, ans_val, widget_kind=wkind).get("ok") or _force_check_checkbox(target, loc):
                         _record(ans_key, True)
-            elif ftype == "radio":
-                if _check_matching_radio(target, re.compile(re.escape(lbl[:40]), re.I), ans_val):
+            elif wkind in ("radio_group", "radio", "segmented_button_group") or ftype == "radio":
+                if _check_matching_radio(target, re.compile(re.escape(lbl[:40]), re.I), ans_val) or _wd_mod.select_radio_option(target, loc, ans_val, scorer=_option_match_score).get("ok"):
+                    _record(ans_key, True)
+            elif wkind in ("contenteditable", "range_slider", "date_picker", "number_box"):
+                if _wd_mod.interact_widget(target, loc, wkind, ans_val, scorer=_option_match_score).get("ok"):
                     _record(ans_key, True)
             else:
                 outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)

@@ -43,6 +43,8 @@ gotp = load_module("gotp", SCRIPTS / "gmail_otp_reader.py")
 dtinsp = load_module("dtinsp", SCRIPTS / "devtools_inspector.py")
 pimp = load_module("pimp", SCRIPTS / "import_portal_answers.py")
 livecdp = load_module("livecdp", SCRIPTS / "live_devtools_agent.py")
+wd = load_module("wd", SCRIPTS / "dom_widget_driver.py")
+gvs = load_module("gvs", SCRIPTS / "generate_validated_script.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -271,6 +273,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "live_chrome_batch_act",
                 "live_chrome_eval_js",
                 "live_chrome_auto_apply",
+                "generate_validated_apply_script",
                 "record_application_result",
             ):
                 self.assertIn(live_tool, tool_names)
@@ -849,6 +852,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
     def test_bundled_agents_skills_plugin_parity_and_setup_installer(self) -> None:
         expected_skills = {
             "agentic-interactive-apply",
+            "dom-react-script-generator",
             "job-apply-workflow",
             "chrome-devtools-auto-apply",
             "agent-script-builder",
@@ -931,7 +935,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             by_name = {c["check"]: c for c in checks}
             self.assertEqual(by_name["python_version"]["status"], "PASS")
             self.assertEqual(by_name["bundled_skills_parity"]["status"], "PASS")
-            self.assertIn("9 skills synced", by_name["bundled_skills_parity"]["detail"])
+            self.assertIn("10 skills synced", by_name["bundled_skills_parity"]["detail"])
         self.assertTrue((ROOT / "bootstrap.ps1").is_file())
         self.assertTrue((ROOT / "bootstrap.sh").is_file())
         self.assertTrue((ROOT / "PERSONAL_PC_SETUP.md").is_file())
@@ -1529,6 +1533,210 @@ class TestSdeJobWorkflow(unittest.TestCase):
             masked = af.mask_userid(uid)
             self.assertTrue(masked.startswith("sa***@gmail.com"))
             self.assertNotIn("UltraSecretTestPassword!99", masked)
+
+    def test_universal_dom_widget_driver_all_components_and_validated_script_generator(self) -> None:
+        """Verify dom_widget_driver handles ALL DOM components and generate_validated_script produces audited PII-free scripts."""
+        # 1. Universal DOM component tests via stateful fake locators covering every widget_kind
+        class _FakeWidgetLoc:
+            def __init__(self, tag: str = "input", *, multiple: bool = False, options: list[tuple[str, str]] | None = None, checked: bool = False) -> None:
+                self.tag = tag
+                self.multiple = multiple
+                self.options = options or []
+                self.checked = checked
+                self.val = ""
+                self.text_content = ""
+                self.uploaded = ""
+                self.selected: list[str] = []
+                self.first = self
+
+            def count(self) -> int:
+                return 1
+
+            def get_attribute(self, k: str) -> str:
+                return ""
+
+            def fill(self, v: str, timeout: int = 2500) -> None:
+                self.val = v
+
+            def input_value(self) -> str:
+                return self.val
+
+            def is_checked(self) -> bool:
+                return self.checked
+
+            def check(self, force: bool = True, timeout: int = 2000) -> None:
+                self.checked = True
+
+            def uncheck(self, force: bool = True, timeout: int = 2000) -> None:
+                self.checked = False
+
+            def click(self, force: bool = True, timeout: int = 2000) -> None:
+                self.checked = not self.checked
+
+            def select_option(self, label=None, value=None, timeout: int = 2000) -> None:
+                if isinstance(value, list):
+                    self.selected = list(value)
+                elif value is not None:
+                    self.selected = [str(value)]
+                elif label is not None:
+                    self.selected = [str(label)]
+
+            def set_input_files(self, path: str, timeout: int = 4000) -> None:
+                self.uploaded = path
+                self.val = pathlib.Path(path).name
+
+            def evaluate(self, js: str, arg=None):
+                if "el.multiple" in js:
+                    return self.multiple
+                if "el.tagName.toLowerCase()" in js:
+                    return self.tag
+                if "el.options" in js:
+                    return [[v, t] for v, t in self.options]
+                if "el.textContent = val" in js:
+                    self.text_content = str(arg)
+                    return self.text_content
+                if "aria-valuenow" in js:
+                    self.val = str(arg)
+                    return self.val
+                if "aria-checked" in js and arg is None:
+                    return self.checked
+                if "aria-checked" in js and arg is not None:
+                    self.checked = bool(arg)
+                    return self.checked
+                if "radiogroup" in js and arg is None:
+                    return [{"idx": 0, "text": "Yes", "value": "Yes"}, {"idx": 1, "text": "No", "value": "No"}]
+                if "chosenIdx" in js:
+                    self.val = "No" if arg == 1 else "Yes"
+                    return True
+                if "el.files" in js:
+                    return pathlib.Path(self.uploaded).name if self.uploaded else ""
+                if "HTMLInputElement.prototype" in js and arg is not None:
+                    self.val = str(arg)
+                    return self.val
+                return self.val
+
+        class _FakeOption:
+            def __init__(self, text: str, parent_picked: list[str]) -> None:
+                self._text = text
+                self._picked = parent_picked
+
+            def is_visible(self) -> bool:
+                return True
+
+            def inner_text(self) -> str:
+                return self._text
+
+            def click(self, force: bool = True, timeout: int = 2500) -> None:
+                self._picked.append(self._text)
+
+        class _FakeTarget:
+            def __init__(self, opts: list[str]) -> None:
+                self._opts = opts
+                self.picked: list[str] = []
+
+            def locator(self, sel: str):
+                items = [_FakeOption(t, self.picked) for t in self._opts]
+                grp = type("_G", (), {"count": lambda s: len(items), "nth": lambda s, i: items[i], "first": items[0] if items else None})()
+                return grp
+
+        tgt = _FakeTarget(["Female", "Male", "Asian (Not Hispanic or Latino)", "Hyderabad, Telangana, India", "Java", "Spring Boot"])
+        # text_box, textarea, number_box, date_picker, contenteditable, range_slider
+        self.assertTrue(wd.interact_widget(tgt, _FakeWidgetLoc(), "text_box", "Alex Rivera")["ok"])
+        self.assertTrue(wd.interact_widget(tgt, _FakeWidgetLoc("textarea"), "textarea", "Distributed systems lead")["ok"])
+        num_loc = _FakeWidgetLoc()
+        self.assertTrue(wd.interact_widget(tgt, num_loc, "number_box", "5 years")["ok"])
+        self.assertEqual(num_loc.val, "5")
+        self.assertTrue(wd.interact_widget(tgt, _FakeWidgetLoc(), "date_picker", "2022-06")["ok"])
+        ce_loc = _FakeWidgetLoc("div")
+        self.assertTrue(wd.interact_widget(tgt, ce_loc, "contenteditable", "Summary paragraph")["ok"])
+        self.assertEqual(ce_loc.text_content, "Summary paragraph")
+        sl_loc = _FakeWidgetLoc()
+        self.assertTrue(wd.interact_widget(tgt, sl_loc, "range_slider", "8")["ok"])
+        self.assertEqual(sl_loc.val, "8")
+        # native_select single + multi_select_dropbox
+        sel_loc = _FakeWidgetLoc("select", options=[("", "-- Select --"), ("Yes", "Yes"), ("No", "No")])
+        self.assertTrue(wd.interact_widget(tgt, sel_loc, "native_select", "Yes")["ok"])
+        self.assertEqual(sel_loc.selected, ["Yes"])
+        msel_loc = _FakeWidgetLoc("select", multiple=True, options=[("java", "Java"), ("kafka", "Kafka"), ("go", "Go")])
+        self.assertTrue(wd.interact_widget(tgt, msel_loc, "multi_select_dropbox", "Java, Kafka")["ok"])
+        self.assertEqual(msel_loc.selected, ["java", "kafka"])
+        # custom_dropbox / react_select (Male != Female!), location_autocomplete, multi custom dropbox
+        r_gender = wd.interact_widget(tgt, _FakeWidgetLoc("button"), "custom_dropbox", "Male", scorer=af._option_match_score)
+        self.assertTrue(r_gender["ok"])
+        self.assertEqual(r_gender["readback"], "Male")
+        r_loc = wd.interact_widget(tgt, _FakeWidgetLoc("input"), "location_autocomplete", "Hyderabad, India", scorer=af._option_match_score)
+        self.assertTrue(r_loc["ok"])
+        self.assertIn("Hyderabad", r_loc["readback"])
+        # checkbox (check & uncheck), toggle_switch, radio_group, file_upload
+        chk_loc = _FakeWidgetLoc("input", checked=False)
+        self.assertTrue(wd.interact_widget(tgt, chk_loc, "checkbox", "Yes")["ok"])
+        self.assertTrue(chk_loc.checked)
+        self.assertTrue(wd.interact_widget(tgt, chk_loc, "checkbox", "No")["ok"])
+        self.assertFalse(chk_loc.checked)
+        sw_loc = _FakeWidgetLoc("button", checked=False)
+        self.assertTrue(wd.interact_widget(tgt, sw_loc, "toggle_switch", "Yes")["ok"])
+        self.assertTrue(sw_loc.checked)
+        rad_loc = _FakeWidgetLoc("input")
+        r_rad = wd.interact_widget(tgt, rad_loc, "radio_group", "No", scorer=af._option_match_score)
+        self.assertTrue(r_rad["ok"])
+        self.assertEqual(r_rad["readback"], "No")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_resume = pathlib.Path(tmp) / "Alex_Resume.docx"
+            fake_resume.write_bytes(b"PK\x03\x04")
+            self.assertTrue(wd.interact_widget(tgt, _FakeWidgetLoc("input"), "file_upload", str(fake_resume))["ok"])
+
+            # 2. Validation-driven script generator: inspect a full React/Shadow-DOM state snapshot -> generate -> audit -> verify ZERO PII!
+            rich_state = {
+                "url": "https://careers.acmecloud.com/jobs/sde-2",
+                "title": "Apply - AcmeCloud",
+                "frameworks": ["react", "react_select", "mui", "shadow_dom"],
+                "widget_summary": {"text_box": 2, "custom_dropbox": 2, "checkbox": 1, "toggle_switch": 1, "radio_group": 1, "date_picker": 1, "file_upload": 1},
+                "wizard_progress": "Step 1 of 3",
+                "login_wall_detected": False,
+                "email_gate_detected": False,
+                "autofill_resume_buttons": [],
+                "next_step_buttons": [{"text": "Save and Continue"}],
+                "otp_prompt_detected": False,
+                "fields": [
+                    {"ag_idx": 0, "stable_selector": "#first_name", "widget_kind": "text_box", "label": "First Name *", "required": True, "react_components": ["ControlledInput"], "constraints": {"required": True}},
+                    {"ag_idx": 1, "stable_selector": "#legal_name", "widget_kind": "text_box", "label": "Legal Name *", "required": True, "react_components": ["TextField"], "constraints": {"required": True}},
+                    {"ag_idx": 2, "stable_selector": "button[data-testid='gender-select']", "widget_kind": "custom_dropbox", "label": "Gender *", "required": True, "react_components": ["MuiSelect"], "options": ["Male", "Female"]},
+                    {"ag_idx": 3, "stable_selector": "#race", "widget_kind": "react_select", "label": "Please identify your race *", "required": True, "react_components": ["ReactSelect"], "in_shadow_dom": True},
+                    {"ag_idx": 4, "stable_selector": "input[name='visa_sponsor']", "widget_kind": "radio_group", "name": "visa_sponsor", "label": "Will you require visa sponsorship? *", "required": True, "options": ["Yes", "No"]},
+                    {"ag_idx": 5, "stable_selector": "#ack_box", "widget_kind": "checkbox", "label": "I acknowledge and agree to the Privacy Policy *", "required": True},
+                    {"ag_idx": 6, "stable_selector": "button[role='switch']", "widget_kind": "toggle_switch", "label": "Are you willing to relocate?", "required": False},
+                    {"ag_idx": 7, "stable_selector": "#start_date", "widget_kind": "date_picker", "label": "Work Start Date", "required": False},
+                    {"ag_idx": 8, "stable_selector": "#resume", "widget_kind": "file_upload", "label": "Resume *", "required": True, "constraints": {"accept": ".docx,.pdf"}},
+                    # Secrets & passwords MUST be excluded from generated field plan!
+                    {"ag_idx": 9, "stable_selector": "#pwd", "widget_kind": "password", "type": "password", "label": "Password", "required": True},
+                    {"ag_idx": 10, "stable_selector": "#ssn", "widget_kind": "text_box", "label": "Social Security Number", "required": False},
+                ],
+            }
+            fake_repo = pathlib.Path(tmp) / "repo"
+            fake_custom = fake_repo / "scripts" / "custom"
+            gen = gvs.generate_validated_script(
+                rich_state,
+                name="acme_react_apply",
+                company="AcmeCloud",
+                profile_path=ROOT / "config" / "candidate_profile.example.json",
+                custom_dir=fake_custom,
+                repo_root=fake_repo,
+            )
+            self.assertTrue(gen["ok"], f"Generated script failed audit: {gen}")
+            self.assertTrue(gen["audit"]["ok"])
+            self.assertEqual(gen["total_widgets"], 9)  # Password & SSN strictly excluded!
+            src = pathlib.Path(gen["script_path"]).read_text(encoding="utf-8")
+            self.assertIn("VALIDATED_FIELD_PLAN", src)
+            self.assertIn("dom_widget_driver.py", src)
+            self.assertIn("custom_dropbox", src)
+            self.assertIn("toggle_switch", src)
+            self.assertIn("radio_group", src)
+            self.assertIn("date_picker", src)
+            # Zero hardcoded PII from candidate_profile.example.json!
+            self.assertNotIn(self.profile["candidate"]["email"], src)
+            self.assertNotIn(self.profile["candidate"]["phone"], src)
+            self.assertNotIn("Social Security Number", src)
 
 
 if __name__ == "__main__":

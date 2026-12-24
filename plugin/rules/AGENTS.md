@@ -11,9 +11,10 @@ You are equipped with the self-contained **Job Apply Agent Workflow** plugin cov
 5. **Zero Fabrication & Zero Committed PII:** Ground every bullet and answer in verified local config (`config/candidate_profile.json`, `config/resume_data.json`, `config/naukri_preferences.md`) — all kept strictly git-ignored.
 6. **Project-Space Script Generation for Direct Chrome & Miscellaneous Tasks:** Whenever a direct Chrome interaction (custom career portal, SPA, Naukri flow) or miscellaneous job-workflow task requires new automation, command the agent to generate the script using any appropriate interactive package (`playwright`, `selenium`, `beautifulsoup4`, `requests`, `httpx`, `lxml`, etc.), store it INSIDE `scripts/custom/<task_slug>.py`, audit & run it from the project root via `python scripts/run_custom_task.py --run scripts/custom/<task_slug>.py`, and never leave working scripts in external scratch/brain folders.
 
-## 2. Bundled Skills (9 Skills)
+## 2. Bundled Skills (10 Skills)
 
 - **`agentic-interactive-apply`** *(PRIMARY)*: Agent-first interactive workflow where YOU (the agent) are the sole brain driving Chrome via stateless CDP Eyes & Hands (DOM/React state, live screenshots, `list_options`, batched actions, DevTools Console JS, Gmail OTP, Submit, and tracker logging).
+- **`dom-react-script-generator`**: Inspect live HTML5 constraints, JavaScript frameworks, React Fiber/Props, Shadow DOM & all 15+ DOM component kinds (dropboxes, checkboxes, switches, radios, text/date/number/contenteditable boxes, sliders, multi-selects, uploads) and generate audited scripts in `scripts/custom/`.
 - **`job-apply-workflow`**: End-to-end 4-stage Google Jobs + 602-company portal discovery, deduplication, 0–100 matching, and prep packets.
 - **`chrome-devtools-auto-apply`**: Continuous Chrome DevTools (CDP/DOM/JS/Network) state inspection, Gmail verification/security code lookup (Greenhouse 8-char / Workday OTP), verified auto-submit, and custom recovery script loop.
 - **`agent-script-builder`**: Scaffold, guardrail-audit, store, and execute reusable interactive Chrome (`playwright`/`selenium`) & miscellaneous Python scripts inside `scripts/custom/`.

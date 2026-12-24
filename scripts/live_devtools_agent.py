@@ -55,6 +55,7 @@ def _load_sibling(name: str, filename: str):
 
 _af = _load_sibling("af_live_mod", "ats_autofill.py")
 _dt = _load_sibling("dt_live_mod", "devtools_inspector.py")
+_wd = _load_sibling("wd_live_mod", "dom_widget_driver.py")
 _s4 = _load_sibling("s4_live_mod", "04_prepare_and_autofill.py")
 
 
@@ -371,7 +372,7 @@ def _execute_single_action(
             except Exception:
                 pass
         time.sleep(0.5 if value else 0.35)
-        opt_sel = "[role='option'], .select__option, [class*='select__option'], [id*='-option-'], .pac-item, [role='listbox'] li"
+        opt_sel = _wd.UNIVERSAL_OPTION_SELECTOR
         group = target.locator(opt_sel)
         cnt = group.count()
         for i in range(min(cnt, 60)):
@@ -389,30 +390,44 @@ def _execute_single_action(
     ok = False
     readback = ""
     if act == "fill":
-        try:
-            loc.fill(value, timeout=2500)
-            readback = (loc.input_value() or "").strip()
-            ok = readback.lower() == value.strip().lower()
-        except Exception:
-            ok = False
-        if not ok:
-            ok = _af._react_set_input_value(loc, value)
-            try:
-                readback = (loc.input_value() or "").strip()
-            except Exception:
-                readback = value if ok else ""
+        wres = _wd.fill_text_or_number_or_date(loc, value, widget_kind="text_box")
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act == "date":
+        wres = _wd.fill_text_or_number_or_date(loc, value, widget_kind="date_picker")
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act == "contenteditable":
+        wres = _wd.fill_contenteditable(loc, value)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act == "slider":
+        wres = _wd.set_range_slider(loc, value)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
     elif act == "select":
-        ok = _af._select_matching_option(loc, value)
-        try:
-            readback = (loc.input_value() or "").strip()
-        except Exception:
-            readback = value if ok else ""
-    elif act in ("combobox", "location"):
-        ok = _af._fill_aria_combobox(target, loc, value, is_location=(act == "location"))
-        readback = _af._read_combobox_display_value(loc)
-    elif act == "check":
-        ok = _af._force_check_checkbox(target, loc)
-        readback = "checked" if ok else ""
+        wres = _wd.select_native_dropbox(loc, value, scorer=_af._option_match_score)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act == "multiselect":
+        wres = _wd.interact_widget(target, loc, "multi_select_dropbox", value, scorer=_af._option_match_score)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act in ("combobox", "dropbox", "location"):
+        wres = _wd.select_custom_dropbox(target, loc, value, is_location=(act == "location"), scorer=_af._option_match_score)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act in ("check", "uncheck", "switch"):
+        want_val = "No" if act == "uncheck" else (value or "Yes")
+        wkind = "toggle_switch" if act == "switch" else "checkbox"
+        wres = _wd.set_checkbox_or_switch(target, loc, want_val, widget_kind=wkind)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act == "radio":
+        wres = _wd.select_radio_option(target, loc, value, scorer=_af._option_match_score)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
+    elif act == "auto_widget":
+        st_now = _dt.inspect_page_state(page)
+        wk_guess = "text_box"
+        if ag_idx is not None:
+            for fl in st_now.get("fields") or []:
+                if fl.get("ag_idx") == ag_idx and int(fl.get("frame_index") or 0) == frame_index:
+                    wk_guess = str(fl.get("widget_kind") or "text_box")
+                    break
+        wres = _wd.interact_widget(target, loc, wk_guess, value, scorer=_af._option_match_score)
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
     elif act == "click":
         try:
             loc.click(force=True, timeout=2500)
@@ -422,12 +437,10 @@ def _execute_single_action(
             ok = True
         readback = "clicked"
     elif act == "upload":
-        p = pathlib.Path(value).expanduser()
-        if not p.is_file():
-            return {"ok": False, "action": act, "selector": sel, "error": f"File not found: {p}"}
-        loc.set_input_files(str(p), timeout=4000)
-        ok = _af._verify_file_input(loc, p.name)
-        readback = p.name if ok else ""
+        wres = _wd.upload_file_widget(loc, value)
+        if wres.get("error"):
+            return {"ok": False, "action": act, "selector": sel, "error": wres["error"]}
+        ok, readback = bool(wres.get("ok")), str(wres.get("readback") or "")
     else:
         return {"ok": False, "action": act, "error": f"Unknown action: {act}"}
 
@@ -675,8 +688,8 @@ def main() -> None:
     p_shot.add_argument("--viewport-only", action="store_true")
     p_shot.add_argument("--out", type=pathlib.Path, default=None)
 
-    p_act = sub.add_parser("act", help="Execute one atomic hand action (fill, select, combobox, location, list_options, check, click, upload, login, autofill_resume, next_step, fill_otp, submit).")
-    p_act.add_argument("--action", required=True, choices=("fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "login", "autofill_resume", "next_step", "fill_otp", "submit"))
+    p_act = sub.add_parser("act", help="Execute one atomic hand action across ANY DOM component (fill, select, combobox, dropbox, location, multiselect, list_options, check, uncheck, switch, radio, date, slider, contenteditable, auto_widget, click, upload, login, autofill_resume, next_step, fill_otp, submit).")
+    p_act.add_argument("--action", required=True, choices=("fill", "select", "combobox", "dropbox", "location", "multiselect", "list_options", "check", "uncheck", "switch", "radio", "date", "slider", "contenteditable", "auto_widget", "click", "upload", "login", "autofill_resume", "next_step", "fill_otp", "submit"))
     p_act.add_argument("--ag-idx", type=int, default=None)
     p_act.add_argument("--ag-btn", type=int, default=None)
     p_act.add_argument("--selector", default="")

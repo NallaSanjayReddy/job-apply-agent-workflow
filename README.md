@@ -27,7 +27,7 @@ Most job-search scripts rely on fragile external wrappers, scrape third-party ag
 2. **Direct-ATS Priority Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party spam aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), retains direct employer/ATS links (priority `70–100`) alongside standalone LinkedIn (`65`) and Naukri (`64`) job listings so direct company ATS links always win on duplicate jobs without dropping Easy Apply or Naukri-only postings.
 3. **Explainable 0–100 SDE Job Role Matcher (`scripts/03_job_role_matcher.py`)** — scores every direct job across Title Fit, Weighted Technical Skill Overlap, Experience Band Alignment, Location Fit, and Direct ATS Readiness; automatically excludes your current employer and irrelevant titles.
 4. **Prompt-Injection Guard, Multi-Page Wizard, Env Login, Autofill-with-Resume & Gmail OTP (`scripts/04_prepare_and_autofill.py`, `scripts/ats_autofill.py`, `scripts/live_devtools_agent.py`, `scripts/gmail_otp_reader.py`)** — sanitizes untrusted JD text, signs into Workday/iCIMS/SuccessFactors/company portals using runtime OS env vars `job_userid` & `job_password` (never logged or exposed to LLM transcripts), handles **Oracle Recruiting Cloud / JPMorgan Chase** email-first 6-digit PIN verification via Gmail, clicks **"Autofill with Resume"** to let portals pre-parse your `.docx` resume, advances **multi-page wizards** (up to 14 sections with transition & stagnation detection, hard-capped at 5 minutes), and auto-submits verified applications with screenshot & DOM read-back proof.
-5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes **21 stateless Eyes & Hands tools** including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `fetch_gmail_verification_code`, `live_chrome_login`, and `live_chrome_*` directly to any MCP-compatible AI coding agent.
+5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes **22 stateless Eyes & Hands tools** including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `fetch_gmail_verification_code`, `live_chrome_login`, `generate_validated_apply_script`, and `live_chrome_*` directly to any MCP-compatible AI coding agent.
 
 ---
 
@@ -193,16 +193,17 @@ python scripts/run_pipeline.py
 
 Everything lives **inside this repository** (zero reliance on external workspace folders or global scratch directories):
 
-- **Auto-Discovered Project Rules & 9 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 9 bundled skills:
+- **Auto-Discovered Project Rules & 10 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 10 bundled skills:
   - **`agentic-interactive-apply`** *(PRIMARY)* — **Agent-First Brain + Hands workflow** where the AI agent itself inspects live DOM/React state & screenshots, reads exact dropdown options, reasons through every field (including custom company questions & conditional React fields), executes atomic/batched CDP actions or direct DevTools Console JS, fetches Gmail OTPs, submits, visually confirms, and logs to the tracker
+  - **`dom-react-script-generator`** — validates live HTML5 constraints, JS frameworks, React Fiber/Props, Shadow DOM, and all 15+ DOM component types (dropboxes, boxes, switches, radios, text/date/number/contenteditable, sliders, multi-selects, uploads) via `scripts/dom_widget_driver.py` and generates audited, PII-free page scripts in `scripts/custom/` via `scripts/generate_validated_script.py`
   - `job-apply-workflow` (Google Jobs + 602-company portals + 0–100 matching)
   - `chrome-devtools-auto-apply` (continuous Chrome DevTools CDP/DOM/JS inspection + Gmail confirmation code lookup + verified Submit + recovery script loop)
   - `agent-script-builder` (commands the agent to scaffold, guardrail-audit, store, and execute interactive Chrome `playwright`/`selenium` & miscellaneous scripts inside `scripts/custom/` via `scripts/run_custom_task.py`)
   - `job-description-guard-and-match` (prompt-injection sanitizer + 0–100 matcher + anti-echo-trap tailoring)
   - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
   - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
-- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 9 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes 21 stateless Eyes & Hands tools (`search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_login`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `record_application_result`).
+- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 10 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes 22 stateless Eyes & Hands tools (`search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_login`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `generate_validated_apply_script`, `record_application_result`).
 - **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---
@@ -259,7 +260,9 @@ job-apply-agent-workflow/
 │   ├── 02_dedupe_and_filter_ats.py          # Stage 2: Deduplicate & keep direct employer/ATS links
 │   ├── 03_job_role_matcher.py               # Stage 3: Explainable 0-100 SDE Job Role Matcher
 │   ├── 04_prepare_and_autofill.py           # Stage 4: Prep packets, verified tracker & safe autofill/opener
-│   ├── ats_autofill.py                      # Safe Playwright autofill with DOM read-back & post-submit confirmation
+│   ├── ats_autofill.py                      # Multi-page wizard + env login + Autofill-with-Resume + Gmail OTP
+│   ├── dom_widget_driver.py                 # Universal driver for all 15+ DOM/React/ARIA widget components
+│   ├── generate_validated_script.py         # Generates audited scripts/custom/<slug>.py from live HTML/JS/React state
 │   ├── posting_guard.py                     # Hidden-Unicode & prompt-injection JD sanitizer
 │   ├── mcp_server.py                        # Zero-dependency stdio MCP server
 │   └── run_pipeline.py                      # Master CLI orchestrator

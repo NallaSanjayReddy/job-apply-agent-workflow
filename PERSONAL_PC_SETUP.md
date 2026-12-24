@@ -124,6 +124,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_scheduled_sync.ps1 -Mode 
 
 ## Step 5 — Zero-Work Antigravity Handoff (Agent-First Interactive Mode)
 
-Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 9 `.agents/skills/` (led by **`agentic-interactive-apply`**), and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server (21 stateless Eyes & Hands tools — including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `live_chrome_login`, and `live_chrome_*`) auto-load automatically, you can simply tell Antigravity:
+Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 10 `.agents/skills/` (led by **`agentic-interactive-apply`** and **`dom-react-script-generator`**), and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server (22 stateless Eyes & Hands tools — including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `live_chrome_login`, `generate_validated_apply_script`, and `live_chrome_*`) auto-load automatically, you can simply tell Antigravity:
 
 > *"Use `agentic-interactive-apply` to apply to my top 5 HIGH-relevance jobs yourself — inspect live DOM & screenshots, check dropdown options, fill every field including Location/Legal Name/EEO/Acknowledgement, fetch the Gmail verification code, submit, visually confirm, and log each application in the tracker."*

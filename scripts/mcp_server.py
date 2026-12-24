@@ -2,10 +2,10 @@
 """
 Self-contained zero-dependency JSON-RPC stdio MCP server for job-apply-agent-workflow (Google Jobs + LinkedIn + Naukri + Direct Portals).
 
-Exposes 21 native MCP tools over stdio (designed as stateless Eyes & Hands for an Agent-First workflow):
+Exposes 22 native MCP tools over stdio (designed as stateless Eyes & Hands for an Agent-First workflow):
   - Discovery & Guard Hands         : search_google_jobs, search_linkedin_jobs, search_naukri_jobs, scrape_company_registry, discover_direct_jobs, score_job_relevance, list_high_matches, sanitize_job_posting, list_custom_scripts
   - Profile & Gmail Hands           : import_portal_application_answers, fetch_gmail_verification_code, record_application_result
-  - Interactive Chrome Eyes & Hands : inspect_job_page_devtools, live_chrome_open, live_chrome_state, live_chrome_screenshot, live_chrome_login, live_chrome_act, live_chrome_batch_act, live_chrome_eval_js, live_chrome_auto_apply
+  - Interactive Chrome Eyes & Hands : inspect_job_page_devtools, live_chrome_open, live_chrome_state, live_chrome_screenshot, live_chrome_login, live_chrome_act, live_chrome_batch_act, live_chrome_eval_js, live_chrome_auto_apply, generate_validated_apply_script
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ gotp = _load("gotp_mod", "gmail_otp_reader.py")
 dtinsp = _load("dtinsp_mod", "devtools_inspector.py")
 pimp = _load("pimp_mod", "import_portal_answers.py")
 livecdp = _load("livecdp_mod", "live_devtools_agent.py")
+gvs = _load("gvs_mod", "generate_validated_script.py")
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from scrapers import scrape_all_companies as reg_scraper
@@ -261,11 +262,11 @@ TOOLS = [
     },
     {
         "name": "live_chrome_act",
-        "description": "Stateless browser hand: execute ONE agent-decided action (`fill`, `select`, `combobox`, `location`, `list_options`, `check`, `click`, `upload`, `login`, `autofill_resume`, `next_step`, `fill_otp`, `submit`) by `ag_idx`, `ag_btn`, or CSS `selector`, returning immediate DOM read-back verification & multi-page wizard state.",
+        "description": "Stateless universal DOM browser hand: execute ONE agent-decided action across ANY DOM component (`fill`, `select`, `combobox`, `dropbox`, `location`, `multiselect`, `list_options`, `check`, `uncheck`, `switch`, `radio`, `date`, `slider`, `contenteditable`, `auto_widget`, `click`, `upload`, `login`, `autofill_resume`, `next_step`, `fill_otp`, `submit`) by `ag_idx`, `ag_btn`, or CSS `selector`, returning immediate DOM read-back verification & multi-page wizard state.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "login", "autofill_resume", "next_step", "fill_otp", "submit"]},
+                "action": {"type": "string", "enum": ["fill", "select", "combobox", "dropbox", "location", "multiselect", "list_options", "check", "uncheck", "switch", "radio", "date", "slider", "contenteditable", "auto_widget", "click", "upload", "login", "autofill_resume", "next_step", "fill_otp", "submit"]},
                 "ag_idx": {"type": "integer"},
                 "ag_btn": {"type": "integer"},
                 "selector": {"type": "string", "default": ""},
@@ -352,6 +353,24 @@ TOOLS = [
                 "company": {"type": "string", "default": ""},
                 "auto_submit": {"type": "boolean", "default": True},
                 "max_runtime_s": {"type": "integer", "default": 300, "description": "Hard execution limit in seconds (default 300 = 5 minutes)."},
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "port": {"type": "integer", "default": 9222},
+            },
+        },
+    },
+    {
+        "name": "generate_validated_apply_script",
+        "description": "Inspect the currently open Chrome tab's HTML, JavaScript, React Fiber/Props, Shadow DOM & ALL DOM components (or use a supplied validation state/snapshot) and generate a clean, PII-free, guardrail-audited Playwright/CDP script inside `scripts/custom/<slug>.py` ready to execute via `scripts/run_custom_task.py`.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "default": "", "description": "Optional script slug (saved to scripts/custom/<slug>.py)"},
+                "company": {"type": "string", "default": ""},
+                "snapshot_path": {"type": "string", "default": "", "description": "Optional saved DevTools JSON snapshot path; omit to inspect the live open CDP Chrome tab"},
+                "explicit_plan": {"type": "array", "items": {"type": "object"}, "description": "Optional agent-authored validated field plan overrides"},
+                "auto_submit": {"type": "boolean", "default": True},
+                "max_runtime_s": {"type": "integer", "default": 300},
                 "tab_index": {"type": "integer", "default": -1},
                 "url_contains": {"type": "string", "default": ""},
                 "port": {"type": "integer", "default": 9222},
@@ -576,6 +595,31 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             port=int(arguments.get("port", 9222)),
             tab_index=int(arguments.get("tab_index", -1)),
             url_contains=str(arguments.get("url_contains", "")),
+        )
+
+    if name == "generate_validated_apply_script":
+        snap_p = str(arguments.get("snapshot_path") or "").strip()
+        if snap_p:
+            raw = json.loads(pathlib.Path(snap_p).read_text(encoding="utf-8"))
+            state = raw.get("state") if isinstance(raw, dict) and isinstance(raw.get("state"), dict) else raw
+        else:
+            live_res = livecdp.get_live_state(
+                port=int(arguments.get("port", 9222)),
+                tab_index=int(arguments.get("tab_index", -1)),
+                url_contains=str(arguments.get("url_contains", "")),
+                include_html=True,
+                save_snapshot=True,
+            )
+            if not live_res.get("ok"):
+                return live_res
+            state = live_res["state"]
+        return gvs.generate_validated_script(
+            state,
+            name=str(arguments.get("name", "")),
+            company=str(arguments.get("company", "")),
+            explicit_plan=arguments.get("explicit_plan") or None,
+            auto_submit=bool(arguments.get("auto_submit", True)),
+            max_runtime_s=int(arguments.get("max_runtime_s", 300)),
         )
 
     raise ValueError(f"Unknown tool: {name}")

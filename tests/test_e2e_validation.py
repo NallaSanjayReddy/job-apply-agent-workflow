@@ -2191,6 +2191,79 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
         self.assertIn("email_otp", kinds)
         self.assertIn("form_page", kinds)
 
+    def test_e2e_generate_validated_script_from_live_html_and_execute_to_submit(self) -> None:
+        """
+        End-to-end validation-driven script generation test:
+        1. Inspect real MockATSServer multi-widget HTML via devtools_inspector.inspect_page_state().
+        2. Generate a clean, audited script inside scripts/custom/ via generate_validated_script().
+        3. Import the generated script dynamically and run execute_validated_plan_on_page() on a fresh
+           HtmlBackedPage -> verifies every DOM widget (<input>, <select>, radio, checkbox, file)
+           + Gmail OTP + SUBMITTED_CONFIRMED!
+        """
+        gvs_mod = load_module("gvs_e2e_mod", SCRIPTS / "generate_validated_script.py")
+        prof = {
+            **self.profile,
+            "candidate": self.cand,
+            "verified_application_answers": {
+                **(self.profile.get("verified_application_answers") or {}),
+                "work_authorization": "Yes",
+                "visa_sponsorship_needed": "No",
+                "expected_ctc": "30 LPA",
+                "non_compete_agreement": "No",
+                "privacy_consent": "Yes",
+            },
+        }
+        prof_file = self.tmp_path / "gen_profile.json"
+        prof_file.write_text(json.dumps(prof), encoding="utf-8")
+
+        # 1. Inspect real HTML page
+        insp_page = HtmlBackedPage()
+        insp_page.goto(f"{self.server.base_url}/multi-widget-otp/job/303")
+        state = af._devtools_mod.inspect_page_state(insp_page)
+        self.assertGreaterEqual(state["field_count"], 8)
+
+        # 2. Generate & audit page-specific script inside real repo scripts/custom/ (cleaned up after test)
+        tmp_slug = "tmp_e2e_multi_widget_apply"
+        reg_path = ROOT / "scripts" / "custom" / "registry.json"
+        orig_reg = reg_path.read_text(encoding="utf-8") if reg_path.exists() else None
+        gen_path = ROOT / "scripts" / "custom" / f"{tmp_slug}.py"
+        try:
+            gen = gvs_mod.generate_validated_script(
+                state,
+                name=tmp_slug,
+                company="Databricks",
+                profile_path=prof_file,
+                custom_dir=ROOT / "scripts" / "custom",
+                repo_root=ROOT,
+            )
+            self.assertTrue(gen["ok"], f"Generated script audit failed: {gen}")
+            self.assertTrue(gen["audit"]["ok"])
+            gen_path = pathlib.Path(gen["script_path"])
+            src_text = gen_path.read_text(encoding="utf-8")
+            # Confirm ZERO hardcoded PII inside generated script
+            self.assertNotIn(self.cand["email"], src_text)
+            self.assertNotIn(self.cand["phone"], src_text)
+
+            # 3. Dynamically load & execute the generated script against a fresh HtmlBackedPage!
+            gen_mod = load_module("generated_e2e_apply", gen_path)
+            run_page = HtmlBackedPage()
+            run_page.goto(f"{self.server.base_url}/multi-widget-otp/job/303")
+            fake_otp = lambda **kw: {"ok": True, "code": "648291", "masked_code": "64***1", "sender": "no-reply@databricks.careers", "backend": "mock"}
+            with patch.object(gen_mod._af.time, "sleep", lambda _s: None), \
+                 patch.object(gen_mod._af._otp_mod, "wait_for_verification_code", fake_otp):
+                out = gen_mod.execute_validated_plan_on_page(run_page, prof, company="Databricks", auto_submit=True)
+
+            self.assertTrue(out["ok"], f"Generated script run failed: {out}")
+            self.assertEqual(out["status"], "SUBMITTED_CONFIRMED")
+            self.assertGreaterEqual(out["validated_widgets_run"], 8)
+        finally:
+            if gen_path.exists():
+                gen_path.unlink()
+            if orig_reg is not None:
+                reg_path.write_text(orig_reg, encoding="utf-8")
+            elif reg_path.exists():
+                reg_path.unlink()
+
 
 if __name__ == "__main__":
     if "--live-browser" in sys.argv:
