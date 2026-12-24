@@ -114,14 +114,24 @@ Review the generated outputs:
 - `data/matched/autofill_urls.txt` — direct Workday / Greenhouse / Lever / Ashby URLs
 - `data/applications_tracker.md` & `.csv` — persistent tracker
 
-### 4. Autofill Repetitive ATS Fields or Open Direct Portals (Manual Submit Always)
+### 4. Verified Chrome Autofill OR Opt-In Verified Auto-Apply (+ Gmail Confirmation Code)
 ```bash
-# Autofill repetitive non-sensitive ATS fields & upload resume (ALWAYS stops before Submit)
+# Option A (Default Safe Mode): Autofill non-sensitive ATS fields & upload resume (stops before Submit)
 python scripts/04_prepare_and_autofill.py --mode autofill --max-apply 5
+
+# Option B (Opt-In Verified Auto-Apply): Continuous Chrome DevTools (CDP) DOM/JS inspection,
+# fills explicitly verified answers from config/candidate_profile.json, automatically fetches
+# Greenhouse 8-char / Workday 6-digit verification codes from Gmail (.env.local), and submits
+# ONLY when 0 CAPTCHAs, 0 unanswered required fields, and 0 validation errors remain:
+python scripts/04_prepare_and_autofill.py --mode auto-apply --max-apply 5
+
+# Inspect any live job portal's HTML/JS/Shadow-DOM/DevTools state directly:
+python scripts/devtools_inspector.py --url "https://boards.greenhouse.io/..."
 
 # Or simply open the top direct company career portals in browser tabs
 python scripts/04_prepare_and_autofill.py --mode open-portals --max-apply 5
 ```
+*(To enable automatic Gmail confirmation codes, copy `.env.example` → git-ignored `.env.local` with your `GMAIL_EMAIL` & `GMAIL_APP_PASSWORD`, or connect the official Antigravity Gmail plugin.)*
 
 ---
 
@@ -154,7 +164,7 @@ python scripts/run_pipeline.py
   --js-fallback                                 Render client-side SPA portals via Playwright when static HTML has 0 jobs
   --google-fallback                             Search Google Jobs automatically for SPA portals returning 0 jobs
   --min-score INT                               HIGH-relevance threshold (default: 70)
-  --mode {dry-run,open-portals,autofill}        Stage 4 action (default: dry-run — never auto-submits)
+  --mode {dry-run,open-portals,autofill,auto-apply}  Stage 4 action (default: dry-run; auto-apply adds DevTools loop + Gmail OTP + verified Submit)
   --max-apply INT                               Max HIGH-relevance jobs queued per run (default: 10)
   --limit-per-board INT                         Max openings pulled per direct career portal (default: 40)
   --skip-discover                               Reuse existing data/raw/discovered_jobs.json
@@ -166,14 +176,15 @@ python scripts/run_pipeline.py
 
 Everything lives **inside this repository** (zero reliance on external workspace folders or global scratch directories):
 
-- **Auto-Discovered Project Rules & 7 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 7 bundled skills:
-  - `job-apply-workflow` (Google Jobs + 602-company portals + verified Chrome autofill)
+- **Auto-Discovered Project Rules & 8 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 8 bundled skills:
+  - `job-apply-workflow` (Google Jobs + 602-company portals + verified Chrome autofill / auto-apply)
+  - `chrome-devtools-auto-apply` (continuous Chrome DevTools CDP/DOM/JS inspection + Gmail confirmation code lookup + verified Submit + recovery script loop)
   - `agent-script-builder` (commands the agent to scaffold, guardrail-audit, store, and execute interactive Chrome `playwright`/`selenium` & miscellaneous scripts inside `scripts/custom/` via `scripts/run_custom_task.py`)
   - `job-description-guard-and-match` (prompt-injection sanitizer + 0–100 matcher + anti-echo-trap tailoring)
   - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
   - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
-- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 7 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, and `list_custom_scripts`.
+- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 8 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, and `inspect_job_page_devtools`.
 - **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---

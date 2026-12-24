@@ -31,12 +31,17 @@ python scripts/run_pipeline.py --source google --google-query "Senior Java Sprin
 python scripts/run_pipeline.py --source registry --companies "Microsoft,Google,Amazon,Atlassian,Groww,Razorpay,Meesho,Stripe,Databricks" --min-score 70 --mode dry-run
 ```
 
-## Step 3: Trigger Verified Chrome Autofill & Track Submissions
+## Step 3: Trigger Verified Chrome Autofill OR Opt-In Verified Auto-Apply + Gmail OTP
 ```bash
+# Safe manual-review mode (fills non-sensitive fields, stops before Submit):
 python scripts/04_prepare_and_autofill.py --mode autofill --max-apply 5
+
+# Opt-in verified auto-apply mode (Chrome DevTools DOM/JS inspection + verified answers + Gmail OTP + verified Submit):
+python scripts/04_prepare_and_autofill.py --mode auto-apply --max-apply 5
 ```
-- Automatically advances `PREPARED_DRY_RUN` / `FILLED_PENDING_SUBMIT` / `AUTOFILL_FAILED` jobs into Chrome while skipping `SUBMITTED_CONFIRMED` roles.
-- Inspect `data/matched/autofill_report.json`, `data/matched/screenshots/`, and `data/applications_tracker.md` (`Filled`, `Resume`, `Confirmation` columns).
+- Automatically advances `PREPARED_DRY_RUN` / `FILLED_PENDING_SUBMIT` / `NEEDS_HUMAN_INPUT` / `AUTOFILL_FAILED` jobs into Chrome while skipping `SUBMITTED_CONFIRMED` roles.
+- Inspect `data/matched/autofill_report.json`, `data/matched/dom_snapshots/`, `data/matched/screenshots/`, and `data/applications_tracker.md` (`Filled`, `Resume`, `Confirmation` columns).
+- For any stuck/custom JS portal, follow `chrome-devtools-auto-apply` + `agent-script-builder` to review the DevTools snapshot and run a project-local script in `scripts/custom/`.
 
 ## Step 4: Optional Parallel AI Tailoring & MCP Server
 - Stdio MCP server: `python scripts/mcp_server.py` (`search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).

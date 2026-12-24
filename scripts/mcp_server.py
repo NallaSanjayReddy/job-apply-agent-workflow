@@ -34,6 +34,8 @@ s3 = _load("s3_mod", "03_job_role_matcher.py")
 guard = _load("guard_mod", "posting_guard.py")
 gjobs = _load("gjobs_mod", "google_jobs_search.py")
 ctask = _load("ctask_mod", "run_custom_task.py")
+gotp = _load("gotp_mod", "gmail_otp_reader.py")
+dtinsp = _load("dtinsp_mod", "devtools_inspector.py")
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from scrapers import scrape_all_companies as reg_scraper
@@ -126,6 +128,31 @@ TOOLS = [
             "properties": {},
         },
     },
+    {
+        "name": "fetch_gmail_verification_code",
+        "description": "Read-only lookup of a fresh ATS email verification / security code (Greenhouse 8-char / Workday 6-digit OTP) from the user's configured Gmail inbox.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "company": {"type": "string", "default": ""},
+                "ats_hint": {"type": "string", "default": ""},
+                "lookback_seconds": {"type": "integer", "default": 300},
+                "timeout_s": {"type": "integer", "default": 30},
+            },
+        },
+    },
+    {
+        "name": "inspect_job_page_devtools",
+        "description": "Open a job URL in isolated Chrome with DevTools (CDP) enabled and return live DOM/Shadow-DOM/iframe fields, JS frameworks, buttons, required gaps, CAPTCHA/OTP gates, and form HTML excerpt.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string"},
+                "headless": {"type": "boolean", "default": False},
+            },
+            "required": ["url"],
+        },
+    },
 ]
 
 
@@ -187,6 +214,22 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
     if name == "list_custom_scripts":
         return {"scripts": ctask.list_custom_scripts()}
+
+    if name == "fetch_gmail_verification_code":
+        import time as _time
+        lookback = int(arguments.get("lookback_seconds", 300))
+        return gotp.wait_for_verification_code(
+            company=str(arguments.get("company", "")),
+            ats_hint=str(arguments.get("ats_hint", "")),
+            since_epoch=_time.time() - lookback,
+            timeout_s=int(arguments.get("timeout_s", 30)),
+        )
+
+    if name == "inspect_job_page_devtools":
+        return dtinsp.inspect_url_live(
+            str(arguments.get("url", "")).strip(),
+            headless=bool(arguments.get("headless", False)),
+        )
 
     raise ValueError(f"Unknown tool: {name}")
 

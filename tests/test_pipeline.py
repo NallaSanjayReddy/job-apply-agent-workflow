@@ -37,6 +37,8 @@ gj = load_module("gj", SCRIPTS / "google_jobs_search.py")
 rb = load_module("rb", SCRIPTS / "build_resume_docx.py")
 su = load_module("su", SCRIPTS / "setup.py")
 ct = load_module("ct", SCRIPTS / "run_custom_task.py")
+gotp = load_module("gotp", SCRIPTS / "gmail_otp_reader.py")
+dtinsp = load_module("dtinsp", SCRIPTS / "devtools_inspector.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -251,6 +253,8 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertIn("score_job_relevance", tool_names)
             self.assertIn("sanitize_job_posting", tool_names)
             self.assertIn("list_custom_scripts", tool_names)
+            self.assertIn("fetch_gmail_verification_code", tool_names)
+            self.assertIn("inspect_job_page_devtools", tool_names)
 
             scored = json.loads(r_call["result"]["content"][0]["text"])
             self.assertEqual(scored["tier"], "HIGH")
@@ -825,6 +829,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
     def test_bundled_agents_skills_plugin_parity_and_setup_installer(self) -> None:
         expected_skills = {
             "job-apply-workflow",
+            "chrome-devtools-auto-apply",
             "agent-script-builder",
             "job-description-guard-and-match",
             "ats-resume-builder",
@@ -899,10 +904,129 @@ class TestSdeJobWorkflow(unittest.TestCase):
             by_name = {c["check"]: c for c in checks}
             self.assertEqual(by_name["python_version"]["status"], "PASS")
             self.assertEqual(by_name["bundled_skills_parity"]["status"], "PASS")
-            self.assertIn("7 skills synced", by_name["bundled_skills_parity"]["detail"])
+            self.assertIn("8 skills synced", by_name["bundled_skills_parity"]["detail"])
         self.assertTrue((ROOT / "bootstrap.ps1").is_file())
         self.assertTrue((ROOT / "bootstrap.sh").is_file())
         self.assertTrue((ROOT / "PERSONAL_PC_SETUP.md").is_file())
+
+    def test_gmail_otp_reader_extracts_greenhouse_8char_workday_6digit_and_filters_stale_imap(self) -> None:
+        import datetime as dt
+        import email.utils
+        from unittest.mock import patch
+
+        # 1. Greenhouse 8-char alphanumeric security code
+        gh_html = (
+            "<p>Thanks for applying to Databricks! Copy and paste this code into the security code field "
+            "on your application: <strong>Ab3K9mP2</strong></p>"
+        )
+        self.assertEqual(
+            gotp.extract_verification_code(
+                "Security code for your Databricks application",
+                gh_html,
+                "no-reply@us.greenhouse-mail.io",
+                company="Databricks",
+                ats_hint="greenhouse",
+            ),
+            "Ab3K9mP2",
+        )
+        self.assertEqual(gotp.mask_code("Ab3K9mP2"), "Ab*****2")
+
+        # 2. Workday 6-digit numeric OTP
+        self.assertEqual(
+            gotp.extract_verification_code(
+                "Verify your email address - Workday Careers",
+                "Your one-time verification code is: 482913. It expires in 15 minutes.",
+                "donotreply@myworkday.com",
+                ats_hint="workday",
+            ),
+            "482913",
+        )
+
+        # 3. Non-verification newsletter / calendar year MUST return None (no false positive)
+        self.assertIsNone(
+            gotp.extract_verification_code(
+                "Weekly Engineering Digest 2026",
+                "Read our 2026 trends report and continue building Security systems.",
+                "newsletter@techblog.example",
+            )
+        )
+
+        # 4. Mocked IMAP4_SSL read-only fetch: skips stale code (1h old), returns fresh code
+        now = dt.datetime.now(dt.timezone.utc)
+        old_date = email.utils.format_datetime(now - dt.timedelta(hours=1))
+        fresh_date = email.utils.format_datetime(now)
+
+        raw_old = f"From: no-reply@greenhouse.io\r\nSubject: Security code\r\nDate: {old_date}\r\n\r\nYour security code is: OLD12345\r\n".encode("utf-8")
+        raw_fresh = f"From: no-reply@greenhouse.io\r\nSubject: Security code for Databricks\r\nDate: {fresh_date}\r\n\r\nYour security code is: X9k2P4m1\r\n".encode("utf-8")
+
+        class FakeIMAP:
+            def __init__(self, host: str, port: int) -> None:
+                self.logged_in = False
+                self.readonly = False
+
+            def login(self, user: str, pwd: str) -> tuple[str, list[bytes]]:
+                self.logged_in = True
+                return "OK", [b"Logged in"]
+
+            def select(self, mbox: str, readonly: bool = False) -> tuple[str, list[bytes]]:
+                self.readonly = readonly
+                return "OK", [b"2"]
+
+            def search(self, charset, criteria: str) -> tuple[str, list[bytes]]:
+                return "OK", [b"1 2"]
+
+            def fetch(self, mid: bytes, parts: str):
+                assert "BODY.PEEK[]" in parts
+                payload = raw_old if mid == b"1" else raw_fresh
+                return "OK", [(b"1 (BODY[] {100})", payload)]
+
+            def logout(self) -> tuple[str, list[bytes]]:
+                return "BYE", [b""]
+
+        with patch.object(gotp.imaplib, "IMAP4_SSL", FakeIMAP):
+            hit = gotp.fetch_latest_code_imap(
+                "user@example.com",
+                "abcd efgh ijkl mnop",
+                company="Databricks",
+                ats_hint="greenhouse",
+                since_epoch=(now - dt.timedelta(minutes=2)).timestamp(),
+            )
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["code"], "X9k2P4m1")
+        self.assertEqual(hit["masked_code"], "X9*****1")
+        self.assertEqual(hit["backend"], "imap")
+
+    def test_devtools_monitor_captures_console_network_and_submit_2xx_telemetry(self) -> None:
+        import types
+
+        handlers: dict[str, object] = {}
+
+        class FakePage:
+            def on(self, event: str, fn) -> None:
+                handlers[event] = fn
+
+        cdp_sent: list[str] = []
+
+        class FakeCDP:
+            def send(self, cmd: str) -> None:
+                cdp_sent.append(cmd)
+
+        class FakeCtx:
+            def new_cdp_session(self, page):
+                return FakeCDP()
+
+        mon = dtinsp.DevToolsMonitor(FakePage(), FakeCtx())
+        self.assertTrue(mon.cdp_enabled)
+        self.assertIn("Network.enable", cdp_sent)
+
+        handlers["console"](types.SimpleNamespace(type="error", text="TypeError: select widget undefined"))
+        handlers["response"](types.SimpleNamespace(status=422, url="https://boards.greenhouse.io/api/apply", request=types.SimpleNamespace(method="POST")))
+        handlers["response"](types.SimpleNamespace(status=201, url="https://boards.greenhouse.io/api/applications", request=types.SimpleNamespace(method="POST")))
+
+        snap = mon.snapshot()
+        self.assertEqual(len(snap["console_errors"]), 1)
+        self.assertEqual(snap["failed_requests"][0]["status"], 422)
+        self.assertEqual(snap["submit_post_2xx"][0]["status"], 201)
 
 
 if __name__ == "__main__":

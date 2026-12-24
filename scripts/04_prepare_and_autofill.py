@@ -196,7 +196,7 @@ def main() -> None:
     parser.add_argument("--autofill-urls-file", type=pathlib.Path, default=AUTOFILL_URLS_TXT)
     parser.add_argument("--autofill-report", type=pathlib.Path, default=AUTOFILL_REPORT_JSON)
     parser.add_argument("--autofill-script", type=pathlib.Path, default=ATS_AUTOFILL_SCRIPT)
-    parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill"), default="dry-run")
+    parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill", "auto-apply"), default="dry-run")
     parser.add_argument("--max-apply", type=int, default=10, help="Max high-relevance jobs to queue per run.")
     parser.add_argument("--include-already-tracked", action="store_true")
     args = parser.parse_args()
@@ -238,7 +238,7 @@ def main() -> None:
             print(f"[Stage 4 | Open Portal] {j['company']} - {j['title']} ({j['apply_url']})")
             webbrowser.open_new_tab(j["apply_url"])
 
-    elif args.mode == "autofill":
+    elif args.mode in ("autofill", "auto-apply"):
         if autofill_urls:
             # Clear stale report so we never mix previous run results with this run
             if args.autofill_report.exists():
@@ -246,18 +246,20 @@ def main() -> None:
                     args.autofill_report.unlink()
                 except Exception:
                     pass
-            print(f"[Stage 4 | Autofill] Launching built-in ats_autofill.py (manual Submit required) for {len(autofill_urls)} ATS jobs...")
-            res = subprocess.run(
-                [
-                    sys.executable,
-                    str(args.autofill_script),
-                    "--urls-file", str(args.autofill_urls_file),
-                    "--profile", str(profile_path),
-                    "--report-out", str(args.autofill_report),
-                    "--max-tabs", str(args.max_apply),
-                ],
-                check=False,
-            )
+            is_auto = (args.mode == "auto-apply")
+            mode_label = "VERIFIED AUTO-APPLY + GMAIL OTP" if is_auto else "SAFE AUTOFILL (manual Submit)"
+            print(f"[Stage 4 | {mode_label}] Launching built-in ats_autofill.py for {len(autofill_urls)} ATS jobs...")
+            af_cmd = [
+                sys.executable,
+                str(args.autofill_script),
+                "--urls-file", str(args.autofill_urls_file),
+                "--profile", str(profile_path),
+                "--report-out", str(args.autofill_report),
+                "--max-tabs", str(args.max_apply),
+            ]
+            if is_auto:
+                af_cmd.append("--auto-submit")
+            res = subprocess.run(af_cmd, check=False)
             autofill_ok = (res.returncode == 0)
             autofill_results_by_url = load_autofill_report_by_url(args.autofill_report)
             if not autofill_ok:
@@ -279,7 +281,7 @@ def main() -> None:
 
         if args.mode == "open-portals":
             status = "OPENED_FOR_MANUAL_REVIEW"
-        elif args.mode == "autofill":
+        elif args.mode in ("autofill", "auto-apply"):
             if j.get("ats_platform") in AUTOFILL_SUPPORTED_ATS:
                 rec = autofill_results_by_url.get(j["apply_url"])
                 if rec:

@@ -31,8 +31,20 @@
     },
     "certifications": []
   },
+  "verified_application_answers": {
+    "note": "Replace REVIEW_REQUIRED with your truthful verified answers ONLY if you want --mode auto-apply / --auto-submit to fill screening questions automatically. Any field left as REVIEW_REQUIRED or blank is NEVER guessed and pauses before Submit.",
+    "work_authorization": "REVIEW_REQUIRED",
+    "visa_sponsorship_needed": "REVIEW_REQUIRED",
+    "current_ctc": "REVIEW_REQUIRED",
+    "expected_ctc": "REVIEW_REQUIRED",
+    "notice_period_days": "REVIEW_REQUIRED",
+    "willing_to_relocate": "REVIEW_REQUIRED",
+    "work_mode_preference": "Hybrid",
+    "heard_about_us": "Company Career Page",
+    "eeo_default": "Decline to self-identify"
+  },
   "sensitive_fields_manual_review_only": {
-    "note": "NEVER auto-submit these fields. Review manually before clicking Submit on any company career site.",
+    "note": "In default --mode autofill, these fields are NEVER filled automatically. In opt-in --mode auto-apply, only explicitly verified non-REVIEW_REQUIRED answers from verified_application_answers are used.",
     "work_authorization": "REVIEW_REQUIRED",
     "visa_sponsorship_needed": "REVIEW_REQUIRED",
     "current_ctc": "REVIEW_REQUIRED",

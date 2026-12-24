@@ -186,6 +186,55 @@ MOCK_PAGES: dict[str, str] = {
   <p>Please complete the reCAPTCHA challenge below.</p>
   <iframe title="reCAPTCHA" src="about:blank"></iframe>
 </body></html>""",
+    "/greenhouse-otp/job/202": """<!doctype html>
+<html><head><title>Senior Java Engineer - Greenhouse OTP Flow</title></head>
+<body>
+  <h1>Apply for Senior Java Engineer</h1>
+  <form id="application_form" action="/greenhouse-otp/verify-code" method="POST">
+    <label for="otp_fn">First Name *</label>
+    <input id="otp_fn" type="text" autocomplete="given-name" required="required" />
+
+    <label for="otp_ln">Last Name *</label>
+    <input id="otp_ln" type="text" autocomplete="family-name" required="required" />
+
+    <label for="otp_em">Email *</label>
+    <input id="otp_em" type="text" autocomplete="email" required="required" />
+
+    <label for="otp_ph">Phone *</label>
+    <input id="otp_ph" type="tel" required="required" />
+
+    <label for="resume">Resume/CV *</label>
+    <input id="resume" type="file" required="required" />
+
+    <label for="otp_ctc">Expected CTC / Salary *</label>
+    <input id="otp_ctc" name="expected_ctc" type="text" required="required" />
+
+    <button id="submit_app" type="submit">Submit Application</button>
+  </form>
+</body></html>""",
+    "/greenhouse-otp/verify-code": """<!doctype html>
+<html><head><title>Verify Your Email</title></head>
+<body>
+  <h1>Verify your email address</h1>
+  <p>Enter the 8-character security code sent to your email to complete your application.</p>
+  <form id="otp_form" action="/greenhouse-otp/confirmation" method="POST">
+    <input id="security-input-0" type="text" maxlength="1" />
+    <input id="security-input-1" type="text" maxlength="1" />
+    <input id="security-input-2" type="text" maxlength="1" />
+    <input id="security-input-3" type="text" maxlength="1" />
+    <input id="security-input-4" type="text" maxlength="1" />
+    <input id="security-input-5" type="text" maxlength="1" />
+    <input id="security-input-6" type="text" maxlength="1" />
+    <input id="security-input-7" type="text" maxlength="1" />
+    <button id="verify_code_btn" type="submit">Verify Code</button>
+  </form>
+</body></html>""",
+    "/greenhouse-otp/confirmation": """<!doctype html>
+<html><head><title>Application Confirmed</title></head>
+<body>
+  <h1>Thank you for applying!</h1>
+  <p>Your application has been submitted. Application confirmation number: #GH-OTP-777.</p>
+</body></html>""",
 }
 
 
@@ -302,13 +351,18 @@ class _SimpleDOMParser(HTMLParser):
 
 
 class _InputLocator:
-    def __init__(self, elem: dict[str, str] | None, *, simulate_react_reset: bool = False) -> None:
-        self.elem = elem
+    def __init__(self, elem: dict[str, str] | None, *, simulate_react_reset: bool = False, items: list[dict[str, str]] | None = None) -> None:
+        self.items = items if items is not None else ([elem] if elem is not None else [])
+        self.elem = self.items[0] if self.items else None
         self.simulate_react_reset = simulate_react_reset
-        self.first = self
+        self.first = _InputLocator(self.elem, simulate_react_reset=simulate_react_reset) if items is not None else self
 
     def count(self) -> int:
-        return 1 if self.elem is not None else 0
+        return len(self.items)
+
+    def nth(self, idx: int) -> "_InputLocator":
+        target = self.items[idx] if 0 <= idx < len(self.items) else None
+        return _InputLocator(target, simulate_react_reset=self.simulate_react_reset)
 
     def is_visible(self) -> bool:
         if self.elem is None:
@@ -419,6 +473,65 @@ class HtmlBackedPage:
     def inner_text(self, sel: str) -> str:
         return "\n".join(self.dom.text_parts)
 
+    def evaluate(self, script: str):
+        """Synthesize live DOM_INSPECT_JS output directly from the parsed real HTML served by MockATSServer."""
+        if "form_html_excerpt" in script:
+            fields = []
+            for inp in self.dom.inputs:
+                t = inp.get("type", "text").lower()
+                if t == "hidden":
+                    continue
+                val = inp.get("_file_name") or inp.get("_value", "")
+                lbl = inp.get("_label", "")
+                req = ("required" in inp) or ("*" in lbl)
+                fields.append({
+                    "tag": "input",
+                    "role": "",
+                    "type": t,
+                    "name": inp.get("name", ""),
+                    "id": inp.get("id", ""),
+                    "autocomplete": inp.get("autocomplete", ""),
+                    "placeholder": inp.get("placeholder", ""),
+                    "data_automation_id": inp.get("data-automation-id", ""),
+                    "label": lbl,
+                    "required": req,
+                    "visible": t != "file",
+                    "disabled": False,
+                    "is_empty": not bool(str(val).strip()),
+                    "value_length": len(str(val)),
+                    "aria_invalid": False,
+                    "validation_message": "",
+                    "options": [],
+                })
+            buttons = [
+                {
+                    "tag": b.get("tag", "button"),
+                    "type": b.get("type", ""),
+                    "text": b.get("_text", ""),
+                    "id": b.get("id", ""),
+                    "data_automation_id": b.get("data-automation-id", ""),
+                    "disabled": False,
+                }
+                for b in self.dom.buttons
+            ]
+            has_cap = any(
+                "recaptcha" in (ifr.get("title", "") + ifr.get("src", "")).lower()
+                for ifr in self.dom.iframes
+            )
+            return {
+                "url": self.url,
+                "title": "",
+                "ready_state": "complete",
+                "frameworks": ["mock_html"],
+                "fields": fields,
+                "buttons": buttons,
+                "visible_errors": [],
+                "has_captcha_widget": has_cap,
+                "body_text_excerpt": "\n".join(self.dom.text_parts)[:2500],
+                "form_html_excerpt": self.html[:4000],
+            }
+        return None
+
     def screenshot(self, path: str, full_page: bool = False) -> None:
         p = pathlib.Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -429,12 +542,14 @@ class HtmlBackedPage:
     def _matches_input_selector(self, elem: dict[str, str], sel: str) -> bool:
         if not sel.startswith("input"):
             return False
-        for attr, op, val in re.findall(r"\[([a-z0-9_-]+)(\*?=)['\"]([^'\"]+)['\"](?:\s+i)?\]", sel, re.I):
+        for attr, op, val in re.findall(r"\[([a-z0-9_-]+)(\^=|\*=|=)['\"]([^'\"]+)['\"](?:\s+i)?\]", sel, re.I):
             actual = elem.get(attr.lower(), "").lower()
             target = val.lower()
             if op == "=" and actual != target:
                 return False
             if op == "*=" and target not in actual:
+                return False
+            if op == "^=" and not actual.startswith(target):
                 return False
         return True
 
@@ -450,24 +565,30 @@ class HtmlBackedPage:
             ]
             return _InputLocator(matched[0] if matched else None)
 
-        # Support Apply button selectors
+        # Support Apply / Verify / Submit button selectors
         if sel.startswith(("a[", "button[", "a:has-text", "button:has-text")):
             tag_want = sel.split("[")[0].split(":")[0].lower()
             m_txt = re.search(r":has-text\((['\"])(.*?)\1\)", sel)
-            m_attr = re.search(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"]\]", sel, re.I)
+            attrs_want = re.findall(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"]\]", sel, re.I)
             for b in self.dom.buttons:
                 if b["tag"] != tag_want:
                     continue
-                if m_txt and m_txt.group(2).lower() in b["_text"].lower():
-                    return _ButtonLocator(self, b)
-                if m_attr and b.get(m_attr.group(1).lower(), "") == m_attr.group(2):
-                    return _ButtonLocator(self, b)
+                if attrs_want and not all(b.get(k.lower(), "") == v for k, v in attrs_want):
+                    continue
+                if m_txt and m_txt.group(2).lower() not in b["_text"].lower():
+                    continue
+                return _ButtonLocator(self, b)
             return _ButtonLocator(self, None)
 
-        for elem in self.dom.inputs:
-            if self._matches_input_selector(elem, sel):
-                reset = self._reset_email_field and ("email" in sel.lower())
-                return _InputLocator(elem, simulate_react_reset=reset)
+        # Support comma-separated input selectors (e.g. "input[name*='x' i], textarea[name*='x' i]")
+        sub_sels = [s.strip() for s in sel.split(",") if s.strip()]
+        matches = [
+            elem for elem in self.dom.inputs
+            if any(self._matches_input_selector(elem, sub) for sub in sub_sels)
+        ]
+        if matches:
+            reset = self._reset_email_field and ("email" in sel.lower())
+            return _InputLocator(None, simulate_react_reset=reset, items=matches)
         return _InputLocator(None)
 
     def get_by_label(self, pat: re.Pattern[str]):
@@ -901,6 +1022,125 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
         self.assertEqual(len(queued_second_run), 1)
         self.assertIn("jobs.lever.co/cred/2002", queued_second_run[0])
 
+    # --- Opt-In Verified Auto-Apply + DevTools DOM Inspection + Gmail 8-Box OTP Tests ---
+
+    def test_auto_submit_greenhouse_with_gmail_8box_otp_confirms_submission(self) -> None:
+        """
+        Full verified auto-apply E2E against MockATSServer `/greenhouse-otp/job/202`:
+          1. Fills core fields + explicitly verified `expected_ctc` + resume (all DOM read-back verified).
+          2. DevTools inspector confirms 0 unanswered required fields & 0 CAPTCHAs -> clicks Submit.
+          3. Server transitions to `/greenhouse-otp/verify-code` (Greenhouse 8-box security-input-0..7).
+          4. Auto-apply polls Gmail OTP fetcher -> gets `Ab3K9mP2` -> fills all 8 boxes + verifies read-back
+             -> clicks Verify Code -> reaches `/greenhouse-otp/confirmation` -> `SUBMITTED_CONFIRMED`!
+        """
+        profile_with_verified = {
+            **self.profile,
+            "candidate": self.cand,
+            "verified_application_answers": {
+                **(self.profile.get("verified_application_answers") or {}),
+                "expected_ctc": "35 LPA",
+            },
+        }
+        gmail_calls: list[dict] = []
+
+        def fake_gmail_fetcher(**kwargs):
+            gmail_calls.append(kwargs)
+            return {
+                "ok": True,
+                "code": "Ab3K9mP2",
+                "masked_code": "Ab*****2",
+                "sender": "no-reply@us.greenhouse-mail.io",
+                "subject": "Security code for your application",
+                "backend": "imap",
+            }
+
+        page = HtmlBackedPage()
+        fake_ctx = types.SimpleNamespace(pages=[page])
+        shots_dir = self.tmp_path / "otp_shots"
+        snaps_dir = self.tmp_path / "otp_snaps"
+
+        with patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = af.process_application_tab(
+                page,
+                fake_ctx,
+                f"{self.server.base_url}/greenhouse-otp/job/202",
+                f"{self.server.base_url}/greenhouse-otp/job/202",
+                profile_with_verified,
+                idx=1,
+                auto_submit=True,
+                use_gmail_otp=True,
+                screenshots_dir=shots_dir,
+                snapshots_dir=snaps_dir,
+                code_fetcher=fake_gmail_fetcher,
+            )
+
+        self.assertEqual(rec["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec["submitted"])
+        self.assertTrue(rec["auto_submitted"])
+        self.assertTrue(rec["gmail_otp_used"])
+        self.assertEqual(rec["gmail_otp_masked"], "Ab*****2")
+        self.assertIn("expected_ctc", rec["verified_screening_fields"])
+        self.assertTrue(rec["resume_verified"])
+        self.assertEqual(len(gmail_calls), 1)
+        self.assertTrue(rec["confirmation_url"].endswith("/greenhouse-otp/confirmation"))
+        self.assertTrue(pathlib.Path(rec["filled_screenshot"]).is_file())
+        self.assertTrue(pathlib.Path(rec["submitted_screenshot"]).is_file())
+        self.assertGreaterEqual(len(rec["dom_snapshots"]), 2)
+        self.assertTrue(pathlib.Path(rec["dom_snapshots"][0]).is_file())
+
+    def test_auto_submit_blocks_when_required_screening_field_is_review_required(self) -> None:
+        """If `expected_ctc` is still `REVIEW_REQUIRED`, auto-submit MUST refuse to guess or submit."""
+        profile_unverified = {
+            **self.profile,
+            "candidate": self.cand,
+            "verified_application_answers": {
+                **(self.profile.get("verified_application_answers") or {}),
+                "expected_ctc": "REVIEW_REQUIRED",
+            },
+        }
+        page = HtmlBackedPage()
+        fake_ctx = types.SimpleNamespace(pages=[page])
+        snaps_dir = self.tmp_path / "blocked_snaps"
+
+        with patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = af.process_application_tab(
+                page,
+                fake_ctx,
+                f"{self.server.base_url}/greenhouse-otp/job/202",
+                f"{self.server.base_url}/greenhouse-otp/job/202",
+                profile_unverified,
+                idx=1,
+                auto_submit=True,
+                screenshots_dir=None,
+                snapshots_dir=snaps_dir,
+            )
+
+        self.assertEqual(rec["status"], "NEEDS_HUMAN_INPUT")
+        self.assertFalse(rec["submitted"])
+        self.assertFalse(rec["auto_submitted"])
+        self.assertTrue(any("expected ctc" in str(u.get("label", "")).lower() for u in rec["unanswered_required"]))
+        self.assertEqual(len(rec["dom_snapshots"]), 1)
+
+    def test_auto_submit_pauses_cleanly_on_captcha_without_submitting(self) -> None:
+        page = HtmlBackedPage()
+        fake_ctx = types.SimpleNamespace(pages=[page])
+        with patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = af.process_application_tab(
+                page,
+                fake_ctx,
+                f"{self.server.base_url}/captcha-gate",
+                f"{self.server.base_url}/captcha-gate",
+                {**self.profile, "candidate": self.cand},
+                idx=1,
+                auto_submit=True,
+                screenshots_dir=None,
+                snapshots_dir=None,
+            )
+        self.assertEqual(rec["status"], "CAPTCHA_PAUSED")
+        self.assertTrue(rec["captcha_detected"])
+        self.assertFalse(rec["submitted"])
+        self.assertFalse(rec["auto_submitted"])
+
     # --- Optional Live Chrome / Playwright E2E Test (Personal PC) ---
 
     def test_live_chrome_browser_e2e_fill_and_manual_submit_confirmation(self) -> None:
@@ -909,6 +1149,7 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
         from playwright.sync_api import sync_playwright
 
         shots_dir = self.tmp_path / "live_shots"
+        snaps_dir = self.tmp_path / "live_snaps"
         with sync_playwright() as pw:
             try:
                 browser = pw.chromium.launch(channel="chrome", headless=False)
@@ -917,7 +1158,7 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
             context = browser.new_context(viewport={"width": 1280, "height": 850})
             page = context.new_page()
 
-            # 1. Live Greenhouse page in real Chrome
+            # 1. Live Greenhouse page in real Chrome (safe review mode)
             gh_url = f"{self.server.base_url}/greenhouse/job/101"
             page.goto(gh_url, wait_until="domcontentloaded")
             report = af.fill_page_safe(page, self.cand)
@@ -925,7 +1166,6 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
             self.assertFalse(report["submitted"])
             self.assertGreaterEqual(len(report["verified_fields"]), 5)
             self.assertTrue(report["resume_verified"])
-            # Confirm sensitive fields remain blank in real Chrome DOM
             self.assertEqual(page.locator("input[name='visa_sponsorship']").input_value(), "")
             self.assertEqual(page.locator("input[name='expected_ctc']").input_value(), "")
 
@@ -944,7 +1184,34 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
             af._safe_screenshot(page, post_shot)
             self.assertTrue(post_shot.read_bytes().startswith(b"\x89PNG"))
 
-            # 3. Live Embedded Iframe page (?gh_jid= style) in real Chrome
+            # 3. Live Chrome DevTools + Verified Auto-Apply + 8-Box Gmail OTP flow
+            otp_page = context.new_page()
+            profile_verified = {
+                **self.profile,
+                "candidate": self.cand,
+                "verified_application_answers": {
+                    **(self.profile.get("verified_application_answers") or {}),
+                    "expected_ctc": "35 LPA",
+                },
+            }
+            _, otp_rec = af.process_application_tab(
+                otp_page,
+                context,
+                f"{self.server.base_url}/greenhouse-otp/job/202",
+                f"{self.server.base_url}/greenhouse-otp/job/202",
+                profile_verified,
+                idx=2,
+                auto_submit=True,
+                use_gmail_otp=True,
+                screenshots_dir=shots_dir,
+                snapshots_dir=snaps_dir,
+                code_fetcher=lambda **kw: {"ok": True, "code": "Ab3K9mP2", "masked_code": "Ab*****2", "sender": "no-reply@greenhouse.io", "backend": "mock"},
+            )
+            self.assertEqual(otp_rec["status"], "SUBMITTED_CONFIRMED")
+            self.assertTrue(otp_rec["gmail_otp_used"])
+            self.assertTrue(otp_rec["devtools"].get("cdp_enabled"))
+
+            # 4. Live Embedded Iframe page (?gh_jid= style) in real Chrome
             page.goto(f"{self.server.base_url}/embedded-careers", wait_until="domcontentloaded")
             _, active_emb = af.click_apply_button_if_needed(page, context)
             emb_report = af.fill_page_safe(active_emb, self.cand)

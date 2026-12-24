@@ -38,6 +38,7 @@ def run_chrome_task(
     *,
     profile_path: pathlib.Path = DEFAULT_PROFILE,
     autofill: bool = False,
+    auto_submit: bool = False,
     out_json: pathlib.Path = DEFAULT_OUT,
     screenshots_dir: pathlib.Path = DEFAULT_SHOTS,
     no_wait: bool = False,
@@ -51,7 +52,7 @@ def run_chrome_task(
         ) from exc
 
     af = _load_script("ats_autofill_mod", "ats_autofill.py")
-    cand = af.load_candidate(profile_path)
+    profile = af.load_profile(profile_path)
     target_url = af.prepare_apply_url(url)
     ISOLATED_CHROME_PROFILE.mkdir(parents=True, exist_ok=True)
 
@@ -79,17 +80,25 @@ def run_chrome_task(
             )
 
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto(target_url, wait_until="domcontentloaded", timeout=25000)
-        time.sleep(2.0)
 
-        if autofill:
-            clicked, active_page = af.click_apply_button_if_needed(page, ctx)
-            rep = af.fill_page_safe(active_page, cand)
+        if autofill or auto_submit:
+            active_page, rep = af.process_application_tab(
+                page,
+                ctx,
+                url,
+                target_url,
+                profile,
+                idx=1,
+                auto_submit=auto_submit,
+                use_gmail_otp=True,
+                screenshots_dir=screenshots_dir,
+                snapshots_dir=ROOT / "data" / "custom" / "dom_snapshots",
+            )
             result.update(rep)
-            result["clicked_apply"] = clicked
-            result["filled_screenshot"] = af._safe_screenshot(active_page, screenshots_dir / "custom_filled.png")
             af._monitor_manual_submissions(ctx, [(active_page, result)], screenshots_dir, no_wait=no_wait)
         else:
+            page.goto(target_url, wait_until="domcontentloaded", timeout=25000)
+            time.sleep(2.0)
             result["title"] = page.title()
             result["final_url"] = page.url
             result["screenshot"] = af._safe_screenshot(page, screenshots_dir / "custom_page.png")
@@ -107,10 +116,11 @@ def run_chrome_task(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Project-local interactive Chrome task (never auto-submits).")
+    parser = argparse.ArgumentParser(description="Project-local interactive Chrome task with DevTools inspection & Gmail OTP.")
     parser.add_argument("--url", required=True, help="Target career portal or web page URL.")
     parser.add_argument("--profile", type=pathlib.Path, default=DEFAULT_PROFILE)
-    parser.add_argument("--autofill", action="store_true", help="Safely autofill non-sensitive ATS fields with DOM read-back.")
+    parser.add_argument("--autofill", action="store_true", help="Safely fill non-sensitive ATS fields with DOM read-back.")
+    parser.add_argument("--auto-submit", action="store_true", help="Opt-in verified auto-apply (DevTools inspection + Gmail OTP + read-back verification).")
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUT)
     parser.add_argument("--no-wait", action="store_true")
     args = parser.parse_args()
@@ -119,6 +129,7 @@ def main() -> None:
         args.url,
         profile_path=args.profile,
         autofill=args.autofill,
+        auto_submit=args.auto_submit,
         out_json=args.output,
         no_wait=args.no_wait,
     )

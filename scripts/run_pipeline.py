@@ -44,7 +44,7 @@ def main() -> None:
     parser.add_argument("--catalog-portals", type=int, default=0, help="Optionally scan N extra direct portals from local config/career_pages_catalog.json.")
     parser.add_argument("--catalog-offset", type=int, default=0)
     parser.add_argument("--min-score", type=int, default=70)
-    parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill"), default="dry-run")
+    parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill", "auto-apply"), default="dry-run")
     parser.add_argument("--max-apply", type=int, default=10)
     parser.add_argument("--skip-discover", action="store_true", help="Reuse existing data/raw/discovered_jobs.json")
     parser.add_argument("--include-already-tracked", action="store_true")

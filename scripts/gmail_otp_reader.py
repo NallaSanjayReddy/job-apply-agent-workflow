@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""
+Self-Contained Gmail Verification / Confirmation Code Reader (`scripts/gmail_otp_reader.py`).
+
+Retrieves ATS email verification & security codes (Greenhouse 8-char alphanumeric security codes,
+Workday / Lever / Ashby / iCIMS / SmartRecruiters / Oracle Cloud 4-8 digit OTPs) from the user's
+own Gmail inbox using sanctioned, user-authorized credentials configured strictly via environment
+variables or git-ignored `.env` (NEVER stored in source code):
+
+  Backend 1 — Official Gmail IMAP over TLS (`imap.gmail.com:993`, Python stdlib `imaplib`):
+      GMAIL_EMAIL="you@gmail.com"
+      GMAIL_APP_PASSWORD="xxxx xxxx xxxx xxxx"   # Google Account App Password
+
+  Backend 2 — Official Gmail REST API (Python stdlib `urllib.request`):
+      GMAIL_OAUTH_ACCESS_TOKEN="ya29...."
+
+Security & Privacy:
+  - Read-only inbox lookup (never deletes, sends, or modifies emails; uses BODY.PEEK[]).
+  - Filters strictly by timestamp (`since_epoch`) so stale verification codes are never reused.
+  - Masks codes in logs/reports via `mask_code()` so raw OTPs are never written to trackers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import datetime as dt
+import email
+import email.header
+import email.utils
+import html
+import imaplib
+import json
+import os
+import pathlib
+import re
+import time
+import urllib.parse
+import urllib.request
+from typing import Any
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TAG_RE = re.compile(r"<[^>]+>")
+WS_RE = re.compile(r"\s+")
+
+ATS_EMAIL_HINTS = (
+    "greenhouse", "workday", "myworkday", "lever", "ashby", "smartrecruiters",
+    "icims", "oraclecloud", "rippling", "workable", "bamboohr", "eightfold",
+    "successfactors", "taleo", "jobvite", "recruitee", "career", "recruit",
+    "talent", "application", "security code", "verification code",
+    "confirmation code", "confirm your email", "verify your email", "one-time",
+    "passcode", "otp",
+)
+
+# Common English/ATS words that must NEVER be misread as an alphanumeric security code
+STOPWORDS_LOWER = {
+    "security", "confirm", "verify", "account", "careers", "working", "applied",
+    "applying", "message", "support", "noreply", "privacy", "company", "profile",
+    "address", "browser", "website", "request", "details", "expires", "minutes",
+    "seconds", "because", "through", "welcome", "subject", "please", "thanks",
+    "submit", "resume", "portal", "review", "update", "status", "access",
+    "number", "button", "copied", "github", "google", "mailto", "https", "http",
+    "greenhouse", "workday", "application", "password", "candidate", "complete",
+    "continue", "received", "position", "required", "question", "entering",
+}
+
+# Ordered from most specific labeled prompts to standalone codes inside verified ATS emails
+LABELED_CODE_PATTERNS: list[re.Pattern[str]] = [
+    # Greenhouse: "paste this code into the security code field on your application: Ab3K9mP2"
+    re.compile(
+        r"(?:security\s+code|verification\s+code|confirmation\s+code|one[- ]time\s+(?:code|passcode|password)|"
+        r"verify\s+code|login\s+code|email\s+code|passcode|otp)\s*(?:field[^:\n]{0,40})?(?:is|are|:|\-|\s)+[\s*`\"'<\[]*([A-Za-z0-9]{4,10})\b",
+        re.I,
+    ),
+    # "Enter the code: 482913" or "Use code Ab3K9mP2 to verify"
+    re.compile(
+        r"\b(?:enter|use|paste|copy|type)\s+(?:this\s+|the\s+|following\s+)?(?:8-character\s+|6-digit\s+)?"
+        r"(?:security\s+|verification\s+|confirmation\s+)?code\s*(?:below)?\s*(?:is|:|\-)?\s*[\s*`\"'<\[]*([A-Za-z0-9]{4,10})\b",
+        re.I,
+    ),
+    # Code followed by "is your verification/security code"
+    re.compile(
+        r"\b([A-Za-z0-9]{4,10})\s+is\s+your\s+(?:security|verification|confirmation|one[- ]time|login)\s+(?:code|passcode|pin)\b",
+        re.I,
+    ),
+]
+
+STANDALONE_NUMERIC_RE = re.compile(r"(?<!\d)(\d{6}|\d{4}|\d{8})(?!\d)")
+STANDALONE_ALNUM_LINE_RE = re.compile(r"^\s*([A-Za-z0-9]{6,10})\s*$")
+
+
+def load_local_env(root: pathlib.Path = ROOT) -> None:
+    """Load git-ignored `.env` / `.env.local` key=value pairs into os.environ (without overwriting existing env vars)."""
+    for fname in (".env.local", ".env"):
+        p = root / fname
+        if not p.is_file():
+            continue
+        try:
+            for raw_line in p.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+        except Exception:
+            continue
+
+
+def mask_code(code: str) -> str:
+    c = (code or "").strip()
+    if len(c) <= 3:
+        return "*" * len(c)
+    return f"{c[:2]}{'*' * max(2, len(c) - 3)}{c[-1]}"
+
+
+def _strip_html(raw: str) -> str:
+    if not raw:
+        return ""
+    cleaned = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw, flags=re.I | re.S)
+    cleaned = re.sub(r"<(?:br|p|div|tr|li|h[1-6])\b[^>]*>", "\n", cleaned, flags=re.I)
+    cleaned = TAG_RE.sub(" ", html.unescape(cleaned))
+    lines = [WS_RE.sub(" ", ln).strip() for ln in cleaned.splitlines()]
+    return "\n".join(ln for ln in lines if ln)
+
+
+def _decode_mime_header(value: str) -> str:
+    if not value:
+        return ""
+    parts = email.header.decode_header(value)
+    out: list[str] = []
+    for chunk, charset in parts:
+        if isinstance(chunk, bytes):
+            out.append(chunk.decode(charset or "utf-8", errors="replace"))
+        else:
+            out.append(str(chunk))
+    return "".join(out).strip()
+
+
+def _is_plausible_code(token: str) -> bool:
+    t = (token or "").strip()
+    if not (4 <= len(t) <= 10):
+        return False
+    if t.lower() in STOPWORDS_LOWER:
+        return False
+    # Reject calendar years like 2024, 2025, 2026, 2027
+    if t.isdigit() and 1990 <= int(t) <= 2035:
+        return False
+    # Pure alphabetic tokens are usually normal English words, not verification codes
+    # (Greenhouse 8-char security codes almost always mix letters+digits, or are all-digits OTPs)
+    if t.isalpha():
+        # Only accept mixed-case non-dictionary-like 8-char tokens with at least 2 uppercase + 2 lowercase
+        if len(t) == 8 and sum(c.isupper() for c in t) >= 2 and sum(c.islower() for c in t) >= 2:
+            return True
+        return False
+    return any(c.isdigit() for c in t)
+
+
+def is_ats_verification_email(subject: str, sender: str, body: str, company: str = "", ats_hint: str = "") -> bool:
+    hay = f"{subject}\n{sender}\n{body[:1200]}".lower()
+    if company and company.lower() in hay:
+        if any(k in hay for k in ("code", "verify", "verification", "confirm", "otp", "passcode", "security")):
+            return True
+    if ats_hint and ats_hint.lower() in hay:
+        if any(k in hay for k in ("code", "verify", "verification", "confirm", "otp", "passcode", "security")):
+            return True
+    has_code_intent = any(
+        k in hay
+        for k in ("security code", "verification code", "confirmation code", "verify your email", "confirm your email", "one-time", "passcode", "otp")
+    )
+    has_ats_context = any(h in hay for h in ATS_EMAIL_HINTS)
+    return has_code_intent and has_ats_context
+
+
+def extract_verification_code(
+    subject: str,
+    body: str,
+    sender: str = "",
+    *,
+    company: str = "",
+    ats_hint: str = "",
+) -> str | None:
+    """Extract a 4-10 char verification/security code from an ATS email subject/body."""
+    clean_body = _strip_html(body)
+    combined = f"{subject}\n{clean_body}"
+
+    if not is_ats_verification_email(subject, sender, clean_body, company=company, ats_hint=ats_hint):
+        return None
+
+    # Pass 1: Explicit labeled code patterns (highest precision — handles Greenhouse 8-char & Workday 6-digit)
+    for pat in LABELED_CODE_PATTERNS:
+        for m in pat.finditer(combined):
+            cand = m.group(1).strip()
+            if _is_plausible_code(cand):
+                return cand
+
+    # Pass 2: Isolated line containing only the code (very common in HTML verification emails)
+    for line in clean_body.splitlines():
+        m = STANDALONE_ALNUM_LINE_RE.match(line)
+        if m and _is_plausible_code(m.group(1)):
+            return m.group(1)
+
+    # Pass 3: Standalone 6-digit / 4-digit / 8-digit OTP in body
+    for m in STANDALONE_NUMERIC_RE.finditer(combined):
+        cand = m.group(1)
+        if _is_plausible_code(cand):
+            return cand
+
+    return None
+
+
+def _extract_email_body(msg: email.message.Message) -> str:
+    plain_parts: list[str] = []
+    html_parts: list[str] = []
+    if msg.is_multipart():
+        for part in msg.walk():
+            ctype = (part.get_content_type() or "").lower()
+            disp = str(part.get("Content-Disposition") or "").lower()
+            if "attachment" in disp:
+                continue
+            payload = part.get_payload(decode=True)
+            if not payload:
+                continue
+            charset = part.get_content_charset() or "utf-8"
+            decoded = payload.decode(charset, errors="replace")
+            if ctype == "text/plain":
+                plain_parts.append(decoded)
+            elif ctype == "text/html":
+                html_parts.append(decoded)
+    else:
+        payload = msg.get_payload(decode=True)
+        if payload:
+            charset = msg.get_content_charset() or "utf-8"
+            decoded = payload.decode(charset, errors="replace")
+            if (msg.get_content_type() or "").lower() == "text/html":
+                html_parts.append(decoded)
+            else:
+                plain_parts.append(decoded)
+    return "\n".join(plain_parts) if plain_parts else "\n".join(html_parts)
+
+
+def fetch_latest_code_imap(
+    gmail_email: str,
+    app_password: str,
+    *,
+    company: str = "",
+    ats_hint: str = "",
+    since_epoch: float = 0.0,
+    max_scan: int = 20,
+    imap_host: str = "imap.gmail.com",
+) -> dict[str, Any] | None:
+    """Read-only Gmail IMAP scan of recent INBOX messages for a fresh ATS verification code."""
+    conn = imaplib.IMAP4_SSL(imap_host, 993)
+    try:
+        conn.login(gmail_email, app_password.replace(" ", ""))
+        conn.select("INBOX", readonly=True)
+        typ, data = conn.search(None, "ALL")
+        if typ != "OK" or not data or not data[0]:
+            return None
+        msg_ids = data[0].split()[-max_scan:]
+        # Scan newest messages first
+        for mid in reversed(msg_ids):
+            ftyp, fdata = conn.fetch(mid, "(BODY.PEEK[])")
+            if ftyp != "OK" or not fdata or not isinstance(fdata[0], tuple):
+                continue
+            msg = email.message_from_bytes(fdata[0][1])
+            date_hdr = msg.get("Date") or ""
+            msg_epoch = 0.0
+            try:
+                parsed_dt = email.utils.parsedate_to_datetime(date_hdr)
+                if parsed_dt:
+                    if parsed_dt.tzinfo is None:
+                        parsed_dt = parsed_dt.replace(tzinfo=dt.timezone.utc)
+                    msg_epoch = parsed_dt.timestamp()
+            except Exception:
+                pass
+
+            if since_epoch > 0 and msg_epoch > 0 and msg_epoch < (since_epoch - 20.0):
+                # Older than trigger time (with 20s clock-skew tolerance)
+                continue
+
+            subject = _decode_mime_header(msg.get("Subject") or "")
+            sender = _decode_mime_header(msg.get("From") or "")
+            body = _extract_email_body(msg)
+            code = extract_verification_code(subject, body, sender, company=company, ats_hint=ats_hint)
+            if code:
+                return {
+                    "ok": True,
+                    "code": code,
+                    "masked_code": mask_code(code),
+                    "sender": sender,
+                    "subject": subject,
+                    "received_at": date_hdr,
+                    "backend": "imap",
+                }
+        return None
+    finally:
+        try:
+            conn.logout()
+        except Exception:
+            pass
+
+
+def fetch_latest_code_gmail_api(
+    access_token: str,
+    *,
+    company: str = "",
+    ats_hint: str = "",
+    since_epoch: float = 0.0,
+    max_scan: int = 12,
+) -> dict[str, Any] | None:
+    """Read-only Gmail REST API lookup using a user-provided OAuth2 Bearer access token."""
+    q_parts = ["(verification OR security OR confirmation OR passcode OR otp OR greenhouse OR workday)"]
+    if since_epoch > 0:
+        q_parts.append(f"after:{max(0, int(since_epoch) - 60)}")
+    params = urllib.parse.urlencode({"q": " ".join(q_parts), "maxResults": str(max_scan)})
+    headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
+
+    req = urllib.request.Request(f"https://gmail.googleapis.com/gmail/v1/users/me/messages?{params}", headers=headers)
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        listing = json.loads(resp.read().decode("utf-8", errors="replace"))
+
+    for item in listing.get("messages") or []:
+        mid = item.get("id")
+        if not mid:
+            continue
+        mreq = urllib.request.Request(
+            f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{urllib.parse.quote(mid)}?format=full",
+            headers=headers,
+        )
+        with urllib.request.urlopen(mreq, timeout=12) as mresp:
+            mdata = json.loads(mresp.read().decode("utf-8", errors="replace"))
+
+        internal_ms = float(mdata.get("internalDate") or 0)
+        if since_epoch > 0 and internal_ms > 0 and (internal_ms / 1000.0) < (since_epoch - 20.0):
+            continue
+
+        payload = mdata.get("payload") or {}
+        hdrs = {h.get("name", "").lower(): h.get("value", "") for h in (payload.get("headers") or [])}
+        subject = hdrs.get("subject", "")
+        sender = hdrs.get("from", "")
+        date_hdr = hdrs.get("date", "")
+
+        body_chunks: list[str] = []
+        stack = [payload]
+        while stack:
+            node = stack.pop()
+            bdata = (node.get("body") or {}).get("data")
+            if bdata:
+                try:
+                    padded = bdata + "=" * (-len(bdata) % 4)
+                    body_chunks.append(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8", errors="replace"))
+                except Exception:
+                    pass
+            for child in node.get("parts") or []:
+                stack.append(child)
+        body = "\n".join(body_chunks) or str(mdata.get("snippet") or "")
+
+        code = extract_verification_code(subject, body, sender, company=company, ats_hint=ats_hint)
+        if code:
+            return {
+                "ok": True,
+                "code": code,
+                "masked_code": mask_code(code),
+                "sender": sender,
+                "subject": subject,
+                "received_at": date_hdr,
+                "backend": "gmail_api",
+            }
+    return None
+
+
+def get_gmail_config_status() -> dict[str, Any]:
+    load_local_env()
+    gmail_email = os.environ.get("GMAIL_EMAIL", "").strip()
+    app_pwd = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+    oauth_tok = os.environ.get("GMAIL_OAUTH_ACCESS_TOKEN", "").strip()
+    if gmail_email and app_pwd:
+        return {"configured": True, "backend": "imap", "email": gmail_email}
+    if oauth_tok:
+        return {"configured": True, "backend": "gmail_api", "email": gmail_email or "(oauth)"}
+    return {
+        "configured": False,
+        "backend": "none",
+        "note": (
+            "Set GMAIL_EMAIL and GMAIL_APP_PASSWORD (Google Account App Password) or GMAIL_OAUTH_ACCESS_TOKEN "
+            "in your environment or git-ignored .env.local to enable automatic Gmail verification code retrieval."
+        ),
+    }
+
+
+def wait_for_verification_code(
+    *,
+    company: str = "",
+    ats_hint: str = "",
+    since_epoch: float | None = None,
+    timeout_s: int = 90,
+    poll_interval_s: float = 4.0,
+) -> dict[str, Any]:
+    """
+    Poll the user's configured Gmail account until a fresh ATS verification/security code arrives.
+    Never crashes if Gmail is unconfigured — returns a structured dict so the caller can pause cleanly.
+    """
+    load_local_env()
+    cfg = get_gmail_config_status()
+    if not cfg["configured"]:
+        return {"ok": False, "code": "", "masked_code": "", "reason": cfg["note"], "backend": "none"}
+
+    cutoff = since_epoch if since_epoch is not None else (time.time() - 300.0)
+    deadline = time.time() + max(1, timeout_s)
+    last_err = ""
+
+    while True:
+        try:
+            if cfg["backend"] == "imap":
+                hit = fetch_latest_code_imap(
+                    os.environ["GMAIL_EMAIL"].strip(),
+                    os.environ["GMAIL_APP_PASSWORD"].strip(),
+                    company=company,
+                    ats_hint=ats_hint,
+                    since_epoch=cutoff,
+                )
+            else:
+                hit = fetch_latest_code_gmail_api(
+                    os.environ["GMAIL_OAUTH_ACCESS_TOKEN"].strip(),
+                    company=company,
+                    ats_hint=ats_hint,
+                    since_epoch=cutoff,
+                )
+            if hit:
+                return hit
+        except Exception as exc:
+            last_err = str(exc)
+
+        if time.time() >= deadline:
+            break
+        time.sleep(max(0.2, poll_interval_s))
+
+    return {
+        "ok": False,
+        "code": "",
+        "masked_code": "",
+        "reason": last_err or f"Timed out after {timeout_s}s waiting for a fresh verification code in Gmail.",
+        "backend": cfg["backend"],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Read a fresh ATS confirmation/security code from your Gmail inbox.")
+    parser.add_argument("--company", default="", help="Optional company name hint (e.g. 'Databricks').")
+    parser.add_argument("--ats", default="", help="Optional ATS hint (e.g. 'greenhouse', 'workday').")
+    parser.add_argument("--lookback-seconds", type=int, default=300, help="Only match emails received within the last N seconds.")
+    parser.add_argument("--timeout", type=int, default=30, help="Seconds to poll Gmail before giving up.")
+    parser.add_argument("--check-config", action="store_true", help="Verify whether Gmail env vars are configured.")
+    args = parser.parse_args()
+
+    if args.check_config:
+        print(json.dumps(get_gmail_config_status(), indent=2))
+        return
+
+    res = wait_for_verification_code(
+        company=args.company,
+        ats_hint=args.ats,
+        since_epoch=time.time() - args.lookback_seconds,
+        timeout_s=args.timeout,
+    )
+    # Redact raw code on stdout unless caller imports programmatically? Print full JSON for CLI piping.
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    raise SystemExit(0 if res.get("ok") else 1)
+
+
+if __name__ == "__main__":
+    main()

@@ -44,7 +44,7 @@ def init_local_configs(root: pathlib.Path = ROOT) -> list[str]:
         elif dst.exists():
             print(f"[setup] Keeping existing private config: {dst}")
 
-    for sub in ("data/raw", "data/filtered", "data/matched/packets", "data/matched/screenshots", "data/logs", "resume"):
+    for sub in ("data/raw", "data/filtered", "data/matched/packets", "data/matched/screenshots", "data/matched/dom_snapshots", "data/custom", "data/logs", "resume"):
         (root / sub).mkdir(parents=True, exist_ok=True)
     print("[setup] Data & resume directories ready.")
     return created

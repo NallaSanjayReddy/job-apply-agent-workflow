@@ -1,57 +1,71 @@
 #!/usr/bin/env python3
 """
-Self-contained Playwright ATS Autofill Helper with DOM Read-Back Verification
-and Human-in-the-Loop Post-Submit Confirmation Detection (NEVER Clicks Submit).
+Self-contained Playwright ATS Autofill & Verified Auto-Apply Engine (`scripts/ats_autofill.py`).
 
-How this script confirms data is filled & whether you submitted:
-  1. Fill Read-Back Verification: After filling every non-sensitive field, immediately
-     reads back `input_value()` from the DOM (and verifies uploaded resume filename on
-     `<input type="file">`) so silently-reset React inputs are caught as unverified.
-  2. Pre-Submit Proof Screenshot: Saves `<idx>_<host>_filled.png` showing filled fields
-     and proving sensitive fields (visa, CTC, notice, EEO, dates) were left blank.
-  3. Post-Submit Confirmation Monitor: While Chrome stays open for your manual review,
-     polls each tab for real ATS confirmation signals (URL `/confirmation`, `/thanks`,
-     `/submitted` or DOM confirmation text like "Thank you for applying" / "Application
-     received" without validation errors). When detected, saves `_submitted.png` proof
-     and marks the job `SUBMITTED_CONFIRMED`.
-  4. Structured JSON Audit Report (`data/matched/autofill_report.json`): Consumed by
-     Stage 4 (`04_prepare_and_autofill.py`) to record exact per-job verified status in
-     `data/applications_tracker.csv` & `.md`.
+Two explicit modes:
+  1. Default Safe Review Mode (`--mode autofill`, `auto_submit=False`):
+     - Fills ONLY non-sensitive repetitive fields + uploads resume.
+     - Verifies every filled value via live DOM read-back (`input_value()` + `files[0].name`).
+     - Saves pre-submit proof screenshot & live Chrome DevTools DOM/JS state snapshot.
+     - NEVER fills sensitive fields and NEVER clicks Submit — monitors tabs for your manual Submit.
 
-Safety Rules:
-  - Uses an isolated browser profile (~/.sde_job_agent_chrome_profile).
-  - NEVER fills legal/visa/sponsorship/CTC/salary/notice-period/EEO/criminal-history fields.
-  - NEVER bypasses CAPTCHAs or login prompts.
-  - NEVER clicks final Submit — leaves Chrome open for manual user review and submission.
+  2. Opt-In Verified Auto-Apply Mode (`--auto-submit` / Stage 4 `--mode auto-apply`):
+     - Runs a continuous Chrome DevTools (CDP) + DOM/JS inspection loop across multi-step ATS forms:
+       Observe DOM/JS/Console/Network -> Fill Core & Explicitly Verified Profile Answers ->
+       Verify DOM Read-Back -> Advance Multi-Step Wizards -> Fetch Fresh Gmail Verification/Security
+       Code (Greenhouse 8-char / Workday 6-digit OTP via `scripts/gmail_otp_reader.py`) ->
+       Submit ONLY When 0 Unanswered Required Fields & 0 Validation Errors -> Confirm via DOM + HTTP 2xx.
+     - HARD SAFETY STOPS (never bypassed):
+       * CAPTCHA / reCAPTCHA / hCaptcha / Cloudflare Turnstile / Altcha -> pauses (`CAPTCHA_PAUSED`).
+       * Unanswered required fields with no verified answer (`REVIEW_REQUIRED`) -> stops (`NEEDS_HUMAN_INPUT`)
+         and writes a full DOM/HTML snapshot so you or the agent can inspect & resolve it without guessing.
+       * Login / password walls -> pauses (`LOGIN_REQUIRED`) so you sign in once in the isolated Chrome profile.
+       * NEVER touches password, SSN, DOB, or criminal-history disclosures automatically.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import pathlib
 import re
 import sys
 import time
 import urllib.parse
-from typing import Any
+from typing import Any, Callable
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_PROFILE = ROOT / "config" / "candidate_profile.json"
 DEFAULT_URLS = ROOT / "data" / "matched" / "autofill_urls.txt"
 DEFAULT_REPORT = ROOT / "data" / "matched" / "autofill_report.json"
 DEFAULT_SCREENSHOTS = ROOT / "data" / "matched" / "screenshots"
+DEFAULT_SNAPSHOTS = ROOT / "data" / "matched" / "dom_snapshots"
 ISOLATED_PROFILE = pathlib.Path.home() / ".sde_job_agent_chrome_profile"
 
-# Hard guard: NEVER fill any input whose name/id/placeholder/aria-label hints at sensitive/legal/comp fields
+
+def _load_sibling(name: str, filename: str):
+    spec = importlib.util.spec_from_file_location(name, str(SCRIPTS_DIR / filename))
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_otp_mod = _load_sibling("gmail_otp_reader_mod", "gmail_otp_reader.py")
+_devtools_mod = _load_sibling("devtools_inspector_mod", "devtools_inspector.py")
+
+# Hard guard: NEVER fill these in default autofill mode (and NEVER touch password/criminal/ssn/dob even in auto-submit)
 SENSITIVE_FIELD_RE = re.compile(
     r"(visa|sponsor|authoriz|eligib|salary|ctc|compensation|pay\b|notice|criminal|felony|convict|"
     r"gender|sex\b|race|ethnic|hispanic|veteran|disabilit|eeo|pronoun|relocat|password|ssn|birth|dob|start.?date|end.?date)",
     re.I,
 )
+NEVER_AUTO_FILL_RE = re.compile(r"(password|passphrase|\bssn\b|social\s+security|criminal|felony|convict|date\s+of\s+birth|\bdob\b)", re.I)
 
-# Confirmation & validation detection patterns for human-in-the-loop manual Submit tracking
+# Confirmation & validation detection patterns
 CONFIRMATION_URL_RE = re.compile(
     r"(/confirmation\b|/thanks\b|/thank[-_]?you\b|/submitted\b|/application[-_]?received\b|"
     r"[?&]confirmation=true|[#&]confirmation\b)",
@@ -76,7 +90,13 @@ VALIDATION_ERROR_RE = re.compile(
     r"missing\s+required)",
     re.I,
 )
-CAPTCHA_TEXT_RE = re.compile(r"(not\s+a\s+robot|recaptcha|hcaptcha|verify\s+you\s+are\s+human)", re.I)
+CAPTCHA_TEXT_RE = re.compile(r"(not\s+a\s+robot|recaptcha|hcaptcha|cloudflare\s+turnstile|verify\s+you\s+are\s+human)", re.I)
+OTP_PROMPT_RE = re.compile(
+    r"(security\s+code|verification\s+code|confirmation\s+code|email\s+code|"
+    r"8[- ]character\s+(?:security\s+)?code|6[- ]digit\s+code|enter\s+the\s+code\s+sent\s+to|"
+    r"one[- ]time\s+(?:code|passcode))",
+    re.I,
+)
 
 # Strictly non-sensitive repetitive fields: (candidate_key, css_selectors, label_regex)
 FIELD_SPECS: list[tuple[str, list[str], re.Pattern[str]]] = [
@@ -184,6 +204,20 @@ FIELD_SPECS: list[tuple[str, list[str], re.Pattern[str]]] = [
     ),
 ]
 
+# Opt-in verified screening question mappings (ONLY used when --auto-submit / --fill-verified-answers AND answer != REVIEW_REQUIRED)
+SCREENING_LABEL_RULES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"(sponsor|visa\s+sponsorship|require\s+sponsorship)", re.I), "visa_sponsorship_needed"),
+    (re.compile(r"(authorized\s+to\s+work|legally\s+authorized|work\s+authorization|eligible\s+to\s+work)", re.I), "work_authorization"),
+    (re.compile(r"(expected\s+(?:ctc|salary|compensation|pay)|desired\s+salary)", re.I), "expected_ctc"),
+    (re.compile(r"(current\s+(?:ctc|salary|compensation|pay))", re.I), "current_ctc"),
+    (re.compile(r"(notice\s+period|how\s+soon\s+can\s+you\s+start|availability\s+to\s+join)", re.I), "notice_period_days"),
+    (re.compile(r"(willing\s+to\s+relocate|open\s+to\s+relocat)", re.I), "willing_to_relocate"),
+    (re.compile(r"(years?\s+of\s+(?:total\s+|relevant\s+|professional\s+)?experience)", re.I), "years_of_experience"),
+    (re.compile(r"(how\s+did\s+you\s+hear|where\s+did\s+you\s+hear|source)", re.I), "heard_about_us"),
+    (re.compile(r"(work\s+mode|hybrid|remote\s+preference)", re.I), "work_mode_preference"),
+    (re.compile(r"(gender|race|ethnicity|veteran|disability|hispanic)", re.I), "eeo_default"),
+]
+
 APPLY_BUTTON_SELECTORS = [
     "a[data-automation-id='adventureButton']",
     "button[data-automation-id='adventureButton']",
@@ -198,10 +232,60 @@ APPLY_BUTTON_SELECTORS = [
     "button:has-text('Apply')",
 ]
 
+NEXT_STEP_SELECTORS = [
+    "button[data-automation-id='bottom-navigation-next-button']",
+    "button:has-text('Save and Continue')",
+    "button:has-text('Save & Continue')",
+    "button:has-text('Continue')",
+    "button:has-text('Next')",
+]
+
+VERIFY_CODE_BUTTON_SELECTORS = [
+    "button:has-text('Verify Code')",
+    "button:has-text('Verify Email')",
+    "button:has-text('Confirm Code')",
+    "button:has-text('Submit Code')",
+    "button:has-text('Verify')",
+]
+
+SUBMIT_BUTTON_SELECTORS = [
+    "button[data-automation-id='bottom-navigation-next-button']:has-text('Submit')",
+    "button[id='submit_app']",
+    "button[type='submit']:has-text('Submit Application')",
+    "button[type='submit']:has-text('Submit application')",
+    "button:has-text('Submit Application')",
+    "button:has-text('Submit my application')",
+    "button:has-text('Complete Application')",
+    "button[type='submit']:has-text('Submit')",
+    "input[type='submit']",
+    "button[type='submit']",
+]
+
+OTP_SINGLE_INPUT_SELECTORS = [
+    "input[autocomplete='one-time-code' i]",
+    "input[name*='security_code' i]",
+    "input[id*='security_code' i]",
+    "input[name*='verification_code' i]",
+    "input[id*='verification_code' i]",
+    "input[name*='confirmation_code' i]",
+    "input[id*='confirmation_code' i]",
+    "input[name*='otp' i]",
+    "input[id*='otp' i]",
+    "input[placeholder*='security code' i]",
+    "input[placeholder*='verification code' i]",
+    "input[placeholder*='confirmation code' i]",
+]
+
+OTP_LABEL_RE = re.compile(r"(security\s*code|verification\s*code|confirmation\s*code|email\s*code|one[- ]time|\botp\b)", re.I)
+
+
+def load_profile(profile_path: pathlib.Path) -> dict[str, Any]:
+    path = profile_path if profile_path.exists() else (ROOT / "config" / "candidate_profile.example.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
 
 def load_candidate(profile_path: pathlib.Path) -> dict[str, Any]:
-    path = profile_path if profile_path.exists() else (ROOT / "config" / "candidate_profile.example.json")
-    return json.loads(path.read_text(encoding="utf-8")).get("candidate", {})
+    return load_profile(profile_path).get("candidate", {})
 
 
 def prepare_apply_url(url: str) -> str:
@@ -213,13 +297,11 @@ def prepare_apply_url(url: str) -> str:
     host = (parsed.netloc or "").lower()
     path = (parsed.path or "").rstrip("/")
 
-    # Lever: https://jobs.lever.co/<company>/<uuid> -> .../apply (0 inputs on overview, 20+ inputs on /apply)
     if "jobs.lever.co" in host:
         segs = [s for s in path.split("/") if s]
         if len(segs) == 2 and segs[-1].lower() != "apply":
             return urllib.parse.urlunparse(parsed._replace(path=f"{path}/apply"))
 
-    # Ashby: https://jobs.ashbyhq.com/<company>/<uuid> -> .../application (opens Application tab directly)
     if "jobs.ashbyhq.com" in host:
         segs = [s for s in path.split("/") if s]
         if len(segs) == 2 and segs[-1].lower() != "application":
@@ -255,6 +337,10 @@ def _is_sensitive_input(loc: Any) -> bool:
     if "password" in joined.lower():
         return True
     return bool(SENSITIVE_FIELD_RE.search(joined))
+
+
+def _is_never_auto_fill(text: str) -> bool:
+    return bool(NEVER_AUTO_FILL_RE.search(text or ""))
 
 
 def _iter_targets(page: Any) -> list[Any]:
@@ -320,17 +406,21 @@ def click_apply_button_if_needed(page: Any, ctx: Any = None) -> tuple[bool, Any]
     return False, page
 
 
-def _try_fill_and_verify(loc: Any, field_key: str, val: str) -> tuple[str, bool, int]:
+def _try_fill_and_verify(loc: Any, field_key: str, val: str, *, allow_sensitive: bool = False) -> tuple[str, bool, int]:
     """
     Attempt to fill `loc` with `val` and immediately read back `input_value()` from DOM.
-    Returns (outcome, verified, actual_len) where outcome is one of:
-      'filled_verified', 'filled_unverified', 'already_filled', 'skipped_sensitive', 'not_applicable'
+    Returns (outcome, verified, actual_len).
     """
     try:
         if loc.count() <= 0 or not loc.is_visible() or not loc.is_editable():
             return "not_applicable", False, 0
-        if _is_sensitive_input(loc):
+        if not allow_sensitive and _is_sensitive_input(loc):
             return "skipped_sensitive", False, 0
+        # Even when allow_sensitive=True (opt-in verified answers), NEVER fill password/criminal/ssn/dob
+        if allow_sensitive:
+            meta = " ".join(str(loc.get_attribute(a) or "") for a in ("name", "id", "placeholder", "aria-label", "type"))
+            if _is_never_auto_fill(meta):
+                return "skipped_sensitive", False, 0
         current = (loc.input_value() or "").strip()
         if current:
             return "already_filled", _values_match(field_key, val, current), len(current)
@@ -375,11 +465,263 @@ def _read_page_text_and_url(page: Any) -> tuple[str, str]:
     return cur_url, "\n".join(chunks)
 
 
-def detect_submission_status(page: Any, initial_url: str = "") -> dict[str, Any]:
+def resolve_verified_screening_answer(question_text: str, profile: dict[str, Any]) -> tuple[str, str] | None:
     """
-    Inspect an open ATS page (and its iframes) to determine whether the user has manually
-    submitted the application, encountered a validation error / CAPTCHA, or is still reviewing.
-    NEVER clicks Submit.
+    Look up an explicitly user-verified screening answer from `profile['verified_application_answers']`
+    (or `candidate.years_of_experience` / `candidate.education`).
+    NEVER fabricates — returns None whenever the configured value is missing, blank, or 'REVIEW_REQUIRED'.
+    """
+    if not question_text or _is_never_auto_fill(question_text):
+        return None
+    answers = profile.get("verified_application_answers") or {}
+    cand = profile.get("candidate") or {}
+    edu = cand.get("education") or {}
+
+    for pat, key in SCREENING_LABEL_RULES:
+        if pat.search(question_text):
+            raw = answers.get(key)
+            if raw is None and key == "years_of_experience":
+                raw = cand.get("years_of_experience")
+            if raw is None:
+                return None
+            if isinstance(raw, bool):
+                val = "Yes" if raw else "No"
+            else:
+                val = str(raw).strip()
+            if not val or val.upper() == "REVIEW_REQUIRED":
+                return None
+            return key, val
+
+    ql = question_text.lower()
+    if "university" in ql or "school" in ql or "college" in ql:
+        v = str(edu.get("university") or "").strip()
+        return ("education.university", v) if v and v.upper() != "REVIEW_REQUIRED" else None
+    if "degree" in ql:
+        v = str(edu.get("degree") or "").strip()
+        return ("education.degree", v) if v and v.upper() != "REVIEW_REQUIRED" else None
+    if "major" in ql or "discipline" in ql or "field of study" in ql:
+        v = str(edu.get("major") or "").strip()
+        return ("education.major", v) if v and v.upper() != "REVIEW_REQUIRED" else None
+    if "graduation" in ql and "year" in ql:
+        v = str(edu.get("graduation_year") or "").strip()
+        return ("education.graduation_year", v) if v else None
+    return None
+
+
+def fill_verified_screening_fields(page: Any, profile: dict[str, Any]) -> dict[str, Any]:
+    """
+    Opt-in screening question filler (used only in `--auto-submit` / `--fill-verified-answers`).
+    Fills ONLY fields with explicit, non-REVIEW_REQUIRED verified answers in candidate_profile.json.
+    Supports text inputs, textareas, native `<select>`, and ARIA comboboxes (`react-select`).
+    """
+    filled_keys: list[str] = []
+    verified_keys: list[str] = []
+    targets = _iter_targets(page)
+
+    for pat, key in SCREENING_LABEL_RULES:
+        resolved = resolve_verified_screening_answer(key.replace("_", " "), profile)
+        if not resolved:
+            continue
+        ans_key, ans_val = resolved
+        for target in targets:
+            # 1. Try semantic label match (`get_by_label`)
+            get_by_label = getattr(target, "get_by_label", None)
+            if callable(get_by_label):
+                try:
+                    loc = get_by_label(pat).first
+                    if loc.count() > 0 and loc.is_visible():
+                        tag_name = ""
+                        eval_fn = getattr(loc, "evaluate", None)
+                        if callable(eval_fn):
+                            try:
+                                tag_name = str(eval_fn("el => el.tagName.toLowerCase()") or "")
+                            except Exception:
+                                tag_name = ""
+                        if tag_name == "select":
+                            sel_fn = getattr(loc, "select_option", None)
+                            if callable(sel_fn):
+                                try:
+                                    sel_fn(label=ans_val, timeout=2000)
+                                except Exception:
+                                    sel_fn(value=ans_val, timeout=2000)
+                                filled_keys.append(ans_key)
+                                verified_keys.append(ans_key)
+                                break
+                        else:
+                            outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
+                            if outcome in ("filled_verified", "filled_unverified"):
+                                filled_keys.append(ans_key)
+                                if is_ver:
+                                    verified_keys.append(ans_key)
+                                break
+                except Exception:
+                    pass
+
+            # 2. Try attribute name match for inputs (`input[name*='expected_ctc' i]`, etc.)
+            for attr_hint in (key, key.replace("_needed", ""), key.replace("_days", "")):
+                try:
+                    loc = target.locator(f"input[name*='{attr_hint}' i], textarea[name*='{attr_hint}' i]").first
+                    outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
+                    if outcome in ("filled_verified", "filled_unverified"):
+                        filled_keys.append(ans_key)
+                        if is_ver:
+                            verified_keys.append(ans_key)
+                        break
+                except Exception:
+                    continue
+            if ans_key in filled_keys:
+                break
+
+    return {"filled_screening": filled_keys, "verified_screening": verified_keys}
+
+
+def fill_otp_code(page: Any, code: str) -> dict[str, Any]:
+    """
+    Enter an email verification / security code into either:
+      - Multi-box single-character inputs (e.g. Greenhouse's 8-box `security-input-0..7`), OR
+      - A single verification/security code `<input>` matched by CSS selector or `<label>`.
+    Always verifies via DOM read-back.
+    """
+    clean_code = (code or "").strip()
+    if not clean_code:
+        return {"filled": False, "verified": False, "mode": "none"}
+
+    targets = _iter_targets(page)
+
+    # Mode 1: Multi-box OTP widget (e.g. Greenhouse `id="security-input-0"`..`7` or `maxlength="1"` inputs)
+    for target in targets:
+        for multi_sel in ("input[id^='security-input-']", "input[name*='code' i][maxlength='1']", "input[autocomplete='one-time-code'][maxlength='1']"):
+            try:
+                group = target.locator(multi_sel)
+                cnt = group.count()
+                if cnt >= len(clean_code) and cnt <= 10:
+                    readback_chars: list[str] = []
+                    for i, ch in enumerate(clean_code):
+                        box = group.nth(i)
+                        box.fill(ch, timeout=1500)
+                        readback_chars.append((box.input_value() or "").strip())
+                    actual = "".join(readback_chars)
+                    return {
+                        "filled": True,
+                        "verified": actual.lower() == clean_code.lower(),
+                        "mode": f"multi_box_{cnt}",
+                    }
+            except Exception:
+                continue
+
+    # Mode 2: Single verification-code input via CSS selector
+    for target in targets:
+        for sel in OTP_SINGLE_INPUT_SELECTORS:
+            try:
+                loc = target.locator(sel).first
+                if loc.count() > 0 and loc.is_visible() and loc.is_editable():
+                    loc.fill(clean_code, timeout=2000)
+                    actual = (loc.input_value() or "").strip()
+                    return {
+                        "filled": True,
+                        "verified": actual.lower() == clean_code.lower(),
+                        "mode": "single_css",
+                    }
+            except Exception:
+                continue
+
+    # Mode 3: Single verification-code input via semantic <label>
+    for target in targets:
+        get_by_label = getattr(target, "get_by_label", None)
+        if not callable(get_by_label):
+            continue
+        try:
+            loc = get_by_label(OTP_LABEL_RE).first
+            if loc.count() > 0 and loc.is_visible() and loc.is_editable():
+                loc.fill(clean_code, timeout=2000)
+                actual = (loc.input_value() or "").strip()
+                return {
+                    "filled": True,
+                    "verified": actual.lower() == clean_code.lower(),
+                    "mode": "single_label",
+                }
+        except Exception:
+            continue
+
+    return {"filled": False, "verified": False, "mode": "not_found"}
+
+
+def click_action_button(page: Any, selectors: list[str]) -> tuple[bool, str]:
+    """Click the first visible, enabled button matching `selectors` across main page + iframes."""
+    for target in _iter_targets(page):
+        for sel in selectors:
+            try:
+                btn = target.locator(sel).first
+                if btn.count() > 0 and btn.is_visible():
+                    is_disabled_fn = getattr(btn, "is_disabled", None)
+                    if callable(is_disabled_fn) and is_disabled_fn():
+                        continue
+                    btn_text = ""
+                    try:
+                        btn_text = (btn.inner_text() or sel).strip()[:60]
+                    except Exception:
+                        btn_text = sel
+                    btn.click(timeout=3000)
+                    return True, btn_text
+            except Exception:
+                continue
+    return False, ""
+
+
+def handle_email_verification_code(
+    page: Any,
+    *,
+    company: str = "",
+    ats_hint: str = "",
+    since_epoch: float | None = None,
+    timeout_s: int = 90,
+    auto_click_verify: bool = False,
+    code_fetcher: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """
+    Fetch a fresh ATS verification/security code from the user's Gmail inbox, enter it into
+    the active ATS page, verify DOM read-back, and (when `auto_click_verify=True`) click Verify/Submit.
+    """
+    fetcher = code_fetcher or _otp_mod.wait_for_verification_code
+    otp_res = fetcher(
+        company=company,
+        ats_hint=ats_hint,
+        since_epoch=since_epoch,
+        timeout_s=timeout_s,
+    )
+    if not otp_res or not otp_res.get("ok") or not otp_res.get("code"):
+        return {
+            "ok": False,
+            "masked_code": "",
+            "verified_readback": False,
+            "reason": (otp_res or {}).get("reason", "No verification code retrieved from Gmail."),
+        }
+
+    code = str(otp_res["code"]).strip()
+    fill_res = fill_otp_code(page, code)
+    clicked_btn = ""
+    if fill_res["filled"] and fill_res["verified"] and auto_click_verify:
+        did_click, clicked_btn = click_action_button(page, VERIFY_CODE_BUTTON_SELECTORS + SUBMIT_BUTTON_SELECTORS)
+        if did_click:
+            time.sleep(2.0)
+
+    return {
+        "ok": bool(fill_res["filled"] and fill_res["verified"]),
+        "masked_code": otp_res.get("masked_code") or _otp_mod.mask_code(code),
+        "verified_readback": bool(fill_res["verified"]),
+        "fill_mode": fill_res["mode"],
+        "clicked_button": clicked_btn,
+        "sender": otp_res.get("sender", ""),
+        "subject": otp_res.get("subject", ""),
+        "backend": otp_res.get("backend", ""),
+        "reason": "" if fill_res["verified"] else f"OTP input fill/read-back failed (mode={fill_res['mode']})",
+    }
+
+
+def detect_submission_status(page: Any, initial_url: str = "", monitor: Any = None) -> dict[str, Any]:
+    """
+    Inspect an open ATS page (and its iframes + optional DevTools monitor) to determine whether
+    the application was confirmed submitted, hit an OTP prompt / validation error / CAPTCHA, or is pending.
     """
     is_closed_fn = getattr(page, "is_closed", None)
     if callable(is_closed_fn):
@@ -400,7 +742,9 @@ def detect_submission_status(page: Any, initial_url: str = "") -> dict[str, Any]
     has_captcha = bool(CAPTCHA_TEXT_RE.search(body_l))
     if not has_captcha:
         try:
-            has_captcha = page.locator("iframe[src*='recaptcha'], iframe[title*='recaptcha' i], iframe[src*='hcaptcha']").count() > 0
+            has_captcha = page.locator(
+                "iframe[src*='recaptcha'], iframe[title*='recaptcha' i], iframe[src*='hcaptcha'], iframe[src*='turnstile']"
+            ).count() > 0
         except Exception:
             pass
 
@@ -408,7 +752,6 @@ def detect_submission_status(page: Any, initial_url: str = "") -> dict[str, Any]
     url_match = CONFIRMATION_URL_RE.search(cur_url)
     err_match = VALIDATION_ERROR_RE.search(body_text)
 
-    # Strong confirmation text wins unless a visible validation error contradicts it without a confirmation URL
     if text_match and (not err_match or url_match):
         return {
             "status": "SUBMITTED_CONFIRMED",
@@ -417,7 +760,6 @@ def detect_submission_status(page: Any, initial_url: str = "") -> dict[str, Any]
             "evidence": f"DOM confirmation text: '{text_match.group(0).strip()}'",
         }
 
-    # Confirmation URL transition (e.g. /thanks or /confirmation) with no validation error
     if url_match and not err_match and (not initial_url or cur_url.rstrip("/") != initial_url.rstrip("/") or "confirmation" in cur_url.lower() or "/thanks" in cur_url.lower()):
         return {
             "status": "SUBMITTED_CONFIRMED",
@@ -442,6 +784,17 @@ def detect_submission_status(page: Any, initial_url: str = "") -> dict[str, Any]
             "evidence": f"Form validation message: '{err_match.group(0).strip()}'",
         }
 
+    # Check if DevTools observed a 2xx application submission POST alongside a clean page change
+    if monitor is not None:
+        snap = monitor.snapshot()
+        if snap.get("submit_post_2xx") and initial_url and cur_url.rstrip("/") != initial_url.rstrip("/"):
+            return {
+                "status": "SUBMITTED_CONFIRMED",
+                "submitted": True,
+                "confirmation_url": cur_url,
+                "evidence": f"DevTools HTTP {snap['submit_post_2xx'][-1]['status']} POST + redirect",
+            }
+
     return {
         "status": "FILLED_PENDING_SUBMIT",
         "submitted": False,
@@ -464,7 +817,9 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
     captcha_detected = bool(CAPTCHA_TEXT_RE.search(body_text))
     if not captcha_detected:
         try:
-            captcha_detected = page.locator("iframe[src*='recaptcha'], iframe[title*='recaptcha' i], iframe[src*='hcaptcha']").count() > 0
+            captcha_detected = page.locator(
+                "iframe[src*='recaptcha'], iframe[title*='recaptcha' i], iframe[src*='hcaptcha'], iframe[src*='turnstile']"
+            ).count() > 0
         except Exception:
             pass
 
@@ -474,7 +829,6 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
         val = str(cand.get(field_key) or "").strip()
         if not val:
             continue
-        # Avoid filling full_name if first_name + last_name were already filled on the same form
         if field_key == "full_name" and ("first_name" in filled or "last_name" in filled):
             continue
 
@@ -509,7 +863,6 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
             if handled:
                 break
 
-        # Semantic <label> fallback (essential for modern job-boards.greenhouse.io where inputs have id="false")
         if not handled:
             for target in targets:
                 get_by_label = getattr(target, "get_by_label", None)
@@ -541,7 +894,6 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
                     handled = True
                     break
 
-    # Upload resume if a file input exists (main page or embedded iframe) and verify filename read-back
     resume_raw = str(cand.get("resume_docx_path") or "").strip()
     resume_path = pathlib.Path(resume_raw).expanduser() if resume_raw else None
     if resume_path and resume_path.is_file():
@@ -586,7 +938,7 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
         "resume_verified": resume_verified,
         "resume_filename": resume_filename if resume_uploaded else "",
         "captcha_detected": captcha_detected,
-        "submitted": False,  # Always False — human review & Submit required
+        "submitted": False,
         "auto_submitted": False,
     }
 
@@ -608,6 +960,299 @@ def _safe_screenshot(page: Any, dest: pathlib.Path | None) -> str:
 def _url_slug(url: str) -> str:
     host = (urllib.parse.urlparse(url).netloc or "portal").lower()
     return re.sub(r"[^a-z0-9]+", "_", host).strip("_")[:32] or "portal"
+
+
+def _infer_ats_hint(url: str) -> str:
+    u = (url or "").lower()
+    for name, needle in (
+        ("greenhouse", "greenhouse"),
+        ("greenhouse", "gh_jid="),
+        ("workday", "myworkdayjobs"),
+        ("lever", "lever.co"),
+        ("ashby", "ashbyhq"),
+        ("smartrecruiters", "smartrecruiters"),
+        ("icims", "icims"),
+        ("oracle", "oraclecloud"),
+    ):
+        if needle in u:
+            return name
+    return ""
+
+
+def _has_otp_prompt(page: Any, state: dict[str, Any]) -> bool:
+    if state.get("otp_prompt_detected"):
+        return True
+    _, txt = _read_page_text_and_url(page)
+    if OTP_PROMPT_RE.search(txt):
+        return True
+    for target in _iter_targets(page):
+        for sel in OTP_SINGLE_INPUT_SELECTORS[:5] + ["input[id^='security-input-']"]:
+            try:
+                if target.locator(sel).count() > 0:
+                    return True
+            except Exception:
+                continue
+    return False
+
+
+def process_application_tab(
+    page: Any,
+    ctx: Any,
+    orig_url: str,
+    norm_url: str,
+    profile: dict[str, Any],
+    *,
+    idx: int = 1,
+    auto_submit: bool = False,
+    use_gmail_otp: bool = True,
+    max_steps: int = 6,
+    screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
+    snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
+    otp_timeout_s: int = 90,
+    code_fetcher: Callable[..., dict[str, Any]] | None = None,
+) -> tuple[Any, dict[str, Any]]:
+    """
+    Continuous DevTools Inspect -> Fill -> Read-Back Verify -> Multi-Step / Gmail OTP / Verified Submit engine.
+    """
+    cand = profile.get("candidate", {})
+    ats_hint = _infer_ats_hint(orig_url)
+    rec: dict[str, Any] = {
+        "original_url": orig_url,
+        "normalized_url": norm_url,
+        "clicked_apply": False,
+        "status": "NO_FORM_DETECTED",
+        "filled_fields": [],
+        "verified_fields": [],
+        "unverified_fields": [],
+        "verified_screening_fields": [],
+        "unanswered_required": [],
+        "skipped_sensitive_fields": [],
+        "resume_uploaded": False,
+        "resume_verified": False,
+        "resume_filename": "",
+        "captcha_detected": False,
+        "gmail_otp_used": False,
+        "gmail_otp_masked": "",
+        "gmail_otp_sender": "",
+        "submitted": False,
+        "auto_submitted": False,
+        "confirmation_url": "",
+        "confirmation_evidence": "",
+        "filled_screenshot": "",
+        "submitted_screenshot": "",
+        "dom_snapshots": [],
+        "devtools": {},
+        "steps_executed": 0,
+        "error": "",
+    }
+
+    active_page = page
+    monitor = _devtools_mod.DevToolsMonitor(active_page, ctx)
+    try:
+        page.goto(norm_url, wait_until="domcontentloaded", timeout=25000)
+        time.sleep(2.5)
+        clicked, active_page = click_apply_button_if_needed(page, ctx)
+        rec["clicked_apply"] = clicked
+        if active_page is not page:
+            monitor = _devtools_mod.DevToolsMonitor(active_page, ctx)
+
+        steps_limit = max(1, max_steps) if auto_submit else 1
+        for step in range(1, steps_limit + 1):
+            rec["steps_executed"] = step
+
+            # 1. Fill core fields + resume with DOM read-back verification
+            core_rep = fill_page_safe(active_page, cand)
+            for k in ("filled_fields", "verified_fields", "unverified_fields", "skipped_sensitive_fields"):
+                for item in core_rep.get(k) or []:
+                    if item not in rec[k]:
+                        rec[k].append(item)
+            if core_rep.get("resume_uploaded"):
+                rec["resume_uploaded"] = True
+                rec["resume_verified"] = bool(rec["resume_verified"] or core_rep.get("resume_verified"))
+                rec["resume_filename"] = core_rep.get("resume_filename") or rec["resume_filename"]
+            rec["captcha_detected"] = bool(rec["captcha_detected"] or core_rep.get("captcha_detected"))
+
+            # 2. In opt-in auto-apply mode, also fill explicitly user-verified screening answers (never REVIEW_REQUIRED!)
+            if auto_submit:
+                scr = fill_verified_screening_fields(active_page, profile)
+                for k in scr.get("verified_screening") or []:
+                    if k not in rec["verified_screening_fields"]:
+                        rec["verified_screening_fields"].append(k)
+                    if k not in rec["verified_fields"]:
+                        rec["verified_fields"].append(k)
+                    if k not in rec["filled_fields"]:
+                        rec["filled_fields"].append(k)
+
+            # 3. Live Chrome DevTools + DOM/JS inspection & snapshot
+            state = _devtools_mod.inspect_page_state(active_page, monitor)
+            rec["devtools"] = state.get("devtools") or {}
+            rec["unanswered_required"] = state.get("unanswered_required") or []
+            if snapshots_dir is not None:
+                snap_path = snapshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_step{step}.json"
+                rec["dom_snapshots"].append(_devtools_mod.save_dom_snapshot(state, snap_path))
+
+            # 4. Already confirmed submitted?
+            sub = detect_submission_status(active_page, initial_url=norm_url, monitor=monitor)
+            if sub["submitted"]:
+                rec["status"] = "SUBMITTED_CONFIRMED"
+                rec["submitted"] = True
+                rec["confirmation_url"] = sub["confirmation_url"]
+                rec["confirmation_evidence"] = sub["evidence"]
+                rec["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+                if screenshots_dir is not None:
+                    rec["submitted_screenshot"] = _safe_screenshot(
+                        active_page, screenshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_submitted.png"
+                    )
+                break
+
+            # 5. Hard safety stops (NEVER bypass CAPTCHA or login wall!)
+            if state.get("captcha_detected") or rec["captcha_detected"]:
+                rec["status"] = "CAPTCHA_PAUSED"
+                rec["captcha_detected"] = True
+                rec["confirmation_evidence"] = "CAPTCHA / human verification detected — paused for manual completion."
+                break
+
+            if state.get("login_wall_detected"):
+                rec["status"] = "LOGIN_REQUIRED"
+                rec["confirmation_evidence"] = "Portal login wall detected — sign in once in Chrome to persist session."
+                break
+
+            # 6. Pre-submit or active Email Verification / OTP code step (e.g. Workday / Greenhouse)
+            if use_gmail_otp and _has_otp_prompt(active_page, state):
+                otp_out = handle_email_verification_code(
+                    active_page,
+                    ats_hint=ats_hint,
+                    since_epoch=time.time() - 300.0,
+                    timeout_s=otp_timeout_s,
+                    auto_click_verify=auto_submit,
+                    code_fetcher=code_fetcher,
+                )
+                if otp_out["ok"]:
+                    rec["gmail_otp_used"] = True
+                    rec["gmail_otp_masked"] = otp_out["masked_code"]
+                    rec["gmail_otp_sender"] = otp_out.get("sender", "")
+                    if auto_submit:
+                        continue
+                else:
+                    rec["status"] = "OTP_REQUIRED"
+                    rec["confirmation_evidence"] = otp_out.get("reason", "Gmail verification code required.")
+                    break
+
+            # Update baseline status
+            if rec["verified_fields"] or rec["resume_verified"] or rec["filled_fields"] or rec["resume_uploaded"]:
+                rec["status"] = "FILLED_PENDING_SUBMIT"
+            else:
+                rec["status"] = core_rep.get("status", "NO_FORM_DETECTED")
+
+            # Save pre-submit proof screenshot
+            if screenshots_dir is not None and not rec["filled_screenshot"]:
+                rec["filled_screenshot"] = _safe_screenshot(
+                    active_page, screenshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_filled.png"
+                )
+
+            if not auto_submit:
+                break
+
+            # 7. Opt-In Auto-Submit Gates: NEVER submit with unanswered required fields!
+            if rec["unanswered_required"]:
+                missing_labels = [str(u.get("label") or u.get("name")) for u in rec["unanswered_required"][:6]]
+                rec["status"] = "NEEDS_HUMAN_INPUT"
+                rec["confirmation_evidence"] = f"Blocked submit — unanswered required fields: {', '.join(missing_labels)}"
+                break
+
+            # 8. Advance multi-step wizard (`Next` / `Continue` / `Save & Continue`) if present
+            did_next, _ = click_action_button(active_page, NEXT_STEP_SELECTORS)
+            if did_next:
+                time.sleep(2.0)
+                continue
+
+            # 9. Verified Final Submit (ONLY when fields/resume verified, 0 CAPTCHAs, 0 unanswered required fields!)
+            if not (rec["verified_fields"] or rec["resume_verified"]):
+                rec["status"] = "NO_FORM_DETECTED"
+                break
+
+            submit_trigger_ts = time.time()
+            did_submit, btn_lbl = click_action_button(active_page, SUBMIT_BUTTON_SELECTORS)
+            if not did_submit:
+                rec["confirmation_evidence"] = "No visible Submit button found — inspect DOM snapshot."
+                break
+
+            rec["auto_submitted"] = True
+            time.sleep(2.5)
+
+            # 10. Post-Submit DevTools Check: did ATS trigger a Greenhouse/Workday Gmail verification code?
+            post_state = _devtools_mod.inspect_page_state(active_page, monitor)
+            if snapshots_dir is not None:
+                snap_post = snapshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_post_submit.json"
+                rec["dom_snapshots"].append(_devtools_mod.save_dom_snapshot(post_state, snap_post))
+
+            post_sub = detect_submission_status(active_page, initial_url=norm_url, monitor=monitor)
+            if post_sub["submitted"]:
+                rec["status"] = "SUBMITTED_CONFIRMED"
+                rec["submitted"] = True
+                rec["confirmation_url"] = post_sub["confirmation_url"]
+                rec["confirmation_evidence"] = f"Auto-submitted ({btn_lbl}) | {post_sub['evidence']}"
+                rec["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+                if screenshots_dir is not None:
+                    rec["submitted_screenshot"] = _safe_screenshot(
+                        active_page, screenshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_submitted.png"
+                    )
+                break
+
+            if post_state.get("captcha_detected"):
+                rec["status"] = "CAPTCHA_PAUSED"
+                rec["captcha_detected"] = True
+                rec["confirmation_evidence"] = "CAPTCHA appeared after clicking Submit — paused for human."
+                break
+
+            if use_gmail_otp and _has_otp_prompt(active_page, post_state):
+                print(f"[ats_autofill]   Email verification code prompt detected after Submit — polling Gmail...", flush=True)
+                otp_out = handle_email_verification_code(
+                    active_page,
+                    ats_hint=ats_hint,
+                    since_epoch=submit_trigger_ts,
+                    timeout_s=otp_timeout_s,
+                    auto_click_verify=True,
+                    code_fetcher=code_fetcher,
+                )
+                if otp_out["ok"]:
+                    rec["gmail_otp_used"] = True
+                    rec["gmail_otp_masked"] = otp_out["masked_code"]
+                    rec["gmail_otp_sender"] = otp_out.get("sender", "")
+                    time.sleep(2.0)
+                    final_sub = detect_submission_status(active_page, initial_url=norm_url, monitor=monitor)
+                    if final_sub["submitted"]:
+                        rec["status"] = "SUBMITTED_CONFIRMED"
+                        rec["submitted"] = True
+                        rec["confirmation_url"] = final_sub["confirmation_url"]
+                        rec["confirmation_evidence"] = (
+                            f"Verified via Gmail OTP ({otp_out['masked_code']}) | {final_sub['evidence']}"
+                        )
+                        rec["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+                        if screenshots_dir is not None:
+                            rec["submitted_screenshot"] = _safe_screenshot(
+                                active_page, screenshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_submitted.png"
+                            )
+                        break
+                    else:
+                        rec["status"] = final_sub["status"]
+                        rec["confirmation_evidence"] = final_sub["evidence"]
+                        break
+                else:
+                    rec["status"] = "OTP_REQUIRED"
+                    rec["confirmation_evidence"] = otp_out.get("reason", "Gmail OTP retrieval failed.")
+                    break
+
+            rec["status"] = post_sub["status"]
+            rec["confirmation_evidence"] = post_sub["evidence"]
+            break
+
+    except Exception as exc:
+        rec["status"] = "AUTOFILL_ERROR"
+        rec["error"] = str(exc)
+        print(f"[ats_autofill]   WARN could not process {norm_url}: {exc}", flush=True)
+
+    return active_page, rec
 
 
 def _poll_tabs_once(
@@ -645,14 +1290,14 @@ def _monitor_manual_submissions(
     *,
     no_wait: bool = False,
 ) -> None:
-    """Keep Chrome open while user reviews/submits manually and verify confirmations on each tab."""
+    """Keep Chrome open while user reviews/submits remaining unconfirmed tabs and verify confirmations."""
     _poll_tabs_once(tab_entries, screenshots_dir)
-    if no_wait:
+    if no_wait or all(rec.get("submitted") for _, rec in tab_entries):
         return
 
     if sys.stdin.isatty():
         try:
-            input("Press ENTER after you finish reviewing/submitting in Chrome (will verify confirmation status before closing)...")
+            input("Press ENTER after you finish reviewing/submitting any remaining tabs in Chrome (will re-verify confirmations)...")
         except (EOFError, KeyboardInterrupt):
             pass
         _poll_tabs_once(tab_entries, screenshots_dir)
@@ -677,9 +1322,13 @@ def build_report_payload(results: list[dict[str, Any]]) -> dict[str, Any]:
         "filled_verified_count": sum(1 for r in results if r.get("verified_fields") or r.get("resume_verified")),
         "submitted_confirmed_count": sum(1 for r in results if r.get("status") == "SUBMITTED_CONFIRMED"),
         "pending_submit_count": sum(1 for r in results if r.get("status") == "FILLED_PENDING_SUBMIT"),
+        "needs_human_input_count": sum(1 for r in results if r.get("status") == "NEEDS_HUMAN_INPUT"),
+        "otp_required_count": sum(1 for r in results if r.get("status") == "OTP_REQUIRED"),
+        "login_required_count": sum(1 for r in results if r.get("status") == "LOGIN_REQUIRED"),
         "validation_error_count": sum(1 for r in results if r.get("status") == "VALIDATION_ERROR"),
         "captcha_count": sum(1 for r in results if r.get("status") == "CAPTCHA_PAUSED"),
         "no_form_count": sum(1 for r in results if r.get("status") == "NO_FORM_DETECTED"),
+        "gmail_otp_verified_count": sum(1 for r in results if r.get("gmail_otp_used")),
         "results": results,
     }
 
@@ -691,10 +1340,17 @@ def run_autofill(
     *,
     dry_run: bool = False,
     no_wait: bool = False,
+    auto_submit: bool = False,
+    use_gmail_otp: bool = True,
+    max_steps: int = 6,
+    otp_timeout_s: int = 90,
     report_out: pathlib.Path | None = DEFAULT_REPORT,
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
+    snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
+    code_fetcher: Callable[..., dict[str, Any]] | None = None,
 ) -> int:
-    cand = load_candidate(profile_path)
+    profile = load_profile(profile_path)
+    cand = profile.get("candidate", {})
     raw_targets = [u.strip() for u in urls if u.strip().startswith(("http://", "https://"))][:max_tabs]
     if not raw_targets:
         print("[ats_autofill] No URLs provided.")
@@ -705,7 +1361,12 @@ def run_autofill(
     resume_exists = bool(resume_raw and pathlib.Path(resume_raw).expanduser().is_file())
 
     if dry_run:
-        print(f"[ats_autofill | DRY-RUN] Profile={profile_path} | ResumeFound={resume_exists} ({resume_raw})")
+        gmail_cfg = _otp_mod.get_gmail_config_status()
+        print(
+            f"[ats_autofill | DRY-RUN] Mode={'AUTO-SUBMIT' if auto_submit else 'SAFE-REVIEW'} | "
+            f"Profile={profile_path} | ResumeFound={resume_exists} ({resume_raw}) | "
+            f"GmailOTP={gmail_cfg['backend'] if gmail_cfg['configured'] else 'not_configured'}"
+        )
         for idx, (orig, norm) in enumerate(zip(raw_targets, targets), 1):
             suffix = f"  (normalized -> {norm})" if norm != orig else ""
             print(f"[ats_autofill | DRY-RUN] ({idx}/{len(targets)}) {orig}{suffix}")
@@ -754,58 +1415,45 @@ def run_autofill(
             for idx, (orig_url, norm_url) in enumerate(zip(raw_targets, targets), 1):
                 page = ctx.pages[0] if idx == 1 and ctx.pages else ctx.new_page()
                 print(f"[ats_autofill] ({idx}/{len(targets)}) Opening {norm_url}", flush=True)
-                rec: dict[str, Any] = {
-                    "original_url": orig_url,
-                    "normalized_url": norm_url,
-                    "clicked_apply": False,
-                    "status": "NO_FORM_DETECTED",
-                    "filled_fields": [],
-                    "verified_fields": [],
-                    "unverified_fields": [],
-                    "skipped_sensitive_fields": [],
-                    "resume_uploaded": False,
-                    "resume_verified": False,
-                    "resume_filename": "",
-                    "captcha_detected": False,
-                    "submitted": False,
-                    "auto_submitted": False,
-                    "confirmation_url": "",
-                    "confirmation_evidence": "",
-                    "filled_screenshot": "",
-                    "submitted_screenshot": "",
-                    "error": "",
-                }
-                active_page = page
-                try:
-                    page.goto(norm_url, wait_until="domcontentloaded", timeout=25000)
-                    time.sleep(2.5)
-                    clicked, active_page = click_apply_button_if_needed(page, ctx)
-                    report = fill_page_safe(active_page, cand)
-                    rec.update(report)
-                    rec["clicked_apply"] = clicked
-                    if screenshots_dir is not None:
-                        shot_path = screenshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_filled.png"
-                        rec["filled_screenshot"] = _safe_screenshot(active_page, shot_path)
-                    print(
-                        f"[ats_autofill]   ClickedApply={clicked} | "
-                        f"VerifiedFilled={len(rec['verified_fields'])}/{len(rec['filled_fields'])} {rec['verified_fields']} | "
-                        f"ResumeVerified={rec['resume_verified']} ({rec['resume_filename'] or '-'}) | "
-                        f"SensitiveSkipped={len(rec['skipped_sensitive_fields'])} | "
-                        f"Status={rec['status']}",
-                        flush=True,
-                    )
-                except Exception as exc:
-                    rec["status"] = "AUTOFILL_ERROR"
-                    rec["error"] = str(exc)
-                    print(f"[ats_autofill]   WARN could not autofill {norm_url}: {exc}", flush=True)
+                active_page, rec = process_application_tab(
+                    page,
+                    ctx,
+                    orig_url,
+                    norm_url,
+                    profile,
+                    idx=idx,
+                    auto_submit=auto_submit,
+                    use_gmail_otp=use_gmail_otp,
+                    max_steps=max_steps,
+                    screenshots_dir=screenshots_dir,
+                    snapshots_dir=snapshots_dir,
+                    otp_timeout_s=otp_timeout_s,
+                    code_fetcher=code_fetcher,
+                )
+                print(
+                    f"[ats_autofill]   ClickedApply={rec['clicked_apply']} | "
+                    f"VerifiedFilled={len(rec['verified_fields'])}/{len(rec['filled_fields'])} {rec['verified_fields']} | "
+                    f"ResumeVerified={rec['resume_verified']} ({rec['resume_filename'] or '-'}) | "
+                    f"GmailOTP={rec['gmail_otp_masked'] or '-'} | "
+                    f"SensitiveSkipped={len(rec['skipped_sensitive_fields'])} | "
+                    f"Status={rec['status']}",
+                    flush=True,
+                )
                 results.append(rec)
                 tab_entries.append((active_page, rec))
 
-            print(
-                "\n[ats_autofill] All non-sensitive fields verified via DOM read-back. "
-                "Review sensitive questions (visa, CTC, notice, dates) and click Submit manually.",
-                flush=True,
-            )
+            if auto_submit:
+                print(
+                    "\n[ats_autofill] Auto-apply pass finished. Any tab requiring CAPTCHA, login, or unanswered "
+                    "required questions remains open for your review.",
+                    flush=True,
+                )
+            else:
+                print(
+                    "\n[ats_autofill] All non-sensitive fields verified via DOM read-back. "
+                    "Review sensitive questions (visa, CTC, notice, dates) and click Submit manually.",
+                    flush=True,
+                )
             _monitor_manual_submissions(ctx, tab_entries, screenshots_dir, no_wait=no_wait)
             try:
                 ctx.close()
@@ -822,22 +1470,28 @@ def run_autofill(
         print(
             f"[ats_autofill] Verification report saved -> {report_out} "
             f"(FilledVerified={payload['filled_verified_count']}/{payload['total_tabs']}, "
-            f"SubmittedConfirmed={payload['submitted_confirmed_count']}/{payload['total_tabs']})",
+            f"SubmittedConfirmed={payload['submitted_confirmed_count']}/{payload['total_tabs']}, "
+            f"GmailOTP={payload['gmail_otp_verified_count']})",
             flush=True,
         )
     return 0
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Safe human-in-the-loop Playwright ATS autofill with DOM read-back & submit confirmation.")
+    parser = argparse.ArgumentParser(description="Playwright ATS autofill & opt-in verified auto-apply with DevTools inspection & Gmail OTP.")
     parser.add_argument("--urls-file", type=pathlib.Path, default=DEFAULT_URLS)
-    parser.add_argument("--url", action="append", default=[], help="Specific direct ATS URL(s) to autofill.")
+    parser.add_argument("--url", action="append", default=[], help="Specific direct ATS URL(s) to process.")
     parser.add_argument("--profile", type=pathlib.Path, default=DEFAULT_PROFILE)
     parser.add_argument("--report-out", type=pathlib.Path, default=DEFAULT_REPORT)
     parser.add_argument("--screenshots-dir", type=pathlib.Path, default=DEFAULT_SCREENSHOTS)
+    parser.add_argument("--snapshots-dir", type=pathlib.Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--max-tabs", type=int, default=5)
-    parser.add_argument("--dry-run", action="store_true", help="Print normalized apply URLs and verify resume without launching Chrome.")
-    parser.add_argument("--no-wait", action="store_true", help="Exit immediately after filling & checking confirmation (for automated testing).")
+    parser.add_argument("--auto-submit", action="store_true", help="Opt-in: fill explicitly verified screening answers, fetch Gmail OTP, and submit ONLY when 0 required fields/errors/CAPTCHAs remain.")
+    parser.add_argument("--no-gmail-otp", action="store_true", help="Disable automatic Gmail confirmation code lookup.")
+    parser.add_argument("--max-steps", type=int, default=6, help="Max multi-step wizard pages to advance in --auto-submit mode.")
+    parser.add_argument("--otp-timeout", type=int, default=90, help="Seconds to poll Gmail for a fresh verification code.")
+    parser.add_argument("--dry-run", action="store_true", help="Print normalized apply URLs, resume check, and Gmail OTP status without launching Chrome.")
+    parser.add_argument("--no-wait", action="store_true", help="Exit immediately after pass (for automated testing).")
     args = parser.parse_args()
 
     urls = list(args.url)
@@ -851,8 +1505,13 @@ def main() -> None:
             max_tabs=args.max_tabs,
             dry_run=args.dry_run,
             no_wait=args.no_wait,
+            auto_submit=args.auto_submit,
+            use_gmail_otp=not args.no_gmail_otp,
+            max_steps=args.max_steps,
+            otp_timeout_s=args.otp_timeout,
             report_out=args.report_out,
             screenshots_dir=args.screenshots_dir,
+            snapshots_dir=args.snapshots_dir,
         )
     )
 
