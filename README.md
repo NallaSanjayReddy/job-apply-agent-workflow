@@ -66,17 +66,22 @@ flowchart LR
 
 ---
 
-## Quick Start (60 Seconds)
+## Quick Start (60 Seconds — Zero-Touch Personal PC Setup)
 
-### 1. Clone & Set Up Active Google Jobs Search
-```bash
+> **Moving to a personal PC?** See **[PERSONAL_PC_SETUP.md](./PERSONAL_PC_SETUP.md)** for the full zero-touch checklist (including live Chrome verification and Windows Restart + Wake-from-Sleep scheduling).
+
+### 1. Clone & Run One-Command Bootstrap
+```powershell
 git clone https://github.com/NallaSanjayReddy/job-apply-agent-workflow.git
 cd job-apply-agent-workflow
 
-# Initializes git-ignored private configs, installs Playwright + Chromium, AND registers the bundled plugin/MCP server
-python scripts/setup.py --all
+# Windows: creates .venv, installs Playwright + Chromium, wires all 7 skills + live MCP server, runs all tests & doctor.py
+powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
+
+# macOS / Linux:
+# ./bootstrap.sh
 ```
-*(Core direct-portal discovery, deduplication, role matching, sanitizer, and MCP server use Python 3.11+ stdlib only — run `python scripts/setup.py` without `--install-browser` if you only want zero-dependency direct portals or `SERPAPI_API_KEY` Google Jobs JSON mode.)*
+*(Or without a `.venv`: `python scripts/setup.py --all`. Core direct-portal discovery, deduplication, role matching, sanitizer, and MCP server use Python 3.11+ stdlib only — run `python scripts/setup.py` without `--install-browser` for zero-dependency direct portals or `SERPAPI_API_KEY` Google Jobs JSON mode.)*
 
 ### 2. Customize Your Private Profile (Git-Ignored)
 - Edit `config/candidate_profile.json` — set your skills, target titles, experience years, preferred locations, excluded companies (such as your current employer), and local resume path.
@@ -178,6 +183,9 @@ Everything lives **inside this repository** (zero reliance on external workspace
 ```text
 job-apply-agent-workflow/
 ├── AGENTS.md                                # Auto-loaded project rules & bundled skills index
+├── PERSONAL_PC_SETUP.md                     # Zero-touch personal PC setup, verification & Antigravity handoff guide
+├── bootstrap.ps1                            # Windows 1-command bootstrap (.venv + Playwright + plugin/MCP + tests + doctor)
+├── bootstrap.sh                             # macOS/Linux 1-command bootstrap
 ├── .agents/
 │   ├── rules/job-apply-guardrails.md        # Workspace safety & trust-boundary rules
 │   └── skills/                              # 7 project-local skills (highest Antigravity priority)
@@ -199,10 +207,11 @@ job-apply-agent-workflow/
 │   ├── companies_registry.json              # 602 curated companies (Big Tech, Product, Startups, Service) & ATS coords
 │   └── search_queries.json                  # Google Jobs queries & direct career portals
 ├── examples/sample_match_report.md          # Sample 0-100 scorecard output
-├── plugin/                                  # Complete installable plugin bundle (plugin.json, rules/, 6 skills/, mcp_config)
+├── plugin/                                  # Complete installable plugin bundle (plugin.json, rules/, 7 skills/, mcp_config)
 ├── requirements.txt                         # Playwright dependency for Chrome Google Jobs & autofill
 ├── scripts/
 │   ├── setup.py                             # Initializes local configs, Playwright (--install-browser) & plugin (--install-plugin)
+│   ├── doctor.py                            # Zero-dep preflight health check (Python, .venv, Playwright, Chrome, profile, MCP)
 │   ├── build_resume_docx.py                 # Zero-dep ATS .docx/.txt resume builder (Workday 2,000-char role cap check)
 │   ├── run_custom_task.py                   # Scaffolder, guardrail auditor & runner for agent scripts in scripts/custom/
 │   ├── custom/                              # Project-local directory for agent-generated Chrome & misc scripts

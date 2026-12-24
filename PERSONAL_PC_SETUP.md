@@ -1,0 +1,108 @@
+# Personal PC Zero-Touch Setup Guide
+
+Everything needed to run **`job-apply-agent-workflow`** (active Google Jobs Chrome search, 602-company career scrapers, 0–100 SDE matcher, verified Chrome ATS autofill, ATS `.docx` resume builder, Naukri skills, built-in MCP server, and wake/restart scheduler) is bundled inside this repository so Antigravity on your personal computer needs **zero manual wiring**.
+
+---
+
+## Prerequisites (Personal Machine)
+
+1. **Python 3.11+** installed on `PATH` ([python.org](https://www.python.org/downloads/) — on Windows, tick **"Add python.exe to PATH"**).
+2. **Google Chrome** installed (and unrestricted by corporate IT DevTools policies).
+3. **Git** installed.
+
+---
+
+## Step 1 — Clone & Run the One-Command Bootstrap
+
+### Windows (PowerShell)
+```powershell
+git clone https://github.com/NallaSanjayReddy/job-apply-agent-workflow.git
+cd job-apply-agent-workflow
+
+# Creates .venv, installs Playwright + Chromium, registers all 7 Antigravity skills + live MCP server,
+# runs all unit & mock-ATS E2E tests, and runs scripts/doctor.py:
+powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
+```
+
+*(Want to ALSO run the live Chrome mock-ATS verification AND register the Windows Restart + Wake-from-Sleep scheduler in one shot?)*
+```powershell
+powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1 -RunLiveTest -RegisterTask -SyncMode all
+```
+
+### macOS / Linux
+```bash
+git clone https://github.com/NallaSanjayReddy/job-apply-agent-workflow.git
+cd job-apply-agent-workflow
+chmod +x ./bootstrap.sh
+./bootstrap.sh --run-live-test
+```
+
+---
+
+## Step 2 — Drop Your Private Resume & Profile (Git-Ignored, Never Committed)
+
+The bootstrap creates three private local files from `.example` templates (all listed in `.gitignore`):
+
+1. Copy your `.docx` or `.pdf` resume into **`./resume/`** (for example: `resume\My_Resume.docx`), **or** fill `config/resume_data.json` and generate a fresh Workday-safe ATS `.docx` with:
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\build_resume_docx.py
+   ```
+2. Edit **`config/candidate_profile.json`** with your real name, email, phone, LinkedIn, GitHub, target skills/roles, excluded companies (your current employer), and `candidate.resume_docx_path`.
+3. *(Optional, for Naukri automation)* Edit **`config/naukri_preferences.md`**, open Chrome to `chrome://inspect/#remote-debugging` to enable remote debugging, and sign in to `https://www.naukri.com`.
+4. Confirm everything is green:
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\doctor.py --check-chrome
+   ```
+
+---
+
+## Step 3 — Verify Real Chrome Autofill Safely (Zero Risk)
+
+Before touching any real company career portal, verify Chrome launches, fills non-sensitive fields, uploads your resume, reads back DOM values, captures proof screenshots, and never clicks Submit against the built-in local mock ATS server:
+
+```powershell
+.\.venv\Scripts\python.exe tests\test_e2e_validation.py --live-browser
+```
+
+---
+
+## Step 4 — Daily Run Commands
+
+### A. Scrape Google Jobs in Chrome + Direct Portals → Score → Autofill Top 5 (Manual Submit)
+```powershell
+# 1. Discover from Google Jobs (visible isolated Chrome) + direct portals & score 0-100 (dry-run)
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source all --google-backend chrome --min-score 70 --mode dry-run --max-apply 10
+
+# 2. Review data\matched\match_report.md and data\matched\packets\*.md
+
+# 3. Open top 5 HIGH-relevance company career pages in Chrome, click Apply, fill non-sensitive fields & upload resume
+#    (ALWAYS stops before Submit — review visa/CTC/notice/dates and click Submit manually!)
+.\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode autofill --max-apply 5
+```
+
+### B. One-Shot Ad-Hoc Google Jobs Search + Autofill
+```powershell
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source google --google-backend chrome --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --google-limit 25 --min-score 70 --mode autofill --max-apply 5
+```
+
+### C. Target Specific Companies from the 602-Company Registry
+```powershell
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source registry --companies "Uber,Microsoft,Google,Amazon,Atlassian,Groww,Flipkart,Myntra,Razorpay,NVIDIA" --min-score 70 --mode dry-run
+```
+
+### D. Register Automatic Restart + Wake-from-Sleep Sync (Windows)
+```powershell
+# Pipeline + Naukri agent on restart (Logon) & wake from sleep (SessionUnlock), with a 6-hour cooldown:
+powershell -ExecutionPolicy Bypass -File .\scripts\run_scheduled_sync.ps1 -RegisterTask -Mode all
+
+# Test immediately anytime:
+powershell -ExecutionPolicy Bypass -File .\scripts\run_scheduled_sync.ps1 -Mode pipeline -Force
+```
+
+---
+
+## Step 5 — Zero-Work Antigravity Handoff
+
+Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 7 `.agents/skills/`, and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server auto-load automatically, you can simply tell Antigravity:
+
+> *"Run `.\.venv\Scripts\python.exe scripts\doctor.py`, then search Google Jobs in Chrome for Senior Java / Distributed Systems SDE roles in Bengaluru & Hyderabad and prepare Chrome autofill for the top 5 HIGH matches."*

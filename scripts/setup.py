@@ -9,7 +9,7 @@ Features:
       * config/naukri_preferences.md
   - Ensures data/ and resume/ output directories exist.
   - --install-browser : Installs Playwright + Chromium for Chrome Google Jobs search & verified ATS autofill.
-  - --install-plugin  : Installs the repo's self-contained plugin/ bundle (6 skills, rules/AGENTS.md,
+  - --install-plugin  : Installs the repo's self-contained plugin/ bundle (7 skills, rules/AGENTS.md,
                         plugin.json, and live mcp_config.json wired to this clone's scripts/mcp_server.py)
                         into ~/.gemini/config/plugins/job-apply-agent-workflow/ (or --plugins-dir).
   - --all             : Runs both --install-browser and --install-plugin.
@@ -92,7 +92,7 @@ def main() -> None:
     parser.add_argument(
         "--install-plugin",
         action="store_true",
-        help="Install the repo's self-contained plugin/ bundle (6 skills, rules, live MCP server) into ~/.gemini/config/plugins/.",
+        help="Install the repo's self-contained plugin/ bundle (7 skills, rules, live MCP server) into ~/.gemini/config/plugins/.",
     )
     parser.add_argument(
         "--all",

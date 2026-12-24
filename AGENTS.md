@@ -1,6 +1,6 @@
 # Job Apply Agent Workflow — Project Rules & Bundled Skills (`AGENTS.md`)
 
-Everything required to run this workflow (code, scrapers, MCP server, ATS resume builder, scheduled sync script, rules, plugin bundle, and all 6 agent skills) lives **inside this repository** with zero external-repo dependencies.
+Everything required to run this workflow (code, scrapers, MCP server, ATS resume builder, scheduled sync script, one-command `bootstrap.ps1`/`bootstrap.sh`, preflight `scripts/doctor.py`, rules, plugin bundle, and all 7 agent skills) lives **inside this repository** with zero external-repo dependencies. See `PERSONAL_PC_SETUP.md` for zero-touch onboarding on a new computer.
 
 ## 1. Mandatory Trust-Boundary & Application Guardrails
 
@@ -45,10 +45,12 @@ Whenever a user asks for **direct Chrome interaction** (custom career portals, c
 
 ## 4. Built-In Stdio MCP Server & One-Command Setup
 
-- First-time setup on any machine (profile templates + Playwright Chromium + global Antigravity plugin/MCP registration):
-  ```bash
-  python scripts/setup.py --all
+- First-time zero-touch setup on any personal PC (`.venv` + private templates + Playwright Chromium + global Antigravity plugin/MCP registration + tests + `doctor.py`):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1   # Windows
+  # ./bootstrap.sh                                           # macOS / Linux
   ```
+- Preflight readiness check anytime: `python scripts/doctor.py --check-chrome`
 - Built-in zero-dependency stdio MCP server: `python scripts/mcp_server.py` (exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).
 - End-to-end validation (including local mock ATS server & optional `--live-browser` real Chrome test):
   ```bash

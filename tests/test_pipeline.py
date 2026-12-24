@@ -892,6 +892,18 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 self.assertFalse(out_audit["ok"])
                 self.assertIn("must reside inside project repository", " ".join(out_audit["issues"]))
 
+    def test_doctor_preflight_and_bootstrap_assets_present(self) -> None:
+        doc = load_module("doc", SCRIPTS / "doctor.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            checks = doc.run_checks(root=ROOT, plugins_dir=pathlib.Path(tmp), check_chrome=False)
+            by_name = {c["check"]: c for c in checks}
+            self.assertEqual(by_name["python_version"]["status"], "PASS")
+            self.assertEqual(by_name["bundled_skills_parity"]["status"], "PASS")
+            self.assertIn("7 skills synced", by_name["bundled_skills_parity"]["detail"])
+        self.assertTrue((ROOT / "bootstrap.ps1").is_file())
+        self.assertTrue((ROOT / "bootstrap.sh").is_file())
+        self.assertTrue((ROOT / "PERSONAL_PC_SETUP.md").is_file())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
