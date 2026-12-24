@@ -198,6 +198,7 @@ def main() -> None:
     parser.add_argument("--autofill-script", type=pathlib.Path, default=ATS_AUTOFILL_SCRIPT)
     parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill", "auto-apply"), default="dry-run")
     parser.add_argument("--no-submit", action="store_true", help="Optional: fill fields & pause before clicking final Submit.")
+    parser.add_argument("--max-runtime", type=int, default=300, help="Hard execution time limit in seconds for auto-apply (default: 300 = 5 minutes).")
     parser.add_argument("--max-apply", type=int, default=10, help="Max high-relevance jobs to queue per run.")
     parser.add_argument("--include-already-tracked", action="store_true")
     args = parser.parse_args()
@@ -244,6 +245,7 @@ def main() -> None:
     print(f"[Stage 4] Generated {len(selected)} application prep packets -> {args.packets_dir}")
 
     autofill_ok = False
+    autofill_timed_out = False
     autofill_results_by_url: dict[str, dict[str, Any]] = {}
     if args.mode == "open-portals":
         for j in selected:
@@ -259,8 +261,9 @@ def main() -> None:
                 except Exception:
                     pass
             is_auto = not args.no_submit
+            max_rt = max(5, int(args.max_runtime))
             mode_label = "VERIFIED AUTO-APPLY + GMAIL OTP + AUTO-SUBMIT" if is_auto else "AUTOFILL (pause before Submit)"
-            print(f"[Stage 4 | {mode_label}] Launching built-in ats_autofill.py for {len(autofill_urls)} ATS jobs...")
+            print(f"[Stage 4 | {mode_label}] Launching built-in ats_autofill.py for {len(autofill_urls)} ATS jobs (limit: {max_rt}s)...")
             af_cmd = [
                 sys.executable,
                 str(args.autofill_script),
@@ -270,15 +273,24 @@ def main() -> None:
                 "--max-tabs", str(args.max_apply),
             ]
             if args.autofill_script.resolve() == ATS_AUTOFILL_SCRIPT.resolve():
-                af_cmd.extend(["--jobs-json", str(autofill_jobs_json)])
+                af_cmd.extend(["--jobs-json", str(autofill_jobs_json), "--max-runtime", str(max_rt)])
                 if args.no_submit:
                     af_cmd.append("--no-auto-submit")
                 else:
                     af_cmd.append("--auto-submit")
-            res = subprocess.run(af_cmd, check=False)
-            autofill_ok = (res.returncode == 0)
+            try:
+                res = subprocess.run(af_cmd, timeout=max_rt + 20, check=False)
+                autofill_ok = (res.returncode == 0)
+            except subprocess.TimeoutExpired:
+                autofill_timed_out = True
+                autofill_ok = False
+                print(
+                    f"[Stage 4 | Autofill] WARN ats_autofill.py exceeded hard execution cap ({max_rt}s) and was stopped cleanly. "
+                    "Unfinished jobs marked AUTO_APPLY_TIMEOUT so they remain retryable.",
+                    flush=True,
+                )
             autofill_results_by_url = load_autofill_report_by_url(args.autofill_report)
-            if not autofill_ok:
+            if not autofill_ok and not autofill_timed_out:
                 print(
                     f"[Stage 4 | Autofill] WARN ats_autofill.py exited with code {res.returncode}. "
                     "Jobs marked AUTOFILL_FAILED so they can be retried once Playwright/Chrome is available.",
@@ -308,7 +320,11 @@ def main() -> None:
                     resume_verified_col = "YES" if rec.get("resume_verified") else ("UPLOADED" if rec.get("resume_uploaded") else "NO")
                     evidence_col = str(rec.get("confirmation_evidence") or rec.get("error") or "")
                 else:
-                    status = "QUEUED_AUTOFILL_REVIEW" if autofill_ok else "AUTOFILL_FAILED"
+                    if autofill_timed_out:
+                        status = "AUTO_APPLY_TIMEOUT"
+                        evidence_col = f"Stopped at {args.max_runtime}s execution limit."
+                    else:
+                        status = "QUEUED_AUTOFILL_REVIEW" if autofill_ok else "AUTOFILL_FAILED"
             else:
                 status = "OPENED_FOR_MANUAL_REVIEW"
 

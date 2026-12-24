@@ -46,6 +46,7 @@ def main() -> None:
     parser.add_argument("--min-score", type=int, default=70)
     parser.add_argument("--mode", choices=("dry-run", "open-portals", "autofill", "auto-apply"), default="dry-run")
     parser.add_argument("--no-submit", action="store_true", help="Optional: pause before final Submit during Stage 4.")
+    parser.add_argument("--max-runtime", type=int, default=300, help="Hard execution cap in seconds for Stage 4 auto-apply (default: 300 = 5 minutes).")
     parser.add_argument("--max-apply", type=int, default=10)
     parser.add_argument("--skip-discover", action="store_true", help="Reuse existing data/raw/discovered_jobs.json")
     parser.add_argument("--include-already-tracked", action="store_true")
@@ -95,6 +96,7 @@ def main() -> None:
         str(SCRIPTS / "04_prepare_and_autofill.py"),
         "--mode", args.mode,
         "--max-apply", str(args.max_apply),
+        "--max-runtime", str(args.max_runtime),
     ]
     if args.no_submit:
         s4_cmd.append("--no-submit")

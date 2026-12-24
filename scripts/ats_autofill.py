@@ -42,6 +42,7 @@ DEFAULT_REPORT = ROOT / "data" / "matched" / "autofill_report.json"
 DEFAULT_SCREENSHOTS = ROOT / "data" / "matched" / "screenshots"
 DEFAULT_SNAPSHOTS = ROOT / "data" / "matched" / "dom_snapshots"
 ISOLATED_PROFILE = pathlib.Path.home() / ".sde_job_agent_chrome_profile"
+DEFAULT_MAX_RUNTIME_S = 300  # 5-minute hard execution cap so agents never wait forever
 
 
 def _load_sibling(name: str, filename: str):
@@ -1673,11 +1674,21 @@ def process_application_tab(
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
     snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
     otp_timeout_s: int = 90,
+    deadline: float | None = None,
     code_fetcher: Callable[..., dict[str, Any]] | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """
     Continuous DevTools Inspect -> Fill -> Read-Back Verify -> Multi-Step / Gmail OTP / Verified Submit engine.
+    Respects `deadline` (`time.monotonic()` epoch) so execution never hangs past the configured time cap.
     """
+    def _remaining_s() -> float | None:
+        return None if deadline is None else (deadline - time.monotonic())
+
+    def _clamped_otp_timeout() -> int:
+        rem = _remaining_s()
+        if rem is None:
+            return otp_timeout_s
+        return max(3, min(otp_timeout_s, int(rem) - 3))
     cand = profile.get("candidate", {})
     ats_hint = _infer_ats_hint(orig_url)
     company_hint = _infer_company_hint(orig_url, company)
@@ -1715,8 +1726,17 @@ def process_application_tab(
     active_page = page
     monitor = _devtools_mod.DevToolsMonitor(active_page, ctx)
     try:
+        if _remaining_s() is not None and _remaining_s() <= 0:
+            rec["status"] = "TIMED_OUT"
+            rec["confirmation_evidence"] = "Skipped — reached auto-apply execution time limit."
+            return active_page, rec
+
         if not skip_goto:
-            page.goto(norm_url, wait_until="domcontentloaded", timeout=25000)
+            goto_ms = 25000
+            rem = _remaining_s()
+            if rem is not None:
+                goto_ms = max(3000, min(25000, int(rem * 1000)))
+            page.goto(norm_url, wait_until="domcontentloaded", timeout=goto_ms)
             time.sleep(2.5)
         clicked, active_page = click_apply_button_if_needed(page, ctx)
         rec["clicked_apply"] = clicked
@@ -1726,6 +1746,14 @@ def process_application_tab(
         steps_limit = max(1, max_steps) if auto_submit else 1
         sent_pre_code_once = False
         for step in range(1, steps_limit + 1):
+            if _remaining_s() is not None and _remaining_s() <= 0:
+                rec["status"] = "TIMED_OUT"
+                rec["confirmation_evidence"] = f"Stopped cleanly at auto-apply execution time limit (step {step})."
+                if screenshots_dir is not None and not rec["filled_screenshot"]:
+                    rec["filled_screenshot"] = _safe_screenshot(
+                        active_page, screenshots_dir / f"{idx:02d}_{_url_slug(orig_url)}_timeout.png"
+                    )
+                break
             rec["steps_executed"] = step
 
             # 1. Fill core fields + resume with DOM read-back verification
@@ -1805,7 +1833,7 @@ def process_application_tab(
                         company=company_hint,
                         ats_hint=ats_hint,
                         since_epoch=send_ts,
-                        timeout_s=otp_timeout_s,
+                        timeout_s=_clamped_otp_timeout(),
                         auto_click_verify=True,
                         code_fetcher=code_fetcher,
                     )
@@ -1825,7 +1853,7 @@ def process_application_tab(
                     company=company_hint,
                     ats_hint=ats_hint,
                     since_epoch=time.time() - 300.0,
-                    timeout_s=otp_timeout_s,
+                    timeout_s=_clamped_otp_timeout(),
                     auto_click_verify=auto_submit,
                     code_fetcher=code_fetcher,
                 )
@@ -1927,7 +1955,7 @@ def process_application_tab(
                     company=company_hint,
                     ats_hint=ats_hint,
                     since_epoch=submit_trigger_ts,
-                    timeout_s=otp_timeout_s,
+                    timeout_s=_clamped_otp_timeout(),
                     auto_click_verify=True,
                     code_fetcher=code_fetcher,
                 )
@@ -2005,10 +2033,21 @@ def _monitor_manual_submissions(
     screenshots_dir: pathlib.Path | None,
     *,
     no_wait: bool = False,
+    auto_submit: bool = True,
+    deadline: float | None = None,
 ) -> None:
-    """Keep Chrome open while user reviews/submits remaining unconfirmed tabs and verify confirmations."""
+    """
+    Re-check open tabs for confirmation.
+    - In automated non-TTY `auto_submit=True` mode (agent/subprocess execution), NEVER hang waiting for Chrome
+      to close: poll once and return immediately so the agent always receives `autofill_report.json` cleanly.
+    - In manual-review non-TTY mode, strictly respect `deadline` so monitoring never waits forever.
+    """
     _poll_tabs_once(tab_entries, screenshots_dir)
     if no_wait or all(rec.get("submitted") for _, rec in tab_entries):
+        return
+
+    if auto_submit and not sys.stdin.isatty():
+        print("[ats_autofill] Non-interactive auto-apply run complete — returning immediately without blocking.", flush=True)
         return
 
     if sys.stdin.isatty():
@@ -2019,9 +2058,12 @@ def _monitor_manual_submissions(
         _poll_tabs_once(tab_entries, screenshots_dir)
         return
 
-    print("[ats_autofill] Keeping Chrome open for manual review & Submit. Close the Chrome window when done.", flush=True)
+    print("[ats_autofill] Monitoring open tabs for manual Submit (bounded by max-runtime deadline)...", flush=True)
     try:
         while ctx.pages:
+            if deadline is not None and time.monotonic() >= deadline:
+                print("[ats_autofill] Reached max-runtime deadline during manual-review monitor — exiting cleanly.", flush=True)
+                break
             _poll_tabs_once(tab_entries, screenshots_dir)
             if all(rec.get("submitted") for _, rec in tab_entries):
                 print("[ats_autofill] All tabs confirmed submitted!", flush=True)
@@ -2031,9 +2073,16 @@ def _monitor_manual_submissions(
         pass
 
 
-def build_report_payload(results: list[dict[str, Any]]) -> dict[str, Any]:
+def build_report_payload(
+    results: list[dict[str, Any]],
+    *,
+    elapsed_seconds: float | None = None,
+    max_runtime_s: int = DEFAULT_MAX_RUNTIME_S,
+) -> dict[str, Any]:
     return {
         "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "max_runtime_s": max_runtime_s,
+        "elapsed_seconds": round(elapsed_seconds, 2) if elapsed_seconds is not None else None,
         "total_tabs": len(results),
         "filled_verified_count": sum(1 for r in results if r.get("verified_fields") or r.get("resume_verified")),
         "submitted_confirmed_count": sum(1 for r in results if r.get("status") == "SUBMITTED_CONFIRMED"),
@@ -2043,6 +2092,7 @@ def build_report_payload(results: list[dict[str, Any]]) -> dict[str, Any]:
         "login_required_count": sum(1 for r in results if r.get("status") == "LOGIN_REQUIRED"),
         "validation_error_count": sum(1 for r in results if r.get("status") == "VALIDATION_ERROR"),
         "captcha_count": sum(1 for r in results if r.get("status") == "CAPTCHA_PAUSED"),
+        "timed_out_count": sum(1 for r in results if r.get("status") == "TIMED_OUT"),
         "no_form_count": sum(1 for r in results if r.get("status") == "NO_FORM_DETECTED"),
         "gmail_otp_verified_count": sum(1 for r in results if r.get("gmail_otp_used")),
         "results": results,
@@ -2060,6 +2110,7 @@ def run_autofill(
     use_gmail_otp: bool = True,
     max_steps: int = 6,
     otp_timeout_s: int = 90,
+    max_runtime_s: int = DEFAULT_MAX_RUNTIME_S,
     report_out: pathlib.Path | None = DEFAULT_REPORT,
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
     snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
@@ -2073,6 +2124,9 @@ def run_autofill(
         print("[ats_autofill] No URLs provided.")
         return 0
 
+    effective_max_runtime = max(1, int(max_runtime_s)) if max_runtime_s and max_runtime_s > 0 else DEFAULT_MAX_RUNTIME_S
+    start_mono = time.monotonic()
+    deadline = start_mono + effective_max_runtime
     targets = [prepare_apply_url(u) for u in raw_targets]
     resume_raw = str(cand.get("resume_docx_path") or "").strip()
     resume_exists = bool(resume_raw and pathlib.Path(resume_raw).expanduser().is_file())
@@ -2081,6 +2135,7 @@ def run_autofill(
         gmail_cfg = _otp_mod.get_gmail_config_status()
         print(
             f"[ats_autofill | DRY-RUN] Mode={'AUTO-SUBMIT' if auto_submit else 'SAFE-REVIEW'} | "
+            f"MaxRuntime={effective_max_runtime}s | "
             f"Profile={profile_path} | ResumeFound={resume_exists} ({resume_raw}) | "
             f"GmailOTP={gmail_cfg['backend'] if gmail_cfg['configured'] else 'not_configured'}"
         )
@@ -2130,8 +2185,32 @@ def run_autofill(
 
             tab_entries: list[tuple[Any, dict[str, Any]]] = []
             for idx, (orig_url, norm_url) in enumerate(zip(raw_targets, targets), 1):
+                remaining = deadline - time.monotonic()
+                if remaining <= 2.0:
+                    print(
+                        f"[ats_autofill] ({idx}/{len(targets)}) Time limit ({effective_max_runtime}s) reached — "
+                        f"stopping cleanly before opening {norm_url}",
+                        flush=True,
+                    )
+                    results.append(
+                        {
+                            "original_url": orig_url,
+                            "normalized_url": norm_url,
+                            "company": (company_by_url or {}).get(orig_url, _infer_company_hint(orig_url)),
+                            "status": "TIMED_OUT",
+                            "filled_fields": [],
+                            "verified_fields": [],
+                            "resume_uploaded": False,
+                            "resume_verified": False,
+                            "submitted": False,
+                            "auto_submitted": False,
+                            "confirmation_evidence": f"Skipped — reached {effective_max_runtime}s auto-apply time limit.",
+                        }
+                    )
+                    continue
+
                 page = ctx.pages[0] if idx == 1 and ctx.pages else ctx.new_page()
-                print(f"[ats_autofill] ({idx}/{len(targets)}) Opening {norm_url}", flush=True)
+                print(f"[ats_autofill] ({idx}/{len(targets)}) Opening {norm_url} ({int(remaining)}s left)", flush=True)
                 active_page, rec = process_application_tab(
                     page,
                     ctx,
@@ -2146,6 +2225,7 @@ def run_autofill(
                     screenshots_dir=screenshots_dir,
                     snapshots_dir=snapshots_dir,
                     otp_timeout_s=otp_timeout_s,
+                    deadline=deadline,
                     code_fetcher=code_fetcher,
                 )
                 print(
@@ -2162,8 +2242,7 @@ def run_autofill(
 
             if auto_submit:
                 print(
-                    "\n[ats_autofill] Auto-apply pass finished. Any tab requiring CAPTCHA, login, or unanswered "
-                    "required questions remains open for your review.",
+                    "\n[ats_autofill] Auto-apply pass finished within execution budget.",
                     flush=True,
                 )
             else:
@@ -2172,7 +2251,14 @@ def run_autofill(
                     "Review sensitive questions (visa, CTC, notice, dates) and click Submit manually.",
                     flush=True,
                 )
-            _monitor_manual_submissions(ctx, tab_entries, screenshots_dir, no_wait=no_wait)
+            _monitor_manual_submissions(
+                ctx,
+                tab_entries,
+                screenshots_dir,
+                no_wait=no_wait,
+                auto_submit=auto_submit,
+                deadline=deadline,
+            )
             try:
                 ctx.close()
             except Exception:
@@ -2181,15 +2267,17 @@ def run_autofill(
         print(f"[ats_autofill] ERROR: Browser session ended unexpectedly: {exc}", flush=True)
         return 1
 
-    payload = build_report_payload(results)
+    elapsed = time.monotonic() - start_mono
+    payload = build_report_payload(results, elapsed_seconds=elapsed, max_runtime_s=effective_max_runtime)
     if report_out is not None:
         report_out.parent.mkdir(parents=True, exist_ok=True)
         report_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         print(
             f"[ats_autofill] Verification report saved -> {report_out} "
-            f"(FilledVerified={payload['filled_verified_count']}/{payload['total_tabs']}, "
+            f"(Elapsed={elapsed:.1f}s/{effective_max_runtime}s, "
+            f"FilledVerified={payload['filled_verified_count']}/{payload['total_tabs']}, "
             f"SubmittedConfirmed={payload['submitted_confirmed_count']}/{payload['total_tabs']}, "
-            f"GmailOTP={payload['gmail_otp_verified_count']})",
+            f"TimedOut={payload['timed_out_count']}, GmailOTP={payload['gmail_otp_verified_count']})",
             flush=True,
         )
     return 0
@@ -2210,6 +2298,7 @@ def main() -> None:
     parser.add_argument("--no-gmail-otp", action="store_true", help="Disable automatic Gmail confirmation code lookup.")
     parser.add_argument("--max-steps", type=int, default=6, help="Max multi-step wizard pages to advance during auto-submit.")
     parser.add_argument("--otp-timeout", type=int, default=90, help="Seconds to poll Gmail for a fresh verification code.")
+    parser.add_argument("--max-runtime", type=int, default=DEFAULT_MAX_RUNTIME_S, help="Hard execution cap in seconds for the entire auto-apply run (default: 300 = 5 minutes).")
     parser.add_argument("--dry-run", action="store_true", help="Print normalized apply URLs, resume check, and Gmail OTP status without launching Chrome.")
     parser.add_argument("--no-wait", action="store_true", help="Exit immediately after pass (for automated testing).")
     args = parser.parse_args()
@@ -2243,6 +2332,7 @@ def main() -> None:
             use_gmail_otp=not args.no_gmail_otp,
             max_steps=args.max_steps,
             otp_timeout_s=args.otp_timeout,
+            max_runtime_s=args.max_runtime,
             report_out=args.report_out,
             screenshots_dir=args.screenshots_dir,
             snapshots_dir=args.snapshots_dir,

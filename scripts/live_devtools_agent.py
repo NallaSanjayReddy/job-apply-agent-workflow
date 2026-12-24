@@ -42,6 +42,7 @@ DEFAULT_SHOTS = ROOT / "data" / "matched" / "screenshots"
 DEFAULT_SNAPSHOTS = ROOT / "data" / "matched" / "dom_snapshots"
 ISOLATED_CHROME_PROFILE = pathlib.Path.home() / ".sde_job_agent_chrome_profile"
 DEFAULT_CDP_PORT = 9222
+DEFAULT_MAX_RUNTIME_S = 300  # 5-minute hard cap so agent never waits indefinitely
 
 
 def _load_sibling(name: str, filename: str):
@@ -450,17 +451,26 @@ def perform_live_batch_actions(
     actions: list[dict[str, Any]],
     *,
     take_screenshot: bool = True,
+    max_runtime_s: int = DEFAULT_MAX_RUNTIME_S,
     port: int = DEFAULT_CDP_PORT,
     tab_index: int = -1,
     url_contains: str = "",
 ) -> dict[str, Any]:
     """
     Stateless batch hand: execute an AGENT-DECIDED sequence of atomic actions in one CDP session,
-    then re-inspect live DOM state (+ optional PNG screenshot) so the agent visually verifies all changes.
+    bounded by `max_runtime_s` (default 300s = 5 minutes), then re-inspect live DOM state (+ screenshot).
     """
+    start_mono = time.monotonic()
+    deadline = start_mono + max(5, int(max_runtime_s or DEFAULT_MAX_RUNTIME_S))
+
     def _op(ctx: Any, page: Any) -> dict[str, Any]:
         results: list[dict[str, Any]] = []
+        timed_out = False
         for spec in actions:
+            if time.monotonic() >= deadline:
+                timed_out = True
+                results.append({"ok": False, "action": str(spec.get("action") or ""), "error": f"Stopped at {max_runtime_s}s time limit."})
+                break
             res = _execute_single_action(
                 page,
                 str(spec.get("action") or ""),
@@ -487,7 +497,10 @@ def perform_live_batch_actions(
             except Exception:
                 shot_path = ""
         return {
-            "ok": all(r.get("ok") for r in results),
+            "ok": (not timed_out) and all(r.get("ok") for r in results),
+            "timed_out": timed_out,
+            "elapsed_seconds": round(time.monotonic() - start_mono, 2),
+            "max_runtime_s": max_runtime_s,
             "executed": len(results),
             "succeeded": sum(1 for r in results if r.get("ok")),
             "results": results,
@@ -569,12 +582,16 @@ def auto_apply_live_tab(
     company: str = "",
     auto_submit: bool = True,
     use_gmail_otp: bool = True,
+    max_runtime_s: int = DEFAULT_MAX_RUNTIME_S,
     port: int = DEFAULT_CDP_PORT,
     tab_index: int = -1,
     url_contains: str = "",
 ) -> dict[str, Any]:
-    """Run our upgraded multi-pass verified filler + DevTools inspection + Gmail OTP + Submit on the open tab."""
+    """Run our upgraded multi-pass verified filler + DevTools inspection + Gmail OTP + Submit on the open tab (capped at max_runtime_s)."""
     profile = _af.load_profile(profile_path)
+    effective_rt = max(5, int(max_runtime_s or DEFAULT_MAX_RUNTIME_S))
+    start_mono = time.monotonic()
+    deadline = start_mono + effective_rt
 
     def _op(ctx: Any, page: Any) -> dict[str, Any]:
         cur_url = str(getattr(page, "url", "") or "")
@@ -589,10 +606,16 @@ def auto_apply_live_tab(
             auto_submit=auto_submit,
             use_gmail_otp=use_gmail_otp,
             skip_goto=True,
+            deadline=deadline,
             screenshots_dir=DEFAULT_SHOTS,
             snapshots_dir=DEFAULT_SNAPSHOTS,
         )
-        return {"ok": True, "result": rec}
+        return {
+            "ok": rec.get("status") != "TIMED_OUT",
+            "elapsed_seconds": round(time.monotonic() - start_mono, 2),
+            "max_runtime_s": effective_rt,
+            "result": rec,
+        }
 
     return _with_cdp_page(port, tab_index, url_contains, _op, auto_launch=False)
 
@@ -625,6 +648,7 @@ def main() -> None:
 
     p_batch = sub.add_parser("batch", help="Execute an agent-authored JSON list of atomic actions in one CDP pass.")
     p_batch.add_argument("--actions-json", required=True, help="JSON string or path to JSON file containing a list of action dicts.")
+    p_batch.add_argument("--max-runtime", type=int, default=DEFAULT_MAX_RUNTIME_S, help="Hard cap in seconds (default: 300 = 5 minutes).")
     p_batch.add_argument("--no-screenshot", action="store_true")
 
     p_rec = sub.add_parser("record", help="Record an agent-verified application status row in applications_tracker.csv/.md.")
@@ -644,6 +668,7 @@ def main() -> None:
     p_auto = sub.add_parser("auto-apply", help="Run full reactive DevTools fill + Gmail OTP + Submit on the open tab.")
     p_auto.add_argument("--profile", type=pathlib.Path, default=DEFAULT_PROFILE)
     p_auto.add_argument("--company", default="")
+    p_auto.add_argument("--max-runtime", type=int, default=DEFAULT_MAX_RUNTIME_S, help="Hard cap in seconds (default: 300 = 5 minutes).")
     p_auto.add_argument("--no-submit", action="store_true")
 
     args = parser.parse_args()
@@ -672,6 +697,7 @@ def main() -> None:
         out = perform_live_batch_actions(
             act_list,
             take_screenshot=not args.no_screenshot,
+            max_runtime_s=args.max_runtime,
             port=args.port,
             tab_index=args.tab,
             url_contains=args.url_contains,
@@ -694,6 +720,7 @@ def main() -> None:
             profile_path=args.profile,
             company=args.company,
             auto_submit=not args.no_submit,
+            max_runtime_s=args.max_runtime,
             port=args.port,
             tab_index=args.tab,
             url_contains=args.url_contains,

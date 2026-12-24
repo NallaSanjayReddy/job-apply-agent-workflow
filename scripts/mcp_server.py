@@ -251,6 +251,7 @@ TOOLS = [
                     },
                 },
                 "take_screenshot": {"type": "boolean", "default": True},
+                "max_runtime_s": {"type": "integer", "default": 300, "description": "Hard cap in seconds (default 300 = 5 minutes)."},
                 "tab_index": {"type": "integer", "default": -1},
                 "url_contains": {"type": "string", "default": ""},
                 "port": {"type": "integer", "default": 9222},
@@ -295,12 +296,13 @@ TOOLS = [
     },
     {
         "name": "live_chrome_auto_apply",
-        "description": "Run the full reactive multi-pass DevTools fill (Location autocomplete, Legal Name, checkboxes, React-Select dropdowns) + Gmail OTP + verified Submit on the open Chrome tab.",
+        "description": "Run the full reactive multi-pass DevTools fill (Location autocomplete, Legal Name, checkboxes, React-Select dropdowns) + Gmail OTP + verified Submit on the open Chrome tab, hard-capped at max_runtime_s (default 300s = 5 minutes).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "company": {"type": "string", "default": ""},
                 "auto_submit": {"type": "boolean", "default": True},
+                "max_runtime_s": {"type": "integer", "default": 300, "description": "Hard execution limit in seconds (default 300 = 5 minutes)."},
                 "tab_index": {"type": "integer", "default": -1},
                 "url_contains": {"type": "string", "default": ""},
                 "port": {"type": "integer", "default": 9222},
@@ -435,6 +437,7 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return livecdp.perform_live_batch_actions(
             list(arguments.get("actions") or []),
             take_screenshot=bool(arguments.get("take_screenshot", True)),
+            max_runtime_s=int(arguments.get("max_runtime_s", 300)),
             port=int(arguments.get("port", 9222)),
             tab_index=int(arguments.get("tab_index", -1)),
             url_contains=str(arguments.get("url_contains", "")),
@@ -467,6 +470,7 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return livecdp.auto_apply_live_tab(
             company=str(arguments.get("company", "")),
             auto_submit=bool(arguments.get("auto_submit", True)),
+            max_runtime_s=int(arguments.get("max_runtime_s", 300)),
             port=int(arguments.get("port", 9222)),
             tab_index=int(arguments.get("tab_index", -1)),
             url_contains=str(arguments.get("url_contains", "")),

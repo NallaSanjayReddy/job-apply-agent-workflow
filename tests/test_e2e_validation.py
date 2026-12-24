@@ -1617,6 +1617,139 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
         self.assertTrue(pathlib.Path(rec["filled_screenshot"]).is_file())
         self.assertTrue(pathlib.Path(rec["submitted_screenshot"]).is_file())
 
+    def test_auto_apply_enforces_5min_default_deadline_and_never_hangs_non_tty(self) -> None:
+        """
+        Verify hard execution-time limits prevent infinite waits:
+          1. Default hard cap is 300s (5 minutes) in both `ats_autofill` and `live_devtools_agent`.
+          2. Expired `deadline` in `process_application_tab` immediately returns `TIMED_OUT`.
+          3. Non-TTY `run_autofill(auto_submit=True)` NEVER hangs in `_monitor_manual_submissions`
+             even when a tab remains unsubmitted, and records `max_runtime_s` & `elapsed_seconds`.
+          4. Stage 4 (`04_prepare_and_autofill.py`) catches hung subprocess timeout cleanly and marks `AUTO_APPLY_TIMEOUT`.
+        """
+        import time as _t
+
+        livecdp = load_module("livecdp_t", SCRIPTS / "live_devtools_agent.py")
+        self.assertEqual(af.DEFAULT_MAX_RUNTIME_S, 300)
+        self.assertEqual(livecdp.DEFAULT_MAX_RUNTIME_S, 300)
+
+        # 1. Expired deadline immediately returns TIMED_OUT without opening/blocking
+        page = HtmlBackedPage()
+        fake_ctx = types.SimpleNamespace(pages=[page])
+        _, timed_rec = af.process_application_tab(
+            page,
+            fake_ctx,
+            f"{self.server.base_url}/greenhouse/job/101",
+            f"{self.server.base_url}/greenhouse/job/101",
+            {**self.profile, "candidate": self.cand},
+            auto_submit=True,
+            deadline=_t.monotonic() - 1.0,
+            screenshots_dir=None,
+            snapshots_dir=None,
+        )
+        self.assertEqual(timed_rec["status"], "TIMED_OUT")
+        self.assertFalse(timed_rec["submitted"])
+
+        # 2. Non-TTY run_autofill(auto_submit=True) with an unsubmitted tab MUST return immediately (never hang!)
+        class _MockCtx:
+            def __init__(self) -> None:
+                self.pages = [HtmlBackedPage()]
+
+            def new_page(self) -> HtmlBackedPage:
+                p = HtmlBackedPage()
+                self.pages.append(p)
+                return p
+
+            def close(self) -> None:
+                pass
+
+        class _MockPW:
+            def __enter__(self):
+                return types.SimpleNamespace(
+                    chromium=types.SimpleNamespace(launch_persistent_context=lambda **kw: _MockCtx())
+                )
+
+            def __exit__(self, *a):
+                return False
+
+        fake_pw_mod = types.ModuleType("playwright.sync_api")
+        fake_pw_mod.sync_playwright = lambda: _MockPW()
+        fake_root_mod = types.ModuleType("playwright")
+        fake_root_mod.sync_api = fake_pw_mod
+
+        prof_file = self.tmp_path / "p_timeout.json"
+        prof_file.write_text(json.dumps({**self.profile, "candidate": self.cand}), encoding="utf-8")
+        rep_file = self.tmp_path / "rep_timeout.json"
+
+        t0 = _t.monotonic()
+        with patch.dict(sys.modules, {"playwright": fake_root_mod, "playwright.sync_api": fake_pw_mod}), \
+             patch.object(af.time, "sleep", lambda _s: None), \
+             patch.object(af.sys.stdin, "isatty", lambda: False):
+            rc = af.run_autofill(
+                [f"{self.server.base_url}/captcha-gate"],
+                prof_file,
+                max_tabs=1,
+                auto_submit=True,
+                max_runtime_s=300,
+                report_out=rep_file,
+                screenshots_dir=None,
+                snapshots_dir=None,
+            )
+        self.assertEqual(rc, 0)
+        self.assertLess(_t.monotonic() - t0, 5.0)
+        rep_data = json.loads(rep_file.read_text(encoding="utf-8"))
+        self.assertEqual(rep_data["max_runtime_s"], 300)
+        self.assertIsNotNone(rep_data["elapsed_seconds"])
+        self.assertEqual(rep_data["results"][0]["status"], "CAPTCHA_PAUSED")
+
+        # 3. Stage 4 cleanly handles subprocess.TimeoutExpired -> records AUTO_APPLY_TIMEOUT
+        jobs_in = self.tmp_path / "hi.json"
+        jobs_in.write_text(
+            json.dumps({
+                "jobs": [{
+                    "company": "SlowCo",
+                    "title": "Senior Java Engineer",
+                    "location": "Bengaluru",
+                    "relevance_score": 88,
+                    "tier": "HIGH",
+                    "ats_platform": "greenhouse",
+                    "apply_url": "https://boards.greenhouse.io/slowco/jobs/999",
+                    "matched_skills": ["java"],
+                }]
+            }),
+            encoding="utf-8",
+        )
+        tcsv = self.tmp_path / "timeout_tracker.csv"
+        tmd = self.tmp_path / "timeout_tracker.md"
+        hang_stub = self.tmp_path / "hang_stub.py"
+        hang_stub.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
+
+        orig_sub_run = s4.subprocess.run
+
+        def _fake_timeout_run(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd=cmd, timeout=kw.get("timeout", 300))
+
+        with patch.object(s4.subprocess, "run", _fake_timeout_run), \
+             patch.object(sys, "argv", [
+                 "04_prepare_and_autofill.py",
+                 "--input", str(jobs_in),
+                 "--profile", str(prof_file),
+                 "--tracker-csv", str(tcsv),
+                 "--tracker-md", str(tmd),
+                 "--packets-dir", str(self.tmp_path / "pkts_to"),
+                 "--autofill-urls-file", str(self.tmp_path / "urls_to.txt"),
+                 "--autofill-report", str(self.tmp_path / "rep_to.json"),
+                 "--autofill-script", str(hang_stub),
+                 "--mode", "auto-apply",
+                 "--max-runtime", "300",
+             ]):
+            s4.main()
+
+        with tcsv.open("r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "AUTO_APPLY_TIMEOUT")
+        self.assertIn("300s", rows[0]["confirmation_evidence"])
+
     # --- Optional Live Chrome / Playwright E2E Test (Personal PC) ---
 
     def test_live_chrome_browser_e2e_fill_and_manual_submit_confirmation(self) -> None:
