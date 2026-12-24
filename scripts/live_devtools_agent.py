@@ -54,6 +54,7 @@ def _load_sibling(name: str, filename: str):
 
 _af = _load_sibling("af_live_mod", "ats_autofill.py")
 _dt = _load_sibling("dt_live_mod", "devtools_inspector.py")
+_s4 = _load_sibling("s4_live_mod", "04_prepare_and_autofill.py")
 
 
 def find_chrome_binary() -> str | None:
@@ -261,6 +262,153 @@ def take_live_screenshot(
     return _with_cdp_page(port, tab_index, url_contains, _op, auto_launch=False)
 
 
+def _execute_single_action(
+    page: Any,
+    action: str,
+    *,
+    ag_idx: int | None = None,
+    ag_btn: int | None = None,
+    selector: str = "",
+    value: str = "",
+    frame_index: int = 0,
+) -> dict[str, Any]:
+    """Execute one atomic, stateless browser hand action on an already-connected Playwright `page`."""
+    act = (action or "").strip().lower()
+    targets = _af._iter_targets(page)
+    target = targets[frame_index] if 0 <= frame_index < len(targets) else page
+
+    if act == "fill_otp":
+        res = _af.fill_otp_code(page, value)
+        return {"ok": bool(res.get("filled") and res.get("verified")), "action": act, "readback": res.get("mode", ""), "otp_fill": res}
+
+    if act == "submit":
+        did_sub, btn_lbl = _af.click_action_button(page, _af.SUBMIT_BUTTON_SELECTORS)
+        if not did_sub:
+            st = _dt.inspect_page_state(page)
+            for sb in st.get("submit_buttons") or []:
+                if sb.get("ag_btn") is not None and not sb.get("disabled"):
+                    t2 = targets[int(sb.get("frame_index") or 0)] if int(sb.get("frame_index") or 0) < len(targets) else page
+                    t2.locator(f"[data-ag-btn='{sb['ag_btn']}']").first.click(timeout=3000)
+                    did_sub, btn_lbl = True, str(sb.get("text") or "Submit")
+                    break
+        time.sleep(2.0)
+        sub = _af.detect_submission_status(page)
+        return {"ok": did_sub, "action": act, "clicked_button": btn_lbl, "submission": sub}
+
+    sel = selector.strip()
+    if not sel and ag_idx is not None:
+        sel = f"[data-ag-idx='{ag_idx}']"
+    elif not sel and ag_btn is not None:
+        sel = f"[data-ag-btn='{ag_btn}']"
+    if not sel:
+        return {"ok": False, "action": act, "error": "Provide ag_idx, ag_btn, or selector."}
+
+    loc = target.locator(sel).first
+    if loc.count() <= 0:
+        _dt.inspect_page_state(page)
+        loc = target.locator(sel).first
+        if loc.count() <= 0:
+            return {"ok": False, "action": act, "selector": sel, "error": f"Element not found in frame {frame_index}: {sel}"}
+
+    meta = " ".join(str(loc.get_attribute(a) or "") for a in ("name", "id", "placeholder", "aria-label", "type"))
+    if act != "list_options" and _af._is_never_auto_fill(meta):
+        return {"ok": False, "action": act, "selector": sel, "error": f"Blocked by secret/government-ID guard: {meta}"}
+
+    if act == "list_options":
+        # Pure stateless "Eye": open a dropdown/select and return the exact visible options so the AGENT picks!
+        opts: list[str] = []
+        eval_fn = getattr(loc, "evaluate", None)
+        if callable(eval_fn):
+            try:
+                tag_name = str(eval_fn("el => el.tagName.toLowerCase()") or "")
+                if tag_name == "select":
+                    raw = eval_fn("el => Array.from(el.options || []).map(o => (o.textContent || o.value || '').trim()).filter(Boolean)")
+                    if isinstance(raw, list):
+                        opts = [str(x) for x in raw[:60]]
+                        return {"ok": True, "action": act, "selector": sel, "options": opts}
+                # React-Select / ARIA combobox: click `.select__control` wrapper to reveal options
+                eval_fn(
+                    """el => {
+                      const ctrl = el.closest('.select__control, [class*="select__control"]') || el;
+                      ctrl.scrollIntoView({ block: 'center', behavior: 'instant' });
+                      const ind = ctrl.querySelector('.select__dropdown-indicator, [class*="dropdownIndicator"]');
+                      if (ind) ind.click(); else { ctrl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); ctrl.click(); el.focus(); }
+                    }"""
+                )
+            except Exception:
+                try:
+                    loc.click(force=True, timeout=2000)
+                except Exception:
+                    pass
+        if value:
+            try:
+                loc.fill(value, timeout=1500)
+            except Exception:
+                pass
+        time.sleep(0.5 if value else 0.35)
+        opt_sel = "[role='option'], .select__option, [class*='select__option'], [id*='-option-'], .pac-item, [role='listbox'] li"
+        group = target.locator(opt_sel)
+        cnt = group.count()
+        for i in range(min(cnt, 60)):
+            o = group.nth(i)
+            try:
+                if hasattr(o, "is_visible") and not o.is_visible():
+                    continue
+                t = (o.inner_text() or "").strip()
+                if t and t not in opts:
+                    opts.append(t)
+            except Exception:
+                continue
+        return {"ok": True, "action": act, "selector": sel, "options": opts}
+
+    ok = False
+    readback = ""
+    if act == "fill":
+        try:
+            loc.fill(value, timeout=2500)
+            readback = (loc.input_value() or "").strip()
+            ok = readback.lower() == value.strip().lower()
+        except Exception:
+            ok = False
+        if not ok:
+            ok = _af._react_set_input_value(loc, value)
+            try:
+                readback = (loc.input_value() or "").strip()
+            except Exception:
+                readback = value if ok else ""
+    elif act == "select":
+        ok = _af._select_matching_option(loc, value)
+        try:
+            readback = (loc.input_value() or "").strip()
+        except Exception:
+            readback = value if ok else ""
+    elif act in ("combobox", "location"):
+        ok = _af._fill_aria_combobox(target, loc, value, is_location=(act == "location"))
+        readback = _af._read_combobox_display_value(loc)
+    elif act == "check":
+        ok = _af._force_check_checkbox(target, loc)
+        readback = "checked" if ok else ""
+    elif act == "click":
+        try:
+            loc.click(force=True, timeout=2500)
+            ok = True
+        except Exception:
+            loc.click(timeout=2500)
+            ok = True
+        readback = "clicked"
+    elif act == "upload":
+        p = pathlib.Path(value).expanduser()
+        if not p.is_file():
+            return {"ok": False, "action": act, "selector": sel, "error": f"File not found: {p}"}
+        loc.set_input_files(str(p), timeout=4000)
+        ok = _af._verify_file_input(loc, p.name)
+        readback = p.name if ok else ""
+    else:
+        return {"ok": False, "action": act, "error": f"Unknown action: {act}"}
+
+    return {"ok": ok, "action": act, "selector": sel, "readback": readback}
+
+
 def perform_live_action(
     action: str,
     *,
@@ -274,119 +422,123 @@ def perform_live_action(
     url_contains: str = "",
 ) -> dict[str, Any]:
     """
-    Directly act on any element in the open Chrome tab using React/React-Select/Checkbox-safe helpers,
-    then immediately re-inspect DOM state and return read-back verification.
-    Actions: `fill`, `select`, `combobox`, `location`, `check`, `click`, `upload`, `submit`.
+    Stateless browser hand: execute ONE agent-decided action (`fill`, `select`, `combobox`, `location`,
+    `list_options`, `check`, `click`, `upload`, `fill_otp`, `submit`) and return fresh DOM state.
     """
-    act = (action or "").strip().lower()
-
     def _op(ctx: Any, page: Any) -> dict[str, Any]:
-        # Re-stamp `data-ag-idx` / `data-ag-btn` if targeting by index and not yet stamped
-        targets = _af._iter_targets(page)
-        target = targets[frame_index] if 0 <= frame_index < len(targets) else page
-
-        if act == "submit":
-            did_sub, btn_lbl = _af.click_action_button(page, _af.SUBMIT_BUTTON_SELECTORS)
-            if not did_sub:
-                st = _dt.inspect_page_state(page)
-                for sb in st.get("submit_buttons") or []:
-                    if sb.get("ag_btn") is not None and not sb.get("disabled"):
-                        t2 = targets[int(sb.get("frame_index") or 0)] if int(sb.get("frame_index") or 0) < len(targets) else page
-                        t2.locator(f"[data-ag-btn='{sb['ag_btn']}']").first.click(timeout=3000)
-                        did_sub, btn_lbl = True, str(sb.get("text") or "Submit")
-                        break
-            time.sleep(2.0)
-            post_state = _dt.inspect_page_state(page)
-            sub = _af.detect_submission_status(page)
-            return {
-                "ok": did_sub,
-                "action": act,
-                "clicked_button": btn_lbl,
-                "submission": sub,
-                "unanswered_required": post_state.get("unanswered_required") or [],
-                "visible_errors": post_state.get("visible_errors") or [],
-                "otp_prompt_detected": post_state.get("otp_prompt_detected", False),
-            }
-
-        sel = selector.strip()
-        if not sel and ag_idx is not None:
-            sel = f"[data-ag-idx='{ag_idx}']"
-        elif not sel and ag_btn is not None:
-            sel = f"[data-ag-btn='{ag_btn}']"
-        if not sel:
-            return {"ok": False, "error": "Provide --ag-idx, --ag-btn, or --selector."}
-
-        loc = target.locator(sel).first
-        if loc.count() <= 0:
-            # Refresh data-ag-idx stamps once and retry
-            _dt.inspect_page_state(page)
-            loc = target.locator(sel).first
-            if loc.count() <= 0:
-                return {"ok": False, "error": f"Element not found in frame {frame_index}: {sel}"}
-
-        # Hard secret guard
-        meta = " ".join(str(loc.get_attribute(a) or "") for a in ("name", "id", "placeholder", "aria-label", "type"))
-        if _af._is_never_auto_fill(meta):
-            return {"ok": False, "error": f"Blocked by secret/government-ID guard: {meta}"}
-
-        ok = False
-        readback = ""
-        if act == "fill":
-            try:
-                loc.fill(value, timeout=2500)
-                readback = (loc.input_value() or "").strip()
-                ok = readback.lower() == value.strip().lower()
-            except Exception:
-                ok = False
-            if not ok:
-                ok = _af._react_set_input_value(loc, value)
-                try:
-                    readback = (loc.input_value() or "").strip()
-                except Exception:
-                    readback = value if ok else ""
-        elif act == "select":
-            ok = _af._select_matching_option(loc, value)
-            try:
-                readback = (loc.input_value() or "").strip()
-            except Exception:
-                readback = value if ok else ""
-        elif act in ("combobox", "location"):
-            ok = _af._fill_aria_combobox(target, loc, value, is_location=(act == "location"))
-            readback = _af._read_combobox_display_value(loc)
-        elif act == "check":
-            ok = _af._force_check_checkbox(target, loc)
-            readback = "checked" if ok else ""
-        elif act == "click":
-            try:
-                loc.click(force=True, timeout=2500)
-                ok = True
-            except Exception:
-                loc.click(timeout=2500)
-                ok = True
-            readback = "clicked"
-        elif act == "upload":
-            p = pathlib.Path(value).expanduser()
-            if not p.is_file():
-                return {"ok": False, "error": f"Resume file not found: {p}"}
-            loc.set_input_files(str(p), timeout=4000)
-            ok = _af._verify_file_input(loc, p.name)
-            readback = p.name if ok else ""
-        else:
-            return {"ok": False, "error": f"Unknown action: {act}"}
-
-        time.sleep(0.4)
+        step_res = _execute_single_action(
+            page,
+            action,
+            ag_idx=ag_idx,
+            ag_btn=ag_btn,
+            selector=selector,
+            value=value,
+            frame_index=frame_index,
+        )
+        time.sleep(0.35)
         post_state = _dt.inspect_page_state(page)
+        step_res["unanswered_required_count"] = len(post_state.get("unanswered_required") or [])
+        step_res["unanswered_required"] = post_state.get("unanswered_required") or []
+        step_res["visible_errors"] = post_state.get("visible_errors") or []
+        step_res["otp_prompt_detected"] = post_state.get("otp_prompt_detected", False)
+        return step_res
+
+    return _with_cdp_page(port, tab_index, url_contains, _op, auto_launch=False)
+
+
+def perform_live_batch_actions(
+    actions: list[dict[str, Any]],
+    *,
+    take_screenshot: bool = True,
+    port: int = DEFAULT_CDP_PORT,
+    tab_index: int = -1,
+    url_contains: str = "",
+) -> dict[str, Any]:
+    """
+    Stateless batch hand: execute an AGENT-DECIDED sequence of atomic actions in one CDP session,
+    then re-inspect live DOM state (+ optional PNG screenshot) so the agent visually verifies all changes.
+    """
+    def _op(ctx: Any, page: Any) -> dict[str, Any]:
+        results: list[dict[str, Any]] = []
+        for spec in actions:
+            res = _execute_single_action(
+                page,
+                str(spec.get("action") or ""),
+                ag_idx=spec.get("ag_idx"),
+                ag_btn=spec.get("ag_btn"),
+                selector=str(spec.get("selector") or ""),
+                value=str(spec.get("value") or ""),
+                frame_index=int(spec.get("frame_index") or 0),
+            )
+            results.append(res)
+            time.sleep(0.25)
+
+        time.sleep(0.5)
+        monitor = _dt.DevToolsMonitor(page, ctx)
+        post_state = _dt.inspect_page_state(page, monitor)
+        shot_path = ""
+        if take_screenshot:
+            ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+            dest = DEFAULT_SHOTS / f"live_batch_{ts}.png"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                page.screenshot(path=str(dest), full_page=True)
+                shot_path = str(dest)
+            except Exception:
+                shot_path = ""
         return {
-            "ok": ok,
-            "action": act,
-            "selector": sel,
-            "readback": readback,
+            "ok": all(r.get("ok") for r in results),
+            "executed": len(results),
+            "succeeded": sum(1 for r in results if r.get("ok")),
+            "results": results,
+            "screenshot_path": shot_path,
+            "url": page.url,
             "unanswered_required_count": len(post_state.get("unanswered_required") or []),
             "unanswered_required": post_state.get("unanswered_required") or [],
             "visible_errors": post_state.get("visible_errors") or [],
+            "otp_prompt_detected": post_state.get("otp_prompt_detected", False),
+            "captcha_detected": post_state.get("captcha_detected", False),
+            "fields": post_state.get("fields") or [],
         }
 
     return _with_cdp_page(port, tab_index, url_contains, _op, auto_launch=False)
+
+
+def record_application_result(
+    *,
+    company: str,
+    title: str,
+    apply_url: str,
+    status: str,
+    location: str = "",
+    relevance_score: int = 0,
+    ats_platform: str = "company_career_site",
+    verified_fields: str = "",
+    resume_verified: str = "YES",
+    confirmation_evidence: str = "",
+    packet_file: str = "",
+    tracker_csv: pathlib.Path | None = None,
+    tracker_md: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Stateless hand: append one agent-verified application status row into applications_tracker.csv & .md."""
+    csv_p = tracker_csv or (ROOT / "data" / "applications_tracker.csv")
+    md_p = tracker_md or (ROOT / "data" / "applications_tracker.md")
+    row = {
+        "timestamp": dt.datetime.now().isoformat(timespec="seconds"),
+        "company": company,
+        "title": title,
+        "location": location,
+        "relevance_score": str(relevance_score),
+        "ats_platform": ats_platform,
+        "status": status,
+        "verified_fields": verified_fields,
+        "resume_verified": resume_verified,
+        "confirmation_evidence": confirmation_evidence,
+        "apply_url": apply_url,
+        "packet_file": packet_file,
+    }
+    _s4.append_tracker([row], csv_p, md_p)
+    return {"ok": True, "tracker_csv": str(csv_p), "tracker_md": str(md_p), "recorded": row}
 
 
 def eval_live_js(
@@ -463,13 +615,27 @@ def main() -> None:
     p_shot.add_argument("--viewport-only", action="store_true")
     p_shot.add_argument("--out", type=pathlib.Path, default=None)
 
-    p_act = sub.add_parser("act", help="Fill, select, open combobox/location dropdown, check box, click, upload, or submit.")
-    p_act.add_argument("--action", required=True, choices=("fill", "select", "combobox", "location", "check", "click", "upload", "submit"))
+    p_act = sub.add_parser("act", help="Execute one atomic hand action (fill, select, combobox, location, list_options, check, click, upload, fill_otp, submit).")
+    p_act.add_argument("--action", required=True, choices=("fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "fill_otp", "submit"))
     p_act.add_argument("--ag-idx", type=int, default=None)
     p_act.add_argument("--ag-btn", type=int, default=None)
     p_act.add_argument("--selector", default="")
     p_act.add_argument("--value", default="")
     p_act.add_argument("--frame", type=int, default=0)
+
+    p_batch = sub.add_parser("batch", help="Execute an agent-authored JSON list of atomic actions in one CDP pass.")
+    p_batch.add_argument("--actions-json", required=True, help="JSON string or path to JSON file containing a list of action dicts.")
+    p_batch.add_argument("--no-screenshot", action="store_true")
+
+    p_rec = sub.add_parser("record", help="Record an agent-verified application status row in applications_tracker.csv/.md.")
+    p_rec.add_argument("--company", required=True)
+    p_rec.add_argument("--title", required=True)
+    p_rec.add_argument("--url", required=True)
+    p_rec.add_argument("--status", default="SUBMITTED_CONFIRMED")
+    p_rec.add_argument("--location", default="")
+    p_rec.add_argument("--score", type=int, default=0)
+    p_rec.add_argument("--ats", default="company_career_site")
+    p_rec.add_argument("--evidence", default="")
 
     p_eval = sub.add_parser("eval", help="Execute live JavaScript in the Chrome DevTools Console.")
     p_eval.add_argument("--js", required=True)
@@ -498,6 +664,28 @@ def main() -> None:
             port=args.port,
             tab_index=args.tab,
             url_contains=args.url_contains,
+        )
+    elif args.cmd == "batch":
+        raw_arg = args.actions_json.strip()
+        p_maybe = pathlib.Path(raw_arg)
+        act_list = json.loads(p_maybe.read_text(encoding="utf-8")) if p_maybe.is_file() else json.loads(raw_arg)
+        out = perform_live_batch_actions(
+            act_list,
+            take_screenshot=not args.no_screenshot,
+            port=args.port,
+            tab_index=args.tab,
+            url_contains=args.url_contains,
+        )
+    elif args.cmd == "record":
+        out = record_application_result(
+            company=args.company,
+            title=args.title,
+            apply_url=args.url,
+            status=args.status,
+            location=args.location,
+            relevance_score=args.score,
+            ats_platform=args.ats,
+            confirmation_evidence=args.evidence,
         )
     elif args.cmd == "eval":
         out = eval_live_js(args.js, frame_index=args.frame, port=args.port, tab_index=args.tab, url_contains=args.url_contains)

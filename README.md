@@ -181,15 +181,16 @@ python scripts/run_pipeline.py
 
 Everything lives **inside this repository** (zero reliance on external workspace folders or global scratch directories):
 
-- **Auto-Discovered Project Rules & 8 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 8 bundled skills:
-  - `job-apply-workflow` (Google Jobs + 602-company portals + verified Chrome autofill / auto-apply)
+- **Auto-Discovered Project Rules & 9 Skills (`AGENTS.md` + `.agents/`):** Opening this repository in Antigravity, Claude Code, Codex, or Gemini CLI automatically loads `AGENTS.md`, `.agents/rules/job-apply-guardrails.md`, and all 9 bundled skills:
+  - **`agentic-interactive-apply`** *(PRIMARY)* — **Agent-First Brain + Hands workflow** where the AI agent itself inspects live DOM/React state & screenshots, reads exact dropdown options, reasons through every field (including custom company questions & conditional React fields), executes atomic/batched CDP actions or direct DevTools Console JS, fetches Gmail OTPs, submits, visually confirms, and logs to the tracker
+  - `job-apply-workflow` (Google Jobs + 602-company portals + 0–100 matching)
   - `chrome-devtools-auto-apply` (continuous Chrome DevTools CDP/DOM/JS inspection + Gmail confirmation code lookup + verified Submit + recovery script loop)
   - `agent-script-builder` (commands the agent to scaffold, guardrail-audit, store, and execute interactive Chrome `playwright`/`selenium` & miscellaneous scripts inside `scripts/custom/` via `scripts/run_custom_task.py`)
   - `job-description-guard-and-match` (prompt-injection sanitizer + 0–100 matcher + anti-echo-trap tailoring)
   - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
   - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
-- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 8 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, and `import_portal_application_answers`.
+- **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 9 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes 18 stateless Eyes & Hands tools (`search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `record_application_result`).
 - **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---

@@ -263,8 +263,10 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "live_chrome_state",
                 "live_chrome_screenshot",
                 "live_chrome_act",
+                "live_chrome_batch_act",
                 "live_chrome_eval_js",
                 "live_chrome_auto_apply",
+                "record_application_result",
             ):
                 self.assertIn(live_tool, tool_names)
 
@@ -841,6 +843,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
 
     def test_bundled_agents_skills_plugin_parity_and_setup_installer(self) -> None:
         expected_skills = {
+            "agentic-interactive-apply",
             "job-apply-workflow",
             "chrome-devtools-auto-apply",
             "agent-script-builder",
@@ -923,7 +926,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
             by_name = {c["check"]: c for c in checks}
             self.assertEqual(by_name["python_version"]["status"], "PASS")
             self.assertEqual(by_name["bundled_skills_parity"]["status"], "PASS")
-            self.assertIn("8 skills synced", by_name["bundled_skills_parity"]["detail"])
+            self.assertIn("9 skills synced", by_name["bundled_skills_parity"]["detail"])
         self.assertTrue((ROOT / "bootstrap.ps1").is_file())
         self.assertTrue((ROOT / "bootstrap.sh").is_file())
         self.assertTrue((ROOT / "PERSONAL_PC_SETUP.md").is_file())
@@ -1285,8 +1288,27 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(af.resolve_verified_screening_answer("Are you Hispanic/Latino? *", prof), ("eeo_hispanic_latino", "No"))
         self.assertEqual(af.resolve_verified_screening_answer("Please identify your race *", prof), ("eeo_race_ethnicity", "Asian (Indian)"))
 
-        # 5. Live CDP helper sanity check
+        # 5. Live CDP helper + stateless tracker hand sanity check
         self.assertEqual(livecdp.DEFAULT_CDP_PORT, 9222)
+        with tempfile.TemporaryDirectory() as tmp:
+            tcsv = pathlib.Path(tmp) / "tracker.csv"
+            tmd = pathlib.Path(tmp) / "tracker.md"
+            rec_out = livecdp.record_application_result(
+                company="Databricks",
+                title="Senior Software Engineer",
+                apply_url="https://boards.greenhouse.io/databricks/jobs/12345",
+                status="SUBMITTED_CONFIRMED",
+                relevance_score=91,
+                ats_platform="greenhouse",
+                verified_fields="11/11",
+                resume_verified="YES",
+                confirmation_evidence="Visually confirmed via screenshot #GH-999",
+                tracker_csv=tcsv,
+                tracker_md=tmd,
+            )
+            self.assertTrue(rec_out["ok"])
+            self.assertIn("SUBMITTED_CONFIRMED", tmd.read_text(encoding="utf-8"))
+            self.assertIn("Databricks", tcsv.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
