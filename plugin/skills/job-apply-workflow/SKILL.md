@@ -1,6 +1,6 @@
 ---
 name: job-apply-workflow
-description: Run the self-contained 4-stage Google Jobs & 600+ Direct Career Portal application workflow with 0-100 role matching, prompt-injection JD sanitization, DOM read-back ATS autofill, and post-submit confirmation tracking.
+description: Run the self-contained 4-stage Google Jobs, LinkedIn, Naukri & 600+ Direct Career Portal application workflow with 0-100 role matching, prompt-injection JD sanitization, DOM read-back ATS autofill, and post-submit confirmation tracking.
 ---
 
 # Google Jobs & Direct Portal Agentic Workflow (`job-apply-workflow`)
@@ -20,8 +20,15 @@ python scripts/setup.py --all
 
 ## Step 2: Run the 4-Stage Pipeline (Dry-Run First)
 ```bash
-# Default (--source all): Active Google Jobs search + direct portals
+# Default (--source all): Active Google Jobs + LinkedIn + Naukri + Direct Portals
 python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10
+
+# LinkedIn Jobs search (public guest API unwraps external ATS links, or pass your saved LinkedIn Job Alert URL)
+python scripts/run_pipeline.py --source linkedin --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --mode dry-run
+python scripts/run_pipeline.py --source linkedin --linkedin-url "https://www.linkedin.com/jobs/search/?keywords=java&geoId=102713980" --mode dry-run
+
+# Naukri.com Recommended Jobs + keyword search (live Chrome CDP port 9222 / isolated profile)
+python scripts/run_pipeline.py --source naukri --min-score 70 --mode dry-run
 
 # Ad-hoc Google Jobs query for any role & city
 python scripts/run_pipeline.py --source google --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --mode dry-run
@@ -43,6 +50,6 @@ python scripts/04_prepare_and_autofill.py --mode autofill --no-submit --max-appl
 - For any stuck/custom JS portal, follow `chrome-devtools-auto-apply` + `agent-script-builder` to review the DevTools snapshot and run a project-local script in `scripts/custom/`.
 
 ## Step 4: Optional Parallel AI Tailoring & MCP Server
-- Stdio MCP server: `python scripts/mcp_server.py` (`search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`).
+- Stdio MCP server: `python scripts/mcp_server.py` (20 tools including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, and all `live_chrome_*` interactive Eyes & Hands).
 - Parallel AI tailoring workflow (`run_workflow`): `workflow/job_apply_agent_workflow.py` with `Args: {"source": "all", "min_score": 70, "max_jobs": 5}`.
 - Validate safely with local mock ATS server before running on real jobs: `python tests/test_e2e_validation.py --live-browser`.

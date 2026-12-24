@@ -1,6 +1,6 @@
 # Job Apply Agent Workflow Plugin Rules (`job-apply-agent-workflow`)
 
-You are equipped with the self-contained **Job Apply Agent Workflow** plugin covering active **Google Jobs** discovery, **602+ direct company career portals**, **DOM read-back ATS autofill**, **ATS `.docx` resume generation**, and **Naukri Career Assistant** workflows.
+You are equipped with the self-contained **Job Apply Agent Workflow** plugin covering active **Google Jobs**, **LinkedIn Jobs**, **Naukri.com**, and **602+ direct company career portals**, **interactive Agent-First Chrome DevTools control**, **ATS `.docx` resume generation**, and **Naukri Career Assistant** workflows.
 
 ## 1. Mandatory Safety & Verification Guardrails
 

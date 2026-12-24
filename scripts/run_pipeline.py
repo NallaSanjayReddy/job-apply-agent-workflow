@@ -26,10 +26,13 @@ def run_step(label: str, cmd: list[str]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained Google Jobs & Direct Career Portal workflow.")
-    parser.add_argument("--source", choices=("google", "portals", "registry", "all"), default="all")
+    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained Google Jobs, LinkedIn, Naukri & Direct Career Portal workflow.")
+    parser.add_argument("--source", choices=("google", "portals", "registry", "linkedin", "naukri", "all"), default="all")
     parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
-    parser.add_argument("--google-query", default="", help="Optional ad-hoc Google Jobs query override.")
+    parser.add_argument("--linkedin-backend", choices=("auto", "guest", "chrome"), default="auto")
+    parser.add_argument("--linkedin-url", default="", help="Optional pasted LinkedIn Jobs search or alert URL.")
+    parser.add_argument("--no-naukri-recommended", action="store_true", help="Skip Naukri Recommended Jobs page.")
+    parser.add_argument("--google-query", default="", help="Optional ad-hoc search query override.")
     parser.add_argument("--google-location", default="", help="Location for --google-query.")
     parser.add_argument("--days-ago", type=int, default=7, help="Recency filter in days for --google-query.")
     parser.add_argument("--google-limit", type=int, default=25, help="Max Google Jobs listings for --google-query.")
@@ -60,6 +63,7 @@ def main() -> None:
             str(SCRIPTS / "01_discover_jobs.py"),
             "--source", args.source,
             "--google-backend", args.google_backend,
+            "--linkedin-backend", args.linkedin_backend,
             "--limit-per-board", str(args.limit_per_board),
             "--registry-category", args.registry_category,
             "--registry-companies", str(args.registry_companies),
@@ -67,6 +71,10 @@ def main() -> None:
             "--catalog-portals", str(args.catalog_portals),
             "--catalog-offset", str(args.catalog_offset),
         ]
+        if args.linkedin_url.strip():
+            s1_cmd.extend(["--linkedin-url", args.linkedin_url.strip()])
+        if args.no_naukri_recommended:
+            s1_cmd.append("--no-naukri-recommended")
         if args.companies.strip():
             s1_cmd.extend(["--companies", args.companies.strip()])
         if args.js_fallback:

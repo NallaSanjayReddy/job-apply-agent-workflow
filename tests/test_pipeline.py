@@ -34,6 +34,8 @@ s4 = load_module("s4", SCRIPTS / "04_prepare_and_autofill.py")
 af = load_module("af", SCRIPTS / "ats_autofill.py")
 pg = load_module("pg", SCRIPTS / "posting_guard.py")
 gj = load_module("gj", SCRIPTS / "google_jobs_search.py")
+lijobs = load_module("lijobs", SCRIPTS / "linkedin_jobs_search.py")
+nkjobs = load_module("nkjobs", SCRIPTS / "naukri_jobs_search.py")
 rb = load_module("rb", SCRIPTS / "build_resume_docx.py")
 su = load_module("su", SCRIPTS / "setup.py")
 ct = load_module("ct", SCRIPTS / "run_custom_task.py")
@@ -250,6 +252,8 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertEqual(r_init["result"]["serverInfo"]["name"], "job-apply-agent-workflow")
             tool_names = [t["name"] for t in r_list["result"]["tools"]]
             self.assertIn("search_google_jobs", tool_names)
+            self.assertIn("search_linkedin_jobs", tool_names)
+            self.assertIn("search_naukri_jobs", tool_names)
             self.assertIn("scrape_company_registry", tool_names)
             self.assertIn("discover_direct_jobs", tool_names)
             self.assertIn("score_job_relevance", tool_names)
@@ -1309,6 +1313,184 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertTrue(rec_out["ok"])
             self.assertIn("SUBMITTED_CONFIRMED", tmd.read_text(encoding="utf-8"))
             self.assertIn("Databricks", tcsv.read_text(encoding="utf-8"))
+
+    def test_linkedin_and_naukri_discovery_parsers_and_stage2_priority(self) -> None:
+        """Verify LinkedIn & Naukri URL builders, HTML/JSON parsers, external ATS unwrapping, and Stage 2 priority."""
+        # 1. LinkedIn guest URL builder (query mode + pasted LinkedIn Alert URL preserving f_C/geoId/f_TPR)
+        li_q_url = lijobs.build_linkedin_guest_search_url(
+            query="Senior Java Spring Boot Engineer",
+            location="Bengaluru, India",
+            days_ago=7,
+            remote_only=True,
+        )
+        self.assertIn("/jobs-guest/jobs/api/seeMoreJobPostings/search", li_q_url)
+        self.assertIn("f_TPR=r604800", li_q_url)
+        self.assertIn("f_WT=2", li_q_url)
+
+        li_alert_url = lijobs.build_linkedin_guest_search_url(
+            linkedin_url="https://www.linkedin.com/jobs/search-results/?keywords=java&geoId=102713980&f_C=1035%2C1441&f_TPR=r172800"
+        )
+        self.assertIn("geoId=102713980", li_alert_url)
+        self.assertIn("f_C=1035%2C1441", li_alert_url)
+        self.assertIn("f_TPR=r172800", li_alert_url)
+
+        # 2. LinkedIn redirect unwrapping + guest card & detail HTML parsing
+        unwrapped = lijobs.unwrap_linkedin_redirect(
+            "https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fboards.greenhouse.io%2Fstripe%2Fjobs%2F555123&trk=public_jobs"
+        )
+        self.assertEqual(unwrapped, "https://boards.greenhouse.io/stripe/jobs/555123")
+
+        li_cards_html = """
+        <ul>
+          <li>
+            <div data-entity-urn="urn:li:jobPosting:4502200408">
+              <a href="https://in.linkedin.com/jobs/view/senior-java-engineer-at-stripe-4502200408">View</a>
+              <h3 class="base-search-card__title">Senior Java Backend Engineer</h3>
+              <h4 class="base-search-card__subtitle">Stripe</h4>
+              <span class="job-search-card__location">Bengaluru, Karnataka, India</span>
+              <time datetime="2026-12-20">2 days ago</time>
+            </div>
+          </li>
+          <li>
+            <div data-entity-urn="urn:li:jobPosting:4502299999">
+              <h3 class="base-search-card__title">SDE 2 - Distributed Systems (Java)</h3>
+              <h4 class="base-search-card__subtitle">Razorpay</h4>
+              <span class="job-search-card__location">Bengaluru, India</span>
+              <time datetime="2026-12-21">1 day ago</time>
+            </div>
+          </li>
+        </ul>
+        """
+        li_cards = lijobs.parse_linkedin_guest_cards(li_cards_html)
+        self.assertEqual(len(li_cards), 2)
+        self.assertEqual(li_cards[0]["apply_url"], "https://www.linkedin.com/jobs/view/4502200408")
+        self.assertEqual(li_cards[1]["company"], "Razorpay")
+
+        detail_ext = lijobs.parse_linkedin_guest_detail(
+            '<div class="show-more-less-html__markup">Build Java 21, Spring Boot, Kafka microservices.</div>'
+            '<code id="applyUrl"><!--"https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fboards.greenhouse.io%2Fstripe%2Fjobs%2F555123"--></code>'
+        )
+        self.assertEqual(detail_ext["external_apply_url"], "https://boards.greenhouse.io/stripe/jobs/555123")
+        self.assertFalse(detail_ext["easy_apply"])
+        self.assertIn("Spring Boot", detail_ext["description"])
+
+        detail_easy = lijobs.parse_linkedin_guest_detail(
+            '<div class="show-more-less-html__markup">Java Kafka Redis AWS</div>'
+            '<button class="apply-button apply-button--default">Easy Apply</button>'
+        )
+        self.assertEqual(detail_easy["external_apply_url"], "")
+        self.assertTrue(detail_easy["easy_apply"])
+
+        # 3. Naukri URL builder, SPA API JSON parser & HTML card parser
+        nk_url = nkjobs.build_naukri_search_url(
+            query="Java Spring Boot Microservices",
+            location="Bengaluru, India",
+            experience_years=4,
+            days_ago=7,
+        )
+        self.assertEqual(nk_url, "https://www.naukri.com/java-spring-boot-microservices-jobs-in-bengaluru?experience=4&jobAge=7")
+
+        nk_api_jobs = nkjobs.parse_naukri_api_json(
+            {
+                "jobDetails": [
+                    {
+                        "jobId": "241226001234",
+                        "title": "Senior Java Spring Boot Engineer",
+                        "companyName": "Swiggy",
+                        "jdURL": "/job-listings-senior-java-spring-boot-engineer-swiggy-bengaluru-241226001234",
+                        "placeholders": [
+                            {"type": "experience", "label": "4-7 Yrs"},
+                            {"type": "salary", "label": "28-38 Lacs PA"},
+                            {"type": "location", "label": "Bengaluru"},
+                        ],
+                        "tagsAndSkills": "Java,Spring Boot,Kafka,Redis,Microservices",
+                        "jobDescription": "<p>Build high-throughput distributed Java backend systems.</p>",
+                    }
+                ]
+            }
+        )
+        self.assertEqual(len(nk_api_jobs), 1)
+        self.assertEqual(
+            nk_api_jobs[0]["apply_url"],
+            "https://www.naukri.com/job-listings-senior-java-spring-boot-engineer-swiggy-bengaluru-241226001234",
+        )
+        self.assertIn("Kafka", nk_api_jobs[0]["description"])
+
+        nk_html_jobs = nkjobs.parse_naukri_html_cards(
+            """
+            <article class="jobTuple">
+              <a class="title" href="/job-listings-backend-sde-groww-99887766?src=search">Backend SDE 2 Java</a>
+              <a class="comp-name">Groww</a>
+              <span class="locWdth">Bengaluru</span>
+              <div class="job-desc">Java 21, Spring Boot, PostgreSQL, AWS</div>
+            </article>
+            """
+        )
+        self.assertEqual(len(nk_html_jobs), 1)
+        self.assertEqual(nk_html_jobs[0]["company"], "Groww")
+        self.assertEqual(nk_html_jobs[0]["apply_url"], "https://www.naukri.com/job-listings-backend-sde-groww-99887766")
+        self.assertIn("Spring Boot", nk_html_jobs[0]["description"])
+
+        # 4. Stage 2 priority: Direct Greenhouse (100) beats LinkedIn (65) on duplicate;
+        #    standalone LinkedIn Easy Apply (65) & Naukri (64) are KEPT; non-job LinkedIn & Indeed are DROPPED!
+        mixed_raw = [
+            {
+                "title": "Senior Java Backend Engineer",
+                "company": "Stripe",
+                "location": "Bengaluru, India",
+                "description": "Java 21, Spring Boot, Kafka, Redis, AWS, 4+ years.",
+                "application_links": [
+                    {"url": "https://www.linkedin.com/jobs/view/4502200408", "platform": "LinkedIn"},
+                    {"url": "https://boards.greenhouse.io/stripe/jobs/555123", "platform": "Company Direct"},
+                ],
+                "source": "linkedin_guest",
+            },
+            {
+                "title": "SDE 2 - Distributed Systems (Java)",
+                "company": "Razorpay",
+                "location": "Bengaluru, India",
+                "description": "Java, Spring Boot, Microservices, Kafka, Redis, PostgreSQL, AWS, 4+ years.",
+                "apply_url": "https://www.linkedin.com/jobs/view/4502299999",
+                "source": "linkedin_guest",
+            },
+            nk_api_jobs[0],
+            {
+                "title": "Random Profile Link",
+                "company": "NoiseCo",
+                "location": "India",
+                "description": "Not a job",
+                "apply_url": "https://www.linkedin.com/in/random-recruiter",
+                "source": "linkedin_guest",
+            },
+            {
+                "title": "Java Engineer",
+                "company": "SpamAggregator",
+                "location": "India",
+                "description": "Java",
+                "apply_url": "https://www.indeed.com/viewjob?jk=999",
+                "source": "google_jobs",
+            },
+        ]
+        kept, stats = s2.filter_and_dedupe(
+            mixed_raw,
+            allowed_domains=self.search_cfg["allowed_ats_domains"],
+            blocked_domains=self.search_cfg["blocked_aggregator_domains"],
+        )
+        self.assertEqual(stats["dropped_non_direct_or_aggregator"], 2)
+        self.assertEqual(len(kept), 3)
+        by_co = {j["company"]: j for j in kept}
+        self.assertEqual(by_co["Stripe"]["ats_platform"], "greenhouse")
+        self.assertEqual(by_co["Razorpay"]["ats_platform"], "linkedin")
+        self.assertEqual(by_co["Swiggy"]["ats_platform"], "naukri")
+
+        # 5. Stage 3 & Stage 4 support LinkedIn & Naukri cleanly
+        scored_li = s3.score_job(by_co["Razorpay"], self.profile)
+        scored_nk = s3.score_job(by_co["Swiggy"], self.profile)
+        self.assertEqual(scored_li["score_breakdown"]["ats_readiness"], 5)
+        self.assertEqual(scored_nk["score_breakdown"]["ats_readiness"], 5)
+        self.assertEqual(scored_li["tier"], "HIGH")
+        self.assertIn("linkedin", s4.AUTOFILL_SUPPORTED_ATS)
+        self.assertIn("naukri", s4.AUTOFILL_SUPPORTED_ATS)
 
 
 if __name__ == "__main__":

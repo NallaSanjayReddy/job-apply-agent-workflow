@@ -5,7 +5,7 @@
 <h1 align="center">job-apply-agent-workflow</h1>
 
 <p align="center">
-  <strong>100% self-contained, local-first multi-agent job application workflow powered by active Google Jobs search + direct company career portals — scores role relevance (0–100), sanitizes untrusted job descriptions, generates tailored prep packets, inspects live DOM/JS via Chrome DevTools, retrieves Gmail verification codes, and auto-submits verified applications with screenshot &amp; DOM proof.</strong>
+  <strong>100% self-contained, local-first multi-agent job application workflow powered by active Google Jobs + LinkedIn Jobs + Naukri.com + 602 direct company career portals — scores role relevance (0–100), sanitizes untrusted job descriptions, generates tailored prep packets, inspects live DOM/JS via Chrome DevTools, retrieves Gmail verification codes, and auto-submits verified applications with screenshot &amp; DOM proof.</strong>
 </p>
 
 <p align="center">
@@ -23,11 +23,11 @@
 
 Most job-search scripts rely on fragile external wrappers, scrape third-party aggregator redirects, hallucinate resume claims, or blindly auto-submit incomplete applications. **`job-apply-agent-workflow`** is a **completely independent, zero-external-repo Python codebase** powered by **active Google Jobs search** plus direct company career portals across four deterministic + agentic stages:
 
-1. **Active Google Jobs + 600+ Company Multi-Platform Career Scrapers (`scripts/google_jobs_search.py` + `scripts/scrapers/` + `config/companies_registry.json`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (auto `hl=en` & country `gl=`, freshness chips `today`/`3days`/`week`/`month`, left-rail infinite scroll pagination, full-description expansion, Google `/url?q=` redirect unwrapping, metadata pill parsing, human CAPTCHA pause, plus optional `SERPAPI_API_KEY` JSON backend), paired with **602 curated companies** (Microsoft, Uber, Google, Amazon, Apple, Meta, Netflix, Atlassian, Groww, Flipkart, Myntra, Swiggy, Zomato, Razorpay, PhonePe, Meesho, Zepto, CRED, Paytm, Oracle, Goldman Sachs, JPMorgan, NVIDIA, Adobe, Salesforce, Intuit, PayPal, Cisco, Walmart, Stripe, Databricks, and 570+ more) routed across **16 native ATS API scrapers** (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle Recruiting Cloud, Eightfold AI, Workable, BambooHR, Recruitee, Rippling, iCIMS, SAP SuccessFactors, Teamtailor, Avature, Skillate/Freshteam), **12 first-party company portal scrapers**, and a **Universal Career Website Scraper** (Auto-ATS iframe/redirect detection → Schema.org `JobPosting` JSON-LD → Next.js `__NEXT_DATA__` → HTML job links → optional Playwright JS / Google Jobs fallback).
-2. **Direct-ATS Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party job aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), and retains only direct employer career sites and ATS links (including embedded `?gh_jid=` Greenhouse links and direct `google.com/about/careers` links).
+1. **Active Google Jobs + LinkedIn Jobs + Naukri.com + 600+ Company Multi-Platform Career Scrapers (`scripts/google_jobs_search.py`, `scripts/linkedin_jobs_search.py`, `scripts/naukri_jobs_search.py`, `scripts/scrapers/`, `config/companies_registry.json`)** — actively searches **Google Jobs** in an isolated Chrome/Playwright session (plus optional `SERPAPI_API_KEY`), **LinkedIn Jobs** (public read-only guest API that unwraps direct company ATS links and accepts pasted LinkedIn Job Alert URLs + authenticated Chrome fallback), **Naukri.com** (Recommended Jobs + keyword search via live Chrome CDP SPA JSON & DOM extraction), paired with **602 curated companies** (Microsoft, Uber, Google, Amazon, Apple, Meta, Netflix, Atlassian, Groww, Flipkart, Myntra, Swiggy, Zomato, Razorpay, PhonePe, Meesho, Zepto, CRED, Paytm, Oracle, Goldman Sachs, JPMorgan, NVIDIA, Adobe, Salesforce, Intuit, PayPal, Cisco, Walmart, Stripe, Databricks, and 570+ more) routed across **16 native ATS API scrapers**, **12 first-party company portal scrapers**, and a **Universal Career Website Scraper**.
+2. **Direct-ATS Priority Deduplication & Link Filtering (`scripts/02_dedupe_and_filter_ats.py`)** — strips UTM tracking parameters, drops third-party spam aggregators (Indeed, Glassdoor, ZipRecruiter, Jooble, etc.), retains direct employer/ATS links (priority `70–100`) alongside standalone LinkedIn (`65`) and Naukri (`64`) job listings so direct company ATS links always win on duplicate jobs without dropping Easy Apply or Naukri-only postings.
 3. **Explainable 0–100 SDE Job Role Matcher (`scripts/03_job_role_matcher.py`)** — scores every direct job across Title Fit, Weighted Technical Skill Overlap, Experience Band Alignment, Location Fit, and Direct ATS Readiness; automatically excludes your current employer and irrelevant titles.
 4. **Prompt-Injection Guard, Tailored Prep & Verified Auto-Apply (`scripts/04_prepare_and_autofill.py`, `scripts/posting_guard.py`, `scripts/ats_autofill.py`, `scripts/devtools_inspector.py`, `scripts/gmail_otp_reader.py`)** — sanitizes untrusted JD text, writes per-job prep packets, runs optional parallel AI tailoring agents (`workflow/job_apply_agent_workflow.py`), fills core + verified screening answers across text/`<select>`/react-select/radio/checkbox widgets, fetches Gmail verification/security codes, and **auto-submits verified applications** with proof screenshots & DOM read-back (`--no-submit` available if you want to pause before Submit).
-5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes `search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, and `sanitize_job_posting` directly to any MCP-compatible AI coding agent.
+5. **Built-In Stdio MCP Server (`scripts/mcp_server.py`)** — exposes **20 stateless Eyes & Hands tools** including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `fetch_gmail_verification_code`, and `live_chrome_*` directly to any MCP-compatible AI coding agent.
 
 ---
 
@@ -89,8 +89,16 @@ powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
 
 ### 3. Run Active Google Jobs Discovery + Safe Dry-Run
 ```bash
-# Default (--source all): actively searches Google Jobs FIRST, then merges direct company portals
+# Default (--source all): searches Google Jobs + LinkedIn + Naukri + direct company portals
 python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run --max-apply 10
+
+# Search LinkedIn Jobs directly (public guest API unwraps external ATS links, or pass a saved LinkedIn Job Alert URL!)
+python scripts/run_pipeline.py --source linkedin --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --mode dry-run
+python scripts/linkedin_jobs_search.py --linkedin-url "https://www.linkedin.com/jobs/search/?keywords=java&geoId=102713980" --limit 25
+
+# Collect Naukri Recommended Jobs + keyword search via live Chrome CDP (port 9222) or isolated Chrome profile
+python scripts/run_pipeline.py --source naukri --min-score 70 --mode dry-run
+python scripts/naukri_jobs_search.py --query "Java Spring Boot Microservices" --location "Bengaluru" --experience 4 --limit 25
 
 # Ad-hoc Google Jobs search for any role & city (extracts direct employer/ATS links!)
 python scripts/run_pipeline.py --source google --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --google-limit 25 --mode dry-run
@@ -157,8 +165,12 @@ python scripts/04_prepare_and_autofill.py --mode open-portals --max-apply 5
 
 ```text
 python scripts/run_pipeline.py
-  --source {google,portals,registry,all}        Discovery source (default: all — Google Jobs first + direct portals)
+  --source {google,portals,registry,linkedin,naukri,all}  Discovery source (default: all — Google Jobs + LinkedIn + Naukri + direct portals)
   --google-backend {auto,chrome,serpapi}        Google Jobs engine (default: auto — Chrome Playwright first, optional SERPAPI_API_KEY fallback)
+  --linkedin-backend {auto,guest,chrome}        LinkedIn Jobs engine (default: auto — public guest API first, Chrome fallback)
+  --linkedin-url TEXT                           Optional pasted LinkedIn Jobs search or alert URL (preserves f_C, geoId, f_TPR)
+  --no-naukri-recommended                       Skip Naukri Recommended Jobs page when running --source naukri / all
+  --max-runtime INT                             Hard Stage 4 execution cap in seconds (default: 300 = 5 minutes)
   --google-query TEXT                           Optional single ad-hoc Google Jobs search query override
   --google-location TEXT                        Location for --google-query (e.g. "Bengaluru, India")
   --days-ago INT                                Recency window in days for --google-query (default: 7)
@@ -190,7 +202,7 @@ Everything lives **inside this repository** (zero reliance on external workspace
   - `ats-resume-builder` (zero-dep `.docx` + `.txt` resume generator with Workday 2,000-char role cap check via `scripts/build_resume_docx.py`)
   - `naukri-apply-recommended`, `naukri-resume-refresh`, `naukri-profile-sync` (Naukri profile/apply suite + portable Windows logon/wake scheduler `scripts/run_scheduled_sync.ps1`)
 - **Drop-In Plugin Bundle (`plugin/`):** Run `python scripts/setup.py --install-plugin` (or `--all`) on any machine to install all 9 skills, `rules/AGENTS.md`, and a live `mcp_config.json` wired to this clone's `scripts/mcp_server.py`.
-- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes 18 stateless Eyes & Hands tools (`search_google_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `record_application_result`).
+- **Zero-Dependency Stdio MCP Server ([`scripts/mcp_server.py`](./scripts/mcp_server.py)):** Exposes 20 stateless Eyes & Hands tools (`search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `record_application_result`).
 - **Parallel AI Tailoring Workflow ([`workflow/job_apply_agent_workflow.py`](./workflow/job_apply_agent_workflow.py)):** Native `run_workflow` script that runs Stages 1–3, sanitizes every JD via `scripts/posting_guard.py`, fans out parallel AI fit-evaluation agents, and writes `data/matched/ai_tailored_shortlist.md`.
 
 ---
@@ -236,6 +248,8 @@ job-apply-agent-workflow/
 │   │   └── chrome_portal_template.py        # Reusable isolated-Chrome Playwright template (reuses ats_autofill)
 │   ├── run_scheduled_sync.ps1               # Portable Windows logon/wake/scheduled sync runner
 │   ├── google_jobs_search.py                # Active Google Jobs search engine (Chrome Playwright + SerpApi backend)
+│   ├── linkedin_jobs_search.py              # LinkedIn Jobs discovery (public guest API + ATS redirect unwrap + Chrome)
+│   ├── naukri_jobs_search.py                # Naukri.com Recommended & Search discovery (live Chrome CDP SPA JSON + DOM)
 │   ├── scrapers/                            # Modular 600+ company career portal scraper suite
 │   │   ├── ats_platforms.py                 # 16 native ATS scrapers (Workday, GH, Lever, Ashby, Oracle, Eightfold, etc.)
 │   │   ├── company_portals.py               # 12 first-party portals (Microsoft, Uber, Google, Amazon, Apple, Atlassian, Groww, Flipkart, Myntra...)

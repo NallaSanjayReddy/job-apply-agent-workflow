@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Self-contained zero-dependency JSON-RPC stdio MCP server for job-apply-agent-workflow (Google Jobs + Direct Portals).
+Self-contained zero-dependency JSON-RPC stdio MCP server for job-apply-agent-workflow (Google Jobs + LinkedIn + Naukri + Direct Portals).
 
-Exposes 18 native MCP tools over stdio (designed as stateless Eyes & Hands for an Agent-First workflow):
-  - Discovery & Guard Hands         : search_google_jobs, scrape_company_registry, discover_direct_jobs, score_job_relevance, list_high_matches, sanitize_job_posting, list_custom_scripts
+Exposes 20 native MCP tools over stdio (designed as stateless Eyes & Hands for an Agent-First workflow):
+  - Discovery & Guard Hands         : search_google_jobs, search_linkedin_jobs, search_naukri_jobs, scrape_company_registry, discover_direct_jobs, score_job_relevance, list_high_matches, sanitize_job_posting, list_custom_scripts
   - Profile & Gmail Hands           : import_portal_application_answers, fetch_gmail_verification_code, record_application_result
   - Interactive Chrome Eyes & Hands : inspect_job_page_devtools, live_chrome_open, live_chrome_state, live_chrome_screenshot, live_chrome_act, live_chrome_batch_act, live_chrome_eval_js, live_chrome_auto_apply
 """
@@ -32,6 +32,8 @@ s1 = _load("s1_mod", "01_discover_jobs.py")
 s3 = _load("s3_mod", "03_job_role_matcher.py")
 guard = _load("guard_mod", "posting_guard.py")
 gjobs = _load("gjobs_mod", "google_jobs_search.py")
+lijobs = _load("lijobs_mod", "linkedin_jobs_search.py")
+nkjobs = _load("nkjobs_mod", "naukri_jobs_search.py")
 ctask = _load("ctask_mod", "run_custom_task.py")
 gotp = _load("gotp_mod", "gmail_otp_reader.py")
 dtinsp = _load("dtinsp_mod", "devtools_inspector.py")
@@ -56,6 +58,40 @@ TOOLS = [
                 "backend": {"type": "string", "enum": ["auto", "chrome", "serpapi"], "default": "auto"},
             },
             "required": ["query"],
+        },
+    },
+    {
+        "name": "search_linkedin_jobs",
+        "description": "Search LinkedIn Jobs (public read-only guest API with automatic external company ATS URL unwrapping + authenticated Chrome fallback). Supports keyword/location/days_ago OR a pasted LinkedIn Jobs search/alert URL.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "default": "", "description": "Job role & skills query (e.g. 'Senior Java Spring Boot Engineer')"},
+                "location": {"type": "string", "default": "Bengaluru, India"},
+                "linkedin_url": {"type": "string", "default": "", "description": "Optional pasted LinkedIn Jobs search or alert URL (preserves f_C, geoId, f_TPR)"},
+                "days_ago": {"type": "integer", "default": 7},
+                "limit": {"type": "integer", "default": 20},
+                "remote_only": {"type": "boolean", "default": False},
+                "backend": {"type": "string", "enum": ["auto", "guest", "chrome"], "default": "auto"},
+                "enrich_details": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
+        "name": "search_naukri_jobs",
+        "description": "Discover live jobs from Naukri.com Recommended Jobs AND/OR Naukri keyword search via live Chrome CDP (port 9222) or isolated Chrome profile, tapping SPA JSON + DOM cards (pauses cleanly on login/CAPTCHA, hard-capped by max_runtime_s).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "default": "", "description": "Optional Naukri keyword search query (e.g. 'Java Spring Boot Microservices')"},
+                "location": {"type": "string", "default": "Bengaluru"},
+                "experience_years": {"type": "integer", "default": 4},
+                "days_ago": {"type": "integer", "default": 7},
+                "limit": {"type": "integer", "default": 20},
+                "include_recommended": {"type": "boolean", "default": True},
+                "cdp_port": {"type": "integer", "default": 9222},
+                "max_runtime_s": {"type": "integer", "default": 180},
+            },
         },
     },
     {
@@ -333,6 +369,49 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             backend=str(arguments.get("backend", "auto")),
             headless=False,
             pause_on_captcha=False,
+        )
+        return {"total": len(jobs), "warnings": errs, "jobs": jobs}
+
+    if name == "search_linkedin_jobs":
+        q = {
+            "query": str(arguments.get("query", "")).strip(),
+            "location": str(arguments.get("location", "Bengaluru, India")).strip(),
+            "linkedin_url": str(arguments.get("linkedin_url", "")).strip(),
+            "days_ago": int(arguments.get("days_ago", 7)),
+            "limit": int(arguments.get("limit", 20)),
+            "remote_only": bool(arguments.get("remote_only", False)),
+        }
+        jobs, errs = lijobs.search_linkedin_jobs(
+            [q],
+            backend=str(arguments.get("backend", "auto")),
+            headless=False,
+            enrich_details=bool(arguments.get("enrich_details", True)),
+        )
+        return {"total": len(jobs), "warnings": errs, "jobs": jobs}
+
+    if name == "search_naukri_jobs":
+        q_str = str(arguments.get("query", "")).strip()
+        lim = int(arguments.get("limit", 20))
+        q_list = (
+            [
+                {
+                    "query": q_str,
+                    "location": str(arguments.get("location", "Bengaluru")).strip(),
+                    "experience_years": int(arguments.get("experience_years", 4)),
+                    "days_ago": int(arguments.get("days_ago", 7)),
+                    "limit": lim,
+                }
+            ]
+            if q_str
+            else []
+        )
+        jobs, errs = nkjobs.search_naukri_jobs(
+            q_list,
+            include_recommended=bool(arguments.get("include_recommended", True)),
+            recommended_limit=lim,
+            headless=False,
+            cdp_port=int(arguments.get("cdp_port", 9222)),
+            max_runtime_s=int(arguments.get("max_runtime_s", 180)),
         )
         return {"total": len(jobs), "warnings": errs, "jobs": jobs}
 

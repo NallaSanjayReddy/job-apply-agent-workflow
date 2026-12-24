@@ -144,11 +144,13 @@ def score_job(job: dict[str, Any], profile: dict[str, Any], min_score: int | Non
         loc_score = 0
         loc_penalty = 8
 
-    # 5. Direct ATS Autofillability & Freshness Bonus (0-8 pts)
+    # 5. Direct ATS & Portal Autofillability Bonus (0-8 pts)
     if ats_platform in ("greenhouse", "lever", "ashby", "workday"):
         ats_score = 8
     elif ats_platform in ("smartrecruiters", "company_career_site", "oracle_cloud", "icims", "rippling", "workable", "bamboohr", "recruitee"):
         ats_score = 6
+    elif ats_platform in ("linkedin", "naukri"):
+        ats_score = 5
     else:
         ats_score = 4
 

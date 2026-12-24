@@ -31,6 +31,42 @@
       "limit": 20
     }
   ],
+  "linkedin_jobs_queries": [
+    {
+      "query": "Senior Software Engineer Java Spring Boot",
+      "location": "Bengaluru, India",
+      "days_ago": 7,
+      "limit": 20
+    },
+    {
+      "query": "Backend Software Engineer Java Microservices Kafka",
+      "location": "Hyderabad, India",
+      "days_ago": 7,
+      "limit": 20
+    },
+    {
+      "query": "Software Engineer Java Distributed Systems AI RAG",
+      "location": "India",
+      "days_ago": 7,
+      "limit": 20
+    }
+  ],
+  "naukri_jobs_queries": [
+    {
+      "query": "Java Spring Boot Microservices",
+      "location": "Bengaluru",
+      "experience_years": 4,
+      "days_ago": 7,
+      "limit": 20
+    },
+    {
+      "query": "Senior Backend Software Engineer Java",
+      "location": "Hyderabad",
+      "experience_years": 4,
+      "days_ago": 7,
+      "limit": 20
+    }
+  ],
   "direct_career_portals": {
     "note": "Public read-only direct company career portal JSON endpoints (zero CAPTCHA, zero login).",
     "greenhouse": [
@@ -123,7 +159,6 @@
     "bebee.com",
     "learn4good.com",
     "workopolis.com",
-    "careerjet.co.in",
-    "linkedin.com"
+    "careerjet.co.in"
   ]
 }

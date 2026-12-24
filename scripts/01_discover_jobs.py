@@ -3,12 +3,17 @@
 Stage 1: Self-Contained Multi-Source Job Discovery
 
 Sources (--source):
-  portals : Queries public read-only direct company career portal JSON APIs
-            (Greenhouse, Lever, Ashby, Workday CXS, SmartRecruiters, Amazon Jobs)
-            concurrently using Python 3 stdlib only (zero CAPTCHA, zero login).
-  google  : Scrapes Google Jobs directly in an isolated visible Chrome profile via
-            Playwright, pausing cleanly on consent/CAPTCHA gates (never bypasses).
-  all     : Runs Google Jobs (when Playwright is available) + all direct portals.
+  portals  : Queries public read-only direct company career portal JSON APIs
+             (Greenhouse, Lever, Ashby, Workday CXS, SmartRecruiters, Amazon Jobs)
+             concurrently using Python 3 stdlib only (zero CAPTCHA, zero login).
+  google   : Scrapes Google Jobs directly in an isolated visible Chrome profile via
+             Playwright, pausing cleanly on consent/CAPTCHA gates (never bypasses).
+  linkedin : Searches LinkedIn Jobs via public read-only guest endpoints (unwrapping
+             direct company ATS links) with authenticated Chrome fallback.
+  naukri   : Collects Naukri.com Recommended Jobs + keyword search results via live
+             Chrome CDP / isolated profile (pauses cleanly on login/CAPTCHA).
+  registry : Scrapes direct career sites across the 600+ company registry.
+  all      : Runs Google Jobs + LinkedIn + Naukri + Direct Portals together.
 """
 
 from __future__ import annotations
@@ -63,6 +68,22 @@ def _prioritize_portal_jobs(jobs: list[dict[str, Any]], limit: int) -> list[dict
 
 def _load_google_jobs_module():
     spec = importlib.util.spec_from_file_location("google_jobs_search", str(SCRIPTS_DIR / "google_jobs_search.py"))
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _load_linkedin_jobs_module():
+    spec = importlib.util.spec_from_file_location("linkedin_jobs_search", str(SCRIPTS_DIR / "linkedin_jobs_search.py"))
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _load_naukri_jobs_module():
+    spec = importlib.util.spec_from_file_location("naukri_jobs_search", str(SCRIPTS_DIR / "naukri_jobs_search.py"))
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -384,18 +405,57 @@ def run_google_jobs_discovery(
     )
 
 
+def run_linkedin_jobs_discovery(
+    queries: list[dict[str, Any]],
+    backend: str = "auto",
+    headless: bool = False,
+    enrich_details: bool = True,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Run LinkedIn Jobs discovery via scripts/linkedin_jobs_search.py."""
+    try:
+        lmod = _load_linkedin_jobs_module()
+        return lmod.search_linkedin_jobs(
+            queries,
+            backend=backend,
+            headless=headless,
+            enrich_details=enrich_details,
+        )
+    except Exception as exc:
+        return [], [f"LinkedIn discovery failed: {exc}"]
+
+
+def run_naukri_jobs_discovery(
+    queries: list[dict[str, Any]],
+    include_recommended: bool = True,
+    headless: bool = False,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Run Naukri Recommended + Search Jobs discovery via scripts/naukri_jobs_search.py."""
+    try:
+        nmod = _load_naukri_jobs_module()
+        return nmod.search_naukri_jobs(
+            queries,
+            include_recommended=include_recommended,
+            headless=headless,
+        )
+    except Exception as exc:
+        return [], [f"Naukri discovery failed: {exc}"]
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Discover SDE jobs actively from Google Jobs, direct portals, and the 600+ company registry.")
+    parser = argparse.ArgumentParser(description="Discover SDE jobs actively from Google Jobs, LinkedIn, Naukri, direct portals, and the 600+ company registry.")
     parser.add_argument("--config", type=pathlib.Path, default=DEFAULT_CONFIG)
     parser.add_argument("--registry", type=pathlib.Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--source", choices=("google", "portals", "registry", "all"), default="all")
+    parser.add_argument("--source", choices=("google", "portals", "registry", "linkedin", "naukri", "all"), default="all")
     parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
-    parser.add_argument("--google-query", default="", help="Override config with a single ad-hoc Google Jobs search query.")
+    parser.add_argument("--linkedin-backend", choices=("auto", "guest", "chrome"), default="auto")
+    parser.add_argument("--linkedin-url", default="", help="Optional pasted LinkedIn Jobs search or alert URL.")
+    parser.add_argument("--no-naukri-recommended", action="store_true", help="Skip Naukri Recommended Jobs page when querying Naukri.")
+    parser.add_argument("--google-query", default="", help="Override config with a single ad-hoc search query.")
     parser.add_argument("--google-location", default="", help="Location for --google-query (e.g. 'Bengaluru, India').")
     parser.add_argument("--days-ago", type=int, default=7, help="Recency window in days for --google-query.")
     parser.add_argument("--google-limit", type=int, default=25, help="Max listings to extract for --google-query.")
-    parser.add_argument("--headless", action="store_true", help="Run Chrome headless (not recommended for Google Jobs).")
+    parser.add_argument("--headless", action="store_true", help="Run Chrome headless (not recommended for Google Jobs/Naukri).")
     parser.add_argument("--limit-per-board", type=int, default=40)
     parser.add_argument("--companies", default="", help="Comma-separated company names from companies_registry.json (e.g. 'Uber,Microsoft,Groww,Flipkart,Myntra').")
     parser.add_argument("--registry-category", choices=("all", "big_tech", "product", "startup", "service"), default="all")
@@ -430,6 +490,55 @@ def main() -> None:
         )
         all_jobs.extend(g_jobs)
         all_errors.extend(g_err)
+
+    if args.source in ("linkedin", "all") or args.linkedin_url.strip():
+        if args.linkedin_url.strip():
+            li_queries = [
+                {
+                    "linkedin_url": args.linkedin_url.strip(),
+                    "days_ago": args.days_ago,
+                    "limit": args.google_limit,
+                }
+            ]
+        elif args.google_query.strip():
+            li_queries = [
+                {
+                    "query": args.google_query.strip(),
+                    "location": args.google_location.strip() or "Bengaluru, India",
+                    "days_ago": args.days_ago,
+                    "limit": args.google_limit,
+                }
+            ]
+        else:
+            li_queries = cfg.get("linkedin_jobs_queries") or cfg.get("google_jobs_queries", [])[:3]
+        li_jobs, li_err = run_linkedin_jobs_discovery(
+            li_queries,
+            backend=args.linkedin_backend,
+            headless=args.headless,
+        )
+        all_jobs.extend(li_jobs)
+        all_errors.extend(li_err)
+
+    if args.source in ("naukri", "all"):
+        if args.google_query.strip():
+            nk_queries = [
+                {
+                    "query": args.google_query.strip(),
+                    "location": args.google_location.strip() or "Bengaluru",
+                    "experience_years": 4,
+                    "days_ago": args.days_ago,
+                    "limit": args.google_limit,
+                }
+            ]
+        else:
+            nk_queries = cfg.get("naukri_jobs_queries", [])
+        nk_jobs, nk_err = run_naukri_jobs_discovery(
+            nk_queries,
+            include_recommended=not args.no_naukri_recommended,
+            headless=args.headless,
+        )
+        all_jobs.extend(nk_jobs)
+        all_errors.extend(nk_err)
 
     if args.source in ("portals", "all") and not args.companies.strip():
         p_jobs, p_err = discover_from_direct_portals(

@@ -79,10 +79,14 @@ Before touching any real company career portal, verify Chrome launches, fills fi
 
 ## Step 4 — Daily Run Commands
 
-### A. Scrape Google Jobs in Chrome + Direct Portals → Score → Verified Auto-Apply Top 5
+### A. Scrape Google Jobs + LinkedIn + Naukri + Direct Portals → Score → Verified Auto-Apply Top 5
 ```powershell
-# 1. Discover from Google Jobs (visible isolated Chrome) + direct portals & score 0-100 (dry-run)
+# 1. Discover from Google Jobs + LinkedIn + Naukri + Direct Portals & score 0-100 (dry-run)
 .\.venv\Scripts\python.exe scripts\run_pipeline.py --source all --google-backend chrome --min-score 70 --mode dry-run --max-apply 10
+
+# Or pull LinkedIn or Naukri specifically:
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source linkedin --min-score 70 --mode dry-run
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source naukri --min-score 70 --mode dry-run
 
 # 2. Review data\matched\match_report.md and data\matched\packets\*.md
 
@@ -116,6 +120,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_scheduled_sync.ps1 -Mode 
 
 ## Step 5 — Zero-Work Antigravity Handoff (Agent-First Interactive Mode)
 
-Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 9 `.agents/skills/` (led by **`agentic-interactive-apply`**), and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server (18 stateless Eyes & Hands tools) auto-load automatically, you can simply tell Antigravity:
+Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 9 `.agents/skills/` (led by **`agentic-interactive-apply`**), and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server (20 stateless Eyes & Hands tools — including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, and `live_chrome_*`) auto-load automatically, you can simply tell Antigravity:
 
 > *"Use `agentic-interactive-apply` to apply to my top 5 HIGH-relevance jobs yourself — inspect live DOM & screenshots, check dropdown options, fill every field including Location/Legal Name/EEO/Acknowledgement, fetch the Gmail verification code, submit, visually confirm, and log each application in the tracker."*

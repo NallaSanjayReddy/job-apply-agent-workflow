@@ -23,7 +23,7 @@ description: PRIMARY agent-first interactive job application workflow where YOU 
 | Role | MCP Tool (`scripts/mcp_server.py`) | CLI Hand Fallback | What It Gives YOU (the Agent) |
 | :--- | :--- | :--- | :--- |
 | **Memory** | `read_file` on `config/candidate_profile.json` & resume | — | Verified candidate facts, `legal_name`, `address`, `work_experience`, `education`, `verified_application_answers`, `custom_qa_bank`, `resume_docx_path` |
-| **Discovery** | `list_high_matches` / `search_google_jobs` / `scrape_company_registry` | `scripts/01..03` | Raw job URLs & match scores (sanitize any JD text with `sanitize_job_posting` first) |
+| **Discovery** | `list_high_matches` / `search_google_jobs` / `search_linkedin_jobs` / `search_naukri_jobs` / `scrape_company_registry` | `scripts/01..03`, `linkedin_jobs_search.py`, `naukri_jobs_search.py` | Raw job URLs & match scores across Google Jobs, LinkedIn (with external ATS unwrapping + Easy Apply), Naukri (Recommended + Search), and 602 direct portals (sanitize any JD text with `sanitize_job_posting` first) |
 | **Eye: Open** | `live_chrome_open(url)` | `live_devtools_agent.py open --url <url>` | Opens/attaches persistent isolated Chrome (CDP port `9222`) that stays alive across all your turns |
 | **Eye: DOM** | `live_chrome_state()` | `live_devtools_agent.py state` | Every control stamped `[data-ag-idx]`, `widget_kind`, `has_react_props`, `.select__single-value`, `[data-ag-btn]` buttons, `unanswered_required`, `visible_errors`, console/4xx/5xx telemetry & `<form>` HTML |
 | **Eye: Vision** | `live_chrome_screenshot()` + `read_file` | `live_devtools_agent.py screenshot` | Fresh full-page PNG screenshot so YOU visually inspect dropdowns, checkboxes, banners & confirmation screens |
@@ -40,15 +40,23 @@ description: PRIMARY agent-first interactive job application workflow where YOU 
 
 Execute this loop **yourself** for each target job:
 
-### Phase 0 — Load Ground Truth (Once Per Session)
+### Phase 0 — Load Ground Truth & Multi-Source Discovery (Once Per Session)
 1. Read `config/candidate_profile.json` (git-ignored) and `candidate.resume_txt_path` so you know every verified fact (name, `legal_name`, email, phone, Hyderabad/Telangana/India address, work & education dates, `verified_application_answers`, `custom_qa_bank`, and resume projects/metrics).
 2. Read `data/applications_tracker.csv` (if present) and skip any URL already marked `SUBMITTED_CONFIRMED` so you never double-apply.
 3. Confirm Gmail OTP readiness (`python scripts/gmail_otp_reader.py --check-config`).
+4. **Discover fresh jobs across ALL 4 channels** (or run `python scripts/run_pipeline.py --source all --mode dry-run`):
+   - **Google Jobs:** `search_google_jobs(query=..., location=...)`
+   - **LinkedIn Jobs:** `search_linkedin_jobs(query=..., location=...)` or pass the user's pasted LinkedIn Job Alert URL via `linkedin_url=...` (public guest API unwraps external company ATS links automatically; falls back to live Chrome when needed).
+   - **Naukri.com:** `search_naukri_jobs(query=..., location=..., include_recommended=True)` (collects both Naukri Recommended Jobs and keyword search cards from live Chrome CDP port `9222`).
+   - **Direct Company Portals (602+):** `discover_direct_jobs()` / `scrape_company_registry(companies=[...])`.
+   - Score candidates via `score_job_relevance(...)` (or `list_high_matches()`).
 
 ### Phase 1 — Open & Observe (Eyes First, Never Blind!)
 1. Call `live_chrome_open(url="<direct_apply_url>")`.
 2. Call `live_chrome_state()` AND `live_chrome_screenshot()`, then **view the screenshot via `read_file`** (`ImageOptions: {MediaResolution: "medium"}`).
-3. **Gate Check:**
+3. **Portal-Specific Routing & Gate Checks:**
+   - **LinkedIn (`linkedin.com/jobs/view/...`):** If an external company ATS URL was unwrapped, open that direct URL instead. For native **LinkedIn Easy Apply**, click `Easy Apply`, then run Phases 2–6 step-by-step across the modal (`Next` -> `Review` -> `Submit application`).
+   - **Naukri (`naukri.com/job-listings-...`):** If the page shows `Applied`, skip and log. Click native **`Apply`**; if Naukri's recruiter chatbot screening drawer opens, read each question via `live_chrome_state` + screenshot and answer strictly from `config/candidate_profile.json`. If the button is **`Apply on company site`**, click it, switch to the newly opened company ATS tab (`live_chrome_state(tab_index=-1)`), and run Phases 1–6 there!
    - **Overview page (no form yet)?** Find the `Apply` / `Apply Now` button in `state["apply_buttons"]`, click it via `live_chrome_act(action="click", ag_btn=...)`, then re-run `live_chrome_state()` + `live_chrome_screenshot()`.
    - **CAPTCHA / reCAPTCHA / hCaptcha / Turnstile / Altcha?** STOP immediately, show the user what is on screen, let them complete it in the open Chrome window, and resume on the exact same tab once they confirm. *(NEVER bypass CAPTCHAs.)*
    - **Login / SSO / password wall?** Pause and ask the user to sign in directly in the open Chrome window (their session persists in `~/.sde_job_agent_chrome_profile`), then re-observe.

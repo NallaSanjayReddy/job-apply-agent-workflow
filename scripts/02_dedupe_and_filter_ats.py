@@ -59,6 +59,8 @@ ATS_PRIORITY = {
     "successfactors": 72,
     "taleo": 70,
     "company_career_site": 88,
+    "linkedin": 65,
+    "naukri": 64,
 }
 
 
@@ -115,6 +117,18 @@ def classify_url(
     if "google.com" in host:
         if host == "careers.google.com" or "/about/careers" in path:
             return True, "company_career_site", ATS_PRIORITY["company_career_site"]
+        return False, "aggregator", 0
+
+    # Allow LinkedIn Job postings (priority 65 -> direct ATS links 70-100 always win on dedupe!)
+    if host == "linkedin.com" or host.endswith(".linkedin.com"):
+        if "/jobs/view/" in path or "/jobs/" in path:
+            return True, "linkedin", ATS_PRIORITY["linkedin"]
+        return False, "aggregator", 0
+
+    # Allow Naukri job listings (priority 64 -> direct ATS links 70-100 always win on dedupe!)
+    if host == "naukri.com" or host.endswith(".naukri.com"):
+        if "/job-listings" in path or "/mnjuser/" in path or "/job/" in path:
+            return True, "naukri", ATS_PRIORITY["naukri"]
         return False, "aggregator", 0
 
     for ats_name, needles in ATS_PATTERNS:
