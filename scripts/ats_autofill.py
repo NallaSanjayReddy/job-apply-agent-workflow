@@ -27,6 +27,7 @@ import argparse
 import datetime as dt
 import importlib.util
 import json
+import os
 import pathlib
 import re
 import sys
@@ -99,9 +100,10 @@ VALIDATION_ERROR_RE = re.compile(
 )
 CAPTCHA_TEXT_RE = re.compile(r"(not\s+a\s+robot|recaptcha|hcaptcha|cloudflare\s+turnstile|verify\s+you\s+are\s+human)", re.I)
 OTP_PROMPT_RE = re.compile(
-    r"(security\s+code|verification\s+code|confirmation\s+code|email\s+code|"
-    r"8[- ]character\s+(?:security\s+)?code|6[- ]digit\s+code|enter\s+the\s+code\s+sent\s+to|"
-    r"one[- ]time\s+(?:code|passcode))",
+    r"(security\s+code|verification\s+(?:code|pin)|confirmation\s+code|email\s+code|"
+    r"confirm\s+your\s+identity|verify\s+your\s+identity|identity\s+verification|"
+    r"8[- ]character\s+(?:security\s+)?code|6[- ]digit\s+(?:code|pin)|enter\s+the\s+(?:code|pin)\s+sent\s+to|"
+    r"one[- ]time\s+(?:code|passcode|pin)|\bverification\s+pin\b)",
     re.I,
 )
 
@@ -254,11 +256,82 @@ SEND_CODE_BUTTON_SELECTORS = [
     "button:has-text('Send Verification Code')",
     "button:has-text('Send verification code')",
     "button:has-text('Send Security Code')",
+    "button:has-text('Send PIN')",
     "button:has-text('Send Code')",
     "button:has-text('Send code')",
     "button:has-text('Email me a code')",
+    "button:has-text('Email Code')",
     "button:has-text('Request Code')",
     "button:has-text('Send OTP')",
+]
+
+AUTOFILL_RESUME_SELECTORS = [
+    "a[data-automation-id='autofillWithResume']",
+    "button[data-automation-id='autofillWithResume']",
+    "button:has-text('Autofill with Resume')",
+    "a:has-text('Autofill with Resume')",
+    "button:has-text('Apply with Resume')",
+    "a:has-text('Apply with Resume')",
+    "button:has-text('Upload Resume to Autofill')",
+    "button:has-text('Import Resume')",
+    "button:has-text('Parse Resume')",
+    "a[data-automation-id='useMyLastApplication']",
+    "button[data-automation-id='useMyLastApplication']",
+    "button:has-text('Use My Last Application')",
+    "a:has-text('Use My Last Application')",
+]
+
+LOGIN_USER_SELECTORS = [
+    "input[data-automation-id='email']",
+    "input[autocomplete='username' i]",
+    "input[type='email']",
+    "input[name*='email' i]",
+    "input[id*='email' i]",
+    "input[name*='user' i]",
+    "input[id*='user' i]",
+    "input[name*='login' i]",
+    "input[placeholder*='email' i]",
+    "input[placeholder*='username' i]",
+]
+
+LOGIN_PASS_SELECTORS = [
+    "input[data-automation-id='password']",
+    "input[autocomplete='current-password' i]",
+    "input[type='password']",
+]
+
+LOGIN_SUBMIT_SELECTORS = [
+    "button[data-automation-id='signInSubmitButton']",
+    "div[data-automation-id='click_filter']",
+    "button[type='submit']:has-text('Sign In')",
+    "button:has-text('Sign In')",
+    "button:has-text('Sign in')",
+    "button:has-text('Log In')",
+    "button:has-text('Log in')",
+    "button:has-text('Login')",
+    "input[type='submit'][value*='Sign' i]",
+    "input[type='submit'][value*='Log' i]",
+    "button[type='submit']",
+]
+
+CREATE_ACCOUNT_TRIGGER_SELECTORS = [
+    "button[data-automation-id='createAccountLink']",
+    "a[data-automation-id='createAccountLink']",
+    "button:has-text('Create Account')",
+    "a:has-text('Create Account')",
+    "button:has-text('Create an Account')",
+    "a:has-text('Create an Account')",
+    "a:has-text('New User')",
+    "button:has-text('Sign Up')",
+    "a:has-text('Sign Up')",
+]
+
+CREATE_ACCOUNT_SUBMIT_SELECTORS = [
+    "button[data-automation-id='createAccountSubmitButton']",
+    "button:has-text('Create Account')",
+    "button:has-text('Register')",
+    "button:has-text('Sign Up')",
+    "button[type='submit']",
 ]
 
 APPLY_BUTTON_SELECTORS = [
@@ -276,19 +349,26 @@ APPLY_BUTTON_SELECTORS = [
 ]
 
 NEXT_STEP_SELECTORS = [
-    "button[data-automation-id='bottom-navigation-next-button']",
+    "button[data-automation-id='bottom-navigation-next-button']:not(:has-text('Submit'))",
     "button:has-text('Save and Continue')",
     "button:has-text('Save & Continue')",
+    "button:has-text('Save and Next')",
+    "button:has-text('Save & Next')",
+    "button:has-text('Next Section')",
     "button:has-text('Continue')",
     "button:has-text('Next')",
+    "button:has-text('Review')",
 ]
 
 VERIFY_CODE_BUTTON_SELECTORS = [
     "button:has-text('Verify Code')",
+    "button:has-text('Verify PIN')",
     "button:has-text('Verify Email')",
+    "button:has-text('Confirm Identity')",
     "button:has-text('Confirm Code')",
     "button:has-text('Submit Code')",
     "button:has-text('Verify')",
+    "button:has-text('Confirm')",
 ]
 
 SUBMIT_BUTTON_SELECTORS = [
@@ -312,6 +392,13 @@ OTP_SINGLE_INPUT_SELECTORS = [
     "input[id*='verification_code' i]",
     "input[name*='confirmation_code' i]",
     "input[id*='confirmation_code' i]",
+    "input[name*='pin' i]",
+    "input[id*='pin' i]",
+    "input[placeholder*='pin' i]",
+    "input[aria-label*='pin' i]",
+    "input[name*='passcode' i]",
+    "input[name*='token' i]",
+    "input[data-automation-id*='verification' i]",
     "input[name*='otp' i]",
     "input[id*='otp' i]",
     "input[placeholder*='security code' i]",
@@ -319,7 +406,30 @@ OTP_SINGLE_INPUT_SELECTORS = [
     "input[placeholder*='confirmation code' i]",
 ]
 
-OTP_LABEL_RE = re.compile(r"(security\s*code|verification\s*code|confirmation\s*code|email\s*code|one[- ]time|\botp\b)", re.I)
+OTP_LABEL_RE = re.compile(r"(security\s*code|verification\s*(?:code|pin)|confirmation\s*code|email\s*code|identity\s*code|one[- ]time|passcode|\botp\b|\bpin\b)", re.I)
+
+
+def mask_userid(userid: str) -> str:
+    u = (userid or "").strip()
+    if not u:
+        return ""
+    if "@" in u:
+        local, dom = u.split("@", 1)
+        pref = local[:2] if len(local) >= 2 else local[:1]
+        return f"{pref}***@{dom}"
+    return f"{u[:2]}***"
+
+
+def load_career_credentials(root: pathlib.Path = ROOT) -> tuple[str, str]:
+    """
+    Read career-portal login credentials from OS environment variables `job_userid` & `job_password`
+    (with case-insensitive fallback `JOB_USERID` / `JOB_PASSWORD` and optional git-ignored `.env.local`).
+    NEVER logs, prints, or returns passwords to external callers/reports.
+    """
+    _otp_mod.load_local_env(root)
+    userid = (os.environ.get("job_userid") or os.environ.get("JOB_USERID") or "").strip()
+    password = (os.environ.get("job_password") or os.environ.get("JOB_PASSWORD") or "").strip()
+    return userid, password
 
 
 def load_profile(profile_path: pathlib.Path) -> dict[str, Any]:
@@ -575,6 +685,15 @@ def resolve_verified_screening_answer(question_text: str, profile: dict[str, Any
     if any(k in ql for k in ("gpa", "cgpa")):
         v = _clean_val(edu.get("cgpa"))
         return ("education.cgpa", v) if v else None
+    if any(k in ql for k in ("address line", "street address", "mailing address")):
+        v = _clean_val(addr.get("line1") or addr.get("city") or cand.get("location"))
+        return ("address.line1", v) if v else None
+    if any(k in ql for k in ("phone device type", "phone type")):
+        return ("phone_device_type", "Mobile")
+    if "country phone code" in ql or "phone code" in ql:
+        c_val = _clean_val(addr.get("country")) or ""
+        if "india" in c_val.lower():
+            return ("country_phone_code", "India (+91)")
     if any(k in ql for k in ("postal code", "zip code", "pincode", "pin code")):
         v = _clean_val(addr.get("postal_code"))
         return ("address.postal_code", v) if v else None
@@ -1214,9 +1333,15 @@ def fill_otp_code(page: Any, code: str) -> dict[str, Any]:
 
     targets = _iter_targets(page)
 
-    # Mode 1: Multi-box OTP widget (e.g. Greenhouse `id="security-input-0"`..`7` or `maxlength="1"` inputs)
+    # Mode 1: Multi-box OTP widget (e.g. Greenhouse `id="security-input-0"`..`7` or Oracle/Workday 6-box `maxlength="1"` inputs)
     for target in targets:
-        for multi_sel in ("input[id^='security-input-']", "input[name*='code' i][maxlength='1']", "input[autocomplete='one-time-code'][maxlength='1']"):
+        for multi_sel in (
+            "input[id^='security-input-']",
+            "input[name*='code' i][maxlength='1']",
+            "input[name*='pin' i][maxlength='1']",
+            "input[aria-label*='digit' i][maxlength='1']",
+            "input[autocomplete='one-time-code'][maxlength='1']",
+        ):
             try:
                 group = target.locator(multi_sel)
                 cnt = group.count()
@@ -1225,7 +1350,11 @@ def fill_otp_code(page: Any, code: str) -> dict[str, Any]:
                     for i, ch in enumerate(clean_code):
                         box = group.nth(i)
                         box.fill(ch, timeout=1500)
-                        readback_chars.append((box.input_value() or "").strip())
+                        val = (box.input_value() or "").strip()
+                        if val.lower() != ch.lower():
+                            _react_set_input_value(box, ch)
+                            val = (box.input_value() or "").strip()
+                        readback_chars.append(val)
                     actual = "".join(readback_chars)
                     return {
                         "filled": True,
@@ -1235,7 +1364,7 @@ def fill_otp_code(page: Any, code: str) -> dict[str, Any]:
             except Exception:
                 continue
 
-    # Mode 2: Single verification-code input via CSS selector
+    # Mode 2: Single verification-code / PIN input via CSS selector
     for target in targets:
         for sel in OTP_SINGLE_INPUT_SELECTORS:
             try:
@@ -1243,6 +1372,9 @@ def fill_otp_code(page: Any, code: str) -> dict[str, Any]:
                 if loc.count() > 0 and loc.is_visible() and loc.is_editable():
                     loc.fill(clean_code, timeout=2000)
                     actual = (loc.input_value() or "").strip()
+                    if actual.lower() != clean_code.lower():
+                        _react_set_input_value(loc, clean_code)
+                        actual = (loc.input_value() or "").strip()
                     return {
                         "filled": True,
                         "verified": actual.lower() == clean_code.lower(),
@@ -1330,7 +1462,9 @@ def handle_email_verification_code(
         time.sleep(0.8)
         already = detect_submission_status(page)
         if not already["submitted"]:
-            did_click, clicked_btn = click_action_button(page, VERIFY_CODE_BUTTON_SELECTORS + SUBMIT_BUTTON_SELECTORS)
+            did_click, clicked_btn = click_action_button(
+                page, VERIFY_CODE_BUTTON_SELECTORS + SUBMIT_BUTTON_SELECTORS + NEXT_STEP_SELECTORS
+            )
             if did_click:
                 time.sleep(2.0)
 
@@ -1637,6 +1771,283 @@ def _has_otp_prompt(page: Any, state: dict[str, Any]) -> bool:
     return False
 
 
+def attempt_portal_login(
+    page: Any,
+    *,
+    create_account_if_needed: bool = True,
+    root: pathlib.Path = ROOT,
+) -> dict[str, Any]:
+    """
+    Sign in (or optionally create an account on a new Workday/ATS tenant) using ONLY runtime
+    environment variables `job_userid` and `job_password`.
+    NEVER logs, echoes, or returns `job_password` in any string, report, or dict.
+    """
+    userid, password = load_career_credentials(root)
+    if not userid or not password:
+        return {
+            "ok": False,
+            "attempted": False,
+            "signed_in": False,
+            "mode": "unconfigured",
+            "userid_masked": mask_userid(userid),
+            "reason": "Portal login wall detected — set environment variables job_userid and job_password (or sign in manually in Chrome).",
+        }
+
+    masked_u = mask_userid(userid)
+
+    def _fill_loc(loc: Any, secret_val: str) -> bool:
+        try:
+            loc.fill(secret_val, timeout=2000)
+            if (loc.input_value() or "") == secret_val:
+                return True
+        except Exception:
+            pass
+        return _react_set_input_value(loc, secret_val)
+
+    def _fill_and_submit_auth(is_create: bool) -> bool:
+        filled_user = False
+        filled_pass = 0
+        for target in _iter_targets(page):
+            if not filled_user:
+                for sel in LOGIN_USER_SELECTORS:
+                    try:
+                        uloc = target.locator(sel).first
+                        if uloc.count() > 0 and uloc.is_visible() and uloc.is_editable():
+                            if _fill_loc(uloc, userid):
+                                filled_user = True
+                                break
+                    except Exception:
+                        continue
+            # Fill every visible password box (1 on Sign In; 2 on Create Account: Password + Verify New Password)
+            try:
+                p_group = target.locator("input[type='password']")
+                pcnt = p_group.count()
+                for i in range(min(pcnt, 3)):
+                    ploc = p_group.nth(i)
+                    if ploc.is_visible() and ploc.is_editable():
+                        if _fill_loc(ploc, password):
+                            filled_pass += 1
+            except Exception:
+                for sel in LOGIN_PASS_SELECTORS:
+                    try:
+                        ploc = target.locator(sel).first
+                        if ploc.count() > 0 and ploc.is_visible() and ploc.is_editable():
+                            if _fill_loc(ploc, password):
+                                filled_pass += 1
+                                break
+                    except Exception:
+                        continue
+            if is_create or filled_pass >= 2:
+                try:
+                    cbox = target.locator("input[type='checkbox']").first
+                    if cbox.count() > 0:
+                        _force_check_checkbox(target, cbox)
+                except Exception:
+                    pass
+        if not filled_pass:
+            return False
+        sels = CREATE_ACCOUNT_SUBMIT_SELECTORS if (is_create or filled_pass >= 2) else LOGIN_SUBMIT_SELECTORS
+        clicked, _ = click_action_button(page, sels)
+        return clicked
+
+    def _wait_for_login_clear(max_wait: float = 3.5) -> dict[str, Any]:
+        t0 = time.monotonic()
+        st = _devtools_mod.inspect_page_state(page)
+        while time.monotonic() - t0 < max_wait:
+            if not st.get("login_wall_detected"):
+                return st
+            time.sleep(0.5)
+            st = _devtools_mod.inspect_page_state(page)
+        return st
+
+    pre_state = _devtools_mod.inspect_page_state(page)
+    is_create_screen = bool(pre_state.get("has_create_account_fields"))
+    mode = "create_account" if is_create_screen else "sign_in"
+
+    clicked_auth = _fill_and_submit_auth(is_create=is_create_screen)
+    if not clicked_auth:
+        return {
+            "ok": False,
+            "attempted": True,
+            "signed_in": False,
+            "mode": mode,
+            "userid_masked": masked_u,
+            "reason": "Could not locate/submit career-site login form fields.",
+        }
+
+    post_state = _wait_for_login_clear()
+    if not post_state.get("login_wall_detected"):
+        return {
+            "ok": True,
+            "attempted": True,
+            "signed_in": True,
+            "mode": mode,
+            "userid_masked": masked_u,
+            "reason": f"Authenticated cleanly as {masked_u} ({mode}).",
+        }
+
+    # If Sign In failed with account-not-found on a new company Workday/ATS tenant, try Create Account ONCE
+    err_joined = " ".join(post_state.get("visible_errors") or []).lower()
+    if (
+        not is_create_screen
+        and create_account_if_needed
+        and any(k in err_joined for k in ("invalid", "not found", "doesn't match", "does not match", "no account", "incorrect", "unrecognized"))
+    ):
+        did_open_create, _ = click_action_button(page, CREATE_ACCOUNT_TRIGGER_SELECTORS)
+        if did_open_create:
+            time.sleep(1.2)
+            if _fill_and_submit_auth(is_create=True):
+                post_create = _wait_for_login_clear()
+                if not post_create.get("login_wall_detected"):
+                    return {
+                        "ok": True,
+                        "attempted": True,
+                        "signed_in": True,
+                        "mode": "create_account",
+                        "userid_masked": masked_u,
+                        "reason": f"Created career portal account & signed in as {masked_u}.",
+                    }
+
+    return {
+        "ok": False,
+        "attempted": True,
+        "signed_in": False,
+        "mode": mode,
+        "userid_masked": masked_u,
+        "reason": f"Login attempt for {masked_u} did not clear login wall ({'; '.join((post_state.get('visible_errors') or [])[:2]) or 'check credentials / MFA'}).",
+    }
+
+
+def trigger_autofill_with_resume(
+    page: Any,
+    cand: dict[str, Any],
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """
+    Click 'Autofill with Resume' / 'Apply with Resume' / 'Use My Last Application' when present on
+    Workday, Oracle Recruiting Cloud, SmartRecruiters, etc., upload candidate resume, and wait for parsing.
+    """
+    clicked, btn_lbl = click_action_button(page, AUTOFILL_RESUME_SELECTORS)
+    if not clicked and state and state.get("autofill_resume_buttons"):
+        tlist = _iter_targets(page)
+        for ab in state["autofill_resume_buttons"]:
+            if ab.get("disabled") or ab.get("ag_btn") is None:
+                continue
+            f_idx = int(ab.get("frame_index") or 0)
+            tgt = tlist[f_idx] if 0 <= f_idx < len(tlist) else page
+            try:
+                tgt.locator(f"[data-ag-btn='{ab['ag_btn']}']").first.click(timeout=3000)
+                clicked, btn_lbl = True, str(ab.get("text") or "Autofill with Resume")
+                break
+            except Exception:
+                continue
+
+    if not clicked:
+        return {"triggered": False, "button_clicked": "", "resume_uploaded": False, "resume_verified": False, "resume_filename": ""}
+
+    time.sleep(1.5)
+    resume_raw = str(cand.get("resume_docx_path") or "").strip()
+    resume_path = pathlib.Path(resume_raw).expanduser() if resume_raw else None
+    uploaded = False
+    verified = False
+    filename = resume_path.name if (resume_path and resume_path.is_file()) else ""
+    if resume_path and resume_path.is_file():
+        for target in _iter_targets(page):
+            try:
+                floc = target.locator("input[type='file']").first
+                if floc.count() > 0:
+                    floc.set_input_files(str(resume_path), timeout=4000)
+                    uploaded = True
+                    verified = _verify_file_input(floc, resume_path.name)
+                    time.sleep(2.5)  # Allow ATS resume parser to populate fields
+                    break
+            except Exception:
+                continue
+
+    return {
+        "triggered": True,
+        "button_clicked": btn_lbl,
+        "resume_uploaded": uploaded,
+        "resume_verified": verified,
+        "resume_filename": filename if uploaded else "",
+    }
+
+
+def _page_step_fingerprint(state: dict[str, Any]) -> str:
+    """Stable signature of the current multi-page wizard section for transition & stagnation detection."""
+    f_sig = tuple(
+        (str(f.get("name") or f.get("id") or f.get("label") or "")[:40], str(f.get("type") or ""))
+        for f in (state.get("fields") or [])[:25]
+    )
+    b_sig = tuple(str(b.get("text") or "")[:30] for b in (state.get("buttons") or [])[:12])
+    return json.dumps(
+        [
+            str(state.get("url") or ""),
+            str(state.get("title") or ""),
+            str(state.get("wizard_progress") or ""),
+            list(f_sig),
+            list(b_sig),
+        ],
+        ensure_ascii=False,
+    )
+
+
+def advance_wizard_step(
+    page: Any,
+    prev_state: dict[str, Any],
+    *,
+    timeout_s: float = 5.0,
+) -> dict[str, Any]:
+    """
+    Click multi-page 'Save and Continue' / 'Next' / 'Continue' / 'Review' and poll until the
+    next section renders (fingerprint changes) or a validation error / OTP / confirmation appears.
+    """
+    prev_fp = _page_step_fingerprint(prev_state)
+    did_next, btn_lbl = click_action_button(page, NEXT_STEP_SELECTORS)
+    if not did_next and prev_state.get("next_step_buttons"):
+        tlist = _iter_targets(page)
+        for nb in prev_state["next_step_buttons"]:
+            if nb.get("disabled") or nb.get("ag_btn") is None:
+                continue
+            if "submit" in str(nb.get("text") or "").lower():
+                continue
+            f_idx = int(nb.get("frame_index") or 0)
+            tgt = tlist[f_idx] if 0 <= f_idx < len(tlist) else page
+            try:
+                tgt.locator(f"[data-ag-btn='{nb['ag_btn']}']").first.click(timeout=3000)
+                did_next, btn_lbl = True, str(nb.get("text") or "Next")
+                break
+            except Exception:
+                continue
+
+    if not did_next:
+        return {"clicked": False, "button": "", "advanced": False, "new_state": prev_state, "validation_errors": []}
+
+    t0 = time.monotonic()
+    new_state = prev_state
+    while time.monotonic() - t0 < timeout_s:
+        time.sleep(0.45)
+        new_state = _devtools_mod.inspect_page_state(page)
+        if _page_step_fingerprint(new_state) != prev_fp:
+            return {
+                "clicked": True,
+                "button": btn_lbl,
+                "advanced": True,
+                "new_state": new_state,
+                "validation_errors": new_state.get("visible_errors") or [],
+            }
+        if new_state.get("visible_errors") or new_state.get("otp_prompt_detected") or new_state.get("captcha_detected"):
+            break
+
+    return {
+        "clicked": True,
+        "button": btn_lbl,
+        "advanced": _page_step_fingerprint(new_state) != prev_fp,
+        "new_state": new_state,
+        "validation_errors": new_state.get("visible_errors") or [],
+    }
+
+
 def _infer_company_hint(url: str, explicit_company: str = "") -> str:
     if (explicit_company or "").strip():
         return explicit_company.strip()
@@ -1646,6 +2057,12 @@ def _infer_company_hint(url: str, explicit_company: str = "") -> str:
     if any(k in host for k in ("greenhouse.io", "lever.co", "ashbyhq.com", "smartrecruiters.com")) and segs:
         return segs[0]
     if "myworkdayjobs.com" in host:
+        return host.split(".")[0]
+    if "jpmc" in host or "jpmorgan" in host or "jpmchase" in host:
+        return "JPMorgan"
+    if "eeho.fa." in host or "oracle.com" in host:
+        return "Oracle"
+    if "oraclecloud.com" in host:
         return host.split(".")[0]
     if "amazon.jobs" in host:
         return "Amazon"
@@ -1670,7 +2087,7 @@ def process_application_tab(
     auto_submit: bool = True,
     use_gmail_otp: bool = True,
     skip_goto: bool = False,
-    max_steps: int = 6,
+    max_steps: int = 14,
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
     snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
     otp_timeout_s: int = 90,
@@ -1678,7 +2095,8 @@ def process_application_tab(
     code_fetcher: Callable[..., dict[str, Any]] | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """
-    Continuous DevTools Inspect -> Fill -> Read-Back Verify -> Multi-Step / Gmail OTP / Verified Submit engine.
+    Continuous DevTools Inspect -> Login (`job_userid`/`job_password`) -> Autofill with Resume ->
+    Multi-Page Wizard Fill -> Read-Back Verify -> Oracle/JPMorgan/Greenhouse Gmail OTP -> Verified Submit.
     Respects `deadline` (`time.monotonic()` epoch) so execution never hangs past the configured time cap.
     """
     def _remaining_s() -> float | None:
@@ -1689,7 +2107,11 @@ def process_application_tab(
         if rem is None:
             return otp_timeout_s
         return max(3, min(otp_timeout_s, int(rem) - 3))
-    cand = profile.get("candidate", {})
+
+    cand = dict(profile.get("candidate", {}))
+    env_userid, _ = load_career_credentials()
+    if env_userid and not str(cand.get("email") or "").strip():
+        cand["email"] = env_userid
     ats_hint = _infer_ats_hint(orig_url)
     company_hint = _infer_company_hint(orig_url, company)
     rec: dict[str, Any] = {
@@ -1697,6 +2119,9 @@ def process_application_tab(
         "normalized_url": norm_url,
         "company": company_hint,
         "clicked_apply": False,
+        "logged_in": False,
+        "login_mode": "",
+        "autofill_resume_used": False,
         "status": "NO_FORM_DETECTED",
         "filled_fields": [],
         "verified_fields": [],
@@ -1718,6 +2143,7 @@ def process_application_tab(
         "filled_screenshot": "",
         "submitted_screenshot": "",
         "dom_snapshots": [],
+        "wizard_steps": [],
         "devtools": {},
         "steps_executed": 0,
         "error": "",
@@ -1745,6 +2171,11 @@ def process_application_tab(
 
         steps_limit = max(1, max_steps) if auto_submit else 1
         sent_pre_code_once = False
+        attempted_login_once = False
+        tried_autofill_resume = False
+        stagnant_next_count = 0
+        last_otp_trigger_ts = time.time() - 60.0
+
         for step in range(1, steps_limit + 1):
             if _remaining_s() is not None and _remaining_s() <= 0:
                 rec["status"] = "TIMED_OUT"
@@ -1755,6 +2186,85 @@ def process_application_tab(
                     )
                 break
             rec["steps_executed"] = step
+
+            # 0. Observe live page state BEFORE filling so we handle Login, Autofill-with-Resume & OTP gates cleanly
+            pre_state = _devtools_mod.inspect_page_state(active_page, monitor)
+            if pre_state.get("captcha_detected"):
+                rec["status"] = "CAPTCHA_PAUSED"
+                rec["captcha_detected"] = True
+                rec["confirmation_evidence"] = "CAPTCHA / human verification detected — paused for manual completion."
+                break
+
+            # 0a. Career-site Login Wall (`job_userid` & `job_password` env vars — never logged or leaked!)
+            if pre_state.get("login_wall_detected"):
+                if auto_submit and not attempted_login_once:
+                    attempted_login_once = True
+                    login_res = attempt_portal_login(active_page, create_account_if_needed=True)
+                    rec["wizard_steps"].append(
+                        {"step": step, "kind": "login", "title": pre_state.get("title", ""), "ok": login_res["signed_in"], "detail": login_res["reason"]}
+                    )
+                    if login_res["signed_in"]:
+                        rec["logged_in"] = True
+                        rec["login_mode"] = login_res["mode"]
+                        last_otp_trigger_ts = time.time()
+                        print(f"[ats_autofill]   {login_res['reason']}", flush=True)
+                        continue
+                    rec["status"] = "LOGIN_REQUIRED"
+                    rec["confirmation_evidence"] = login_res["reason"]
+                    break
+                rec["status"] = "LOGIN_REQUIRED"
+                rec["confirmation_evidence"] = "Portal login wall detected — set job_userid/job_password env vars or sign in once in Chrome."
+                break
+
+            # 0b. "Autofill with Resume" / "Use My Last Application" splash (Workday, Oracle, SmartRecruiters, etc.)
+            if auto_submit and not tried_autofill_resume and pre_state.get("autofill_resume_buttons"):
+                tried_autofill_resume = True
+                afr = trigger_autofill_with_resume(active_page, cand, state=pre_state)
+                if afr["triggered"]:
+                    rec["autofill_resume_used"] = True
+                    if afr["resume_uploaded"]:
+                        rec["resume_uploaded"] = True
+                        rec["resume_verified"] = bool(rec["resume_verified"] or afr["resume_verified"])
+                        rec["resume_filename"] = afr["resume_filename"] or rec["resume_filename"]
+                    rec["wizard_steps"].append(
+                        {
+                            "step": step,
+                            "kind": "autofill_resume",
+                            "title": pre_state.get("title", ""),
+                            "button": afr["button_clicked"],
+                            "resume_uploaded": afr["resume_uploaded"],
+                        }
+                    )
+                    print(
+                        f"[ats_autofill]   Clicked '{afr['button_clicked']}' (ResumeUploaded={afr['resume_uploaded']})",
+                        flush=True,
+                    )
+                    continue
+
+            # 0c. Active Email Verification / Oracle & JPMorgan PIN screen BEFORE attempting regular form fill
+            if use_gmail_otp and _has_otp_prompt(active_page, pre_state):
+                otp_out = handle_email_verification_code(
+                    active_page,
+                    company=company_hint,
+                    ats_hint=ats_hint,
+                    since_epoch=max(last_otp_trigger_ts - 15.0, time.time() - 300.0),
+                    timeout_s=_clamped_otp_timeout(),
+                    auto_click_verify=auto_submit,
+                    code_fetcher=code_fetcher,
+                )
+                rec["wizard_steps"].append(
+                    {"step": step, "kind": "email_otp", "title": pre_state.get("title", ""), "ok": otp_out["ok"], "masked_code": otp_out.get("masked_code", "")}
+                )
+                if otp_out["ok"]:
+                    rec["gmail_otp_used"] = True
+                    rec["gmail_otp_masked"] = otp_out["masked_code"]
+                    rec["gmail_otp_sender"] = otp_out.get("sender", "")
+                    if auto_submit:
+                        continue
+                else:
+                    rec["status"] = "OTP_REQUIRED"
+                    rec["confirmation_evidence"] = otp_out.get("reason", "Gmail verification code required.")
+                    break
 
             # 1. Fill core fields + resume with DOM read-back verification
             core_rep = fill_page_safe(active_page, cand)
@@ -1808,16 +2318,11 @@ def process_application_tab(
                     )
                 break
 
-            # 5. Hard safety stops (NEVER bypass CAPTCHA or login wall!)
+            # 5. Hard safety stops (NEVER bypass CAPTCHA!)
             if state.get("captcha_detected") or rec["captcha_detected"]:
                 rec["status"] = "CAPTCHA_PAUSED"
                 rec["captcha_detected"] = True
                 rec["confirmation_evidence"] = "CAPTCHA / human verification detected — paused for manual completion."
-                break
-
-            if state.get("login_wall_detected"):
-                rec["status"] = "LOGIN_REQUIRED"
-                rec["confirmation_evidence"] = "Portal login wall detected — sign in once in Chrome to persist session."
                 break
 
             # 6a. Pre-submit "Send Verification Code" trigger (e.g. email-OTP verification step before Submit)
@@ -1826,6 +2331,7 @@ def process_application_tab(
                 did_send, send_lbl = click_action_button(active_page, SEND_CODE_BUTTON_SELECTORS)
                 if did_send:
                     sent_pre_code_once = True
+                    last_otp_trigger_ts = send_ts
                     print(f"[ats_autofill]   Triggered '{send_lbl}' — polling Gmail for fresh code...", flush=True)
                     time.sleep(2.5)
                     otp_out = handle_email_verification_code(
@@ -1846,13 +2352,13 @@ def process_application_tab(
                     rec["confirmation_evidence"] = otp_out.get("reason", "Gmail verification code required.")
                     break
 
-            # 6b. Active Email Verification / OTP code step already visible on page
+            # 6b. Active Email Verification / OTP code step revealed after filling
             if use_gmail_otp and _has_otp_prompt(active_page, state):
                 otp_out = handle_email_verification_code(
                     active_page,
                     company=company_hint,
                     ats_hint=ats_hint,
-                    since_epoch=time.time() - 300.0,
+                    since_epoch=max(last_otp_trigger_ts - 15.0, time.time() - 300.0),
                     timeout_s=_clamped_otp_timeout(),
                     auto_click_verify=auto_submit,
                     code_fetcher=code_fetcher,
@@ -1883,18 +2389,42 @@ def process_application_tab(
             if not auto_submit:
                 break
 
-            # 7. Opt-In Auto-Submit Gates: NEVER submit with unanswered required fields!
+            # 7. Opt-In Auto-Submit Gates: NEVER submit/advance with unanswered required fields!
             if rec["unanswered_required"]:
                 missing_labels = [str(u.get("label") or u.get("name")) for u in rec["unanswered_required"][:6]]
                 rec["status"] = "NEEDS_HUMAN_INPUT"
                 rec["confirmation_evidence"] = f"Blocked submit — unanswered required fields: {', '.join(missing_labels)}"
                 break
 
-            # 8. Advance multi-step wizard (`Next` / `Continue` / `Save & Continue`) if present
-            did_next, _ = click_action_button(active_page, NEXT_STEP_SELECTORS)
-            if did_next:
-                time.sleep(2.0)
-                continue
+            # 8. Advance multi-page wizard (`Save and Continue` / `Next` / `Continue` / `Review`) with transition polling!
+            is_email_gate = bool(state.get("email_gate_detected"))
+            adv = advance_wizard_step(active_page, state, timeout_s=5.0)
+            if adv["clicked"]:
+                if is_email_gate:
+                    last_otp_trigger_ts = time.time()
+                rec["wizard_steps"].append(
+                    {
+                        "step": step,
+                        "kind": "email_gate" if is_email_gate else "form_page",
+                        "progress": state.get("wizard_progress", ""),
+                        "title": state.get("title", ""),
+                        "button": adv["button"],
+                        "advanced": adv["advanced"],
+                    }
+                )
+                if adv["advanced"]:
+                    stagnant_next_count = 0
+                    continue
+                if adv["validation_errors"]:
+                    rec["status"] = "VALIDATION_ERROR"
+                    rec["confirmation_evidence"] = f"Blocked on step {step} ('{adv['button']}'): {'; '.join(adv['validation_errors'][:3])}"
+                    break
+                stagnant_next_count += 1
+                if stagnant_next_count < 2:
+                    continue
+                rec["status"] = "NEEDS_HUMAN_INPUT"
+                rec["confirmation_evidence"] = f"Wizard page did not advance after clicking '{adv['button']}' twice (step {step})."
+                break
 
             # 9. Verified Final Submit (ONLY when fields/resume verified, 0 CAPTCHAs, 0 unanswered required fields!)
             if not (rec["verified_fields"] or rec["resume_verified"]):
@@ -2108,7 +2638,7 @@ def run_autofill(
     no_wait: bool = False,
     auto_submit: bool = True,
     use_gmail_otp: bool = True,
-    max_steps: int = 6,
+    max_steps: int = 14,
     otp_timeout_s: int = 90,
     max_runtime_s: int = DEFAULT_MAX_RUNTIME_S,
     report_out: pathlib.Path | None = DEFAULT_REPORT,
@@ -2296,7 +2826,7 @@ def main() -> None:
     parser.add_argument("--auto-submit", action="store_true", default=True, help="Default ON: fill verified screening answers, fetch Gmail OTP, and submit applications automatically.")
     parser.add_argument("--no-auto-submit", "--manual-review", dest="no_auto_submit", action="store_true", help="Pause before clicking Submit (manual review mode).")
     parser.add_argument("--no-gmail-otp", action="store_true", help="Disable automatic Gmail confirmation code lookup.")
-    parser.add_argument("--max-steps", type=int, default=6, help="Max multi-step wizard pages to advance during auto-submit.")
+    parser.add_argument("--max-steps", type=int, default=14, help="Max multi-step wizard pages to advance during auto-submit (default: 14).")
     parser.add_argument("--otp-timeout", type=int, default=90, help="Seconds to poll Gmail for a fresh verification code.")
     parser.add_argument("--max-runtime", type=int, default=DEFAULT_MAX_RUNTIME_S, help="Hard execution cap in seconds for the entire auto-apply run (default: 300 = 5 minutes).")
     parser.add_argument("--dry-run", action="store_true", help="Print normalized apply URLs, resume check, and Gmail OTP status without launching Chrome.")

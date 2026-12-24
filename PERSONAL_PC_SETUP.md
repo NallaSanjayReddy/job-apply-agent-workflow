@@ -55,8 +55,12 @@ The bootstrap creates three private local files from `.example` templates (all l
    # work/education dates & custom Q&A (secrets/IDs are hard-redacted; saved only to git-ignored local JSON):
    .\.venv\Scripts\python.exe scripts\import_portal_answers.py --portals amazon,microsoft --also-scan-gmail
    ```
-4. **Verify Gmail OTP Backend** (official Antigravity Gmail plugin `gmail` CLI works zero-config, or copy `.env.example` → `.env.local` for IMAP App Password):
+4. **Set Career-Site Login Env Vars & Verify Gmail OTP Backend** (Workday/iCIMS/SuccessFactors sign-in uses `job_userid` & `job_password` strictly in memory — never logged or exposed to AI transcripts; Oracle/JPMorgan/Greenhouse email PINs use official Antigravity `gmail` CLI or `.env.local`):
    ```powershell
+   # Set once on your personal PC (restart terminal/Antigravity after setx):
+   setx job_userid "your.email@gmail.com"
+   setx job_password "your-career-portal-password"
+
    .\.venv\Scripts\python.exe scripts\gmail_otp_reader.py --check-config
    ```
 5. *(Optional, for Naukri automation)* Edit **`config/naukri_preferences.md`**, open Chrome to `chrome://inspect/#remote-debugging` to enable remote debugging, and sign in to `https://www.naukri.com`.
@@ -120,6 +124,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_scheduled_sync.ps1 -Mode 
 
 ## Step 5 — Zero-Work Antigravity Handoff (Agent-First Interactive Mode)
 
-Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 9 `.agents/skills/` (led by **`agentic-interactive-apply`**), and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server (20 stateless Eyes & Hands tools — including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, and `live_chrome_*`) auto-load automatically, you can simply tell Antigravity:
+Open this cloned folder as your workspace in **Antigravity** on your personal PC. Because `AGENTS.md`, `.agents/rules/`, all 9 `.agents/skills/` (led by **`agentic-interactive-apply`**), and the installed `~/.gemini/config/plugins/job-apply-agent-workflow/` MCP server (21 stateless Eyes & Hands tools — including `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `live_chrome_login`, and `live_chrome_*`) auto-load automatically, you can simply tell Antigravity:
 
 > *"Use `agentic-interactive-apply` to apply to my top 5 HIGH-relevance jobs yourself — inspect live DOM & screenshots, check dropdown options, fill every field including Location/Legal Name/EEO/Acknowledgement, fetch the Gmail verification code, submit, visually confirm, and log each application in the tracker."*

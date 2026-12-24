@@ -2,10 +2,10 @@
 """
 Self-contained zero-dependency JSON-RPC stdio MCP server for job-apply-agent-workflow (Google Jobs + LinkedIn + Naukri + Direct Portals).
 
-Exposes 20 native MCP tools over stdio (designed as stateless Eyes & Hands for an Agent-First workflow):
+Exposes 21 native MCP tools over stdio (designed as stateless Eyes & Hands for an Agent-First workflow):
   - Discovery & Guard Hands         : search_google_jobs, search_linkedin_jobs, search_naukri_jobs, scrape_company_registry, discover_direct_jobs, score_job_relevance, list_high_matches, sanitize_job_posting, list_custom_scripts
   - Profile & Gmail Hands           : import_portal_application_answers, fetch_gmail_verification_code, record_application_result
-  - Interactive Chrome Eyes & Hands : inspect_job_page_devtools, live_chrome_open, live_chrome_state, live_chrome_screenshot, live_chrome_act, live_chrome_batch_act, live_chrome_eval_js, live_chrome_auto_apply
+  - Interactive Chrome Eyes & Hands : inspect_job_page_devtools, live_chrome_open, live_chrome_state, live_chrome_screenshot, live_chrome_login, live_chrome_act, live_chrome_batch_act, live_chrome_eval_js, live_chrome_auto_apply
 """
 
 from __future__ import annotations
@@ -247,12 +247,25 @@ TOOLS = [
         },
     },
     {
-        "name": "live_chrome_act",
-        "description": "Stateless browser hand: execute ONE agent-decided action (`fill`, `select`, `combobox`, `location`, `list_options`, `check`, `click`, `upload`, `fill_otp`, `submit`) by `ag_idx`, `ag_btn`, or CSS `selector`, returning immediate DOM read-back verification.",
+        "name": "live_chrome_login",
+        "description": "Stateless credential-safe login hand: signs into Workday/iCIMS/SuccessFactors/Oracle/company career portals using ONLY local OS environment variables `job_userid` & `job_password` (with optional Create Account fallback on new tenants). Password NEVER enters LLM context or logs.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "fill_otp", "submit"]},
+                "create_account_if_needed": {"type": "boolean", "default": True},
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "port": {"type": "integer", "default": 9222},
+            },
+        },
+    },
+    {
+        "name": "live_chrome_act",
+        "description": "Stateless browser hand: execute ONE agent-decided action (`fill`, `select`, `combobox`, `location`, `list_options`, `check`, `click`, `upload`, `login`, `autofill_resume`, `next_step`, `fill_otp`, `submit`) by `ag_idx`, `ag_btn`, or CSS `selector`, returning immediate DOM read-back verification & multi-page wizard state.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "login", "autofill_resume", "next_step", "fill_otp", "submit"]},
                 "ag_idx": {"type": "integer"},
                 "ag_btn": {"type": "integer"},
                 "selector": {"type": "string", "default": ""},
@@ -497,6 +510,16 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             tab_index=int(arguments.get("tab_index", -1)),
             url_contains=str(arguments.get("url_contains", "")),
             full_page=bool(arguments.get("full_page", True)),
+        )
+
+    if name == "live_chrome_login":
+        create_flag = "true" if bool(arguments.get("create_account_if_needed", True)) else "false"
+        return livecdp.perform_live_action(
+            "login",
+            value=create_flag,
+            port=int(arguments.get("port", 9222)),
+            tab_index=int(arguments.get("tab_index", -1)),
+            url_contains=str(arguments.get("url_contains", "")),
         )
 
     if name == "live_chrome_act":

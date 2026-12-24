@@ -266,6 +266,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "live_chrome_open",
                 "live_chrome_state",
                 "live_chrome_screenshot",
+                "live_chrome_login",
                 "live_chrome_act",
                 "live_chrome_batch_act",
                 "live_chrome_eval_js",
@@ -1491,6 +1492,43 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(scored_li["tier"], "HIGH")
         self.assertIn("linkedin", s4.AUTOFILL_SUPPORTED_ATS)
         self.assertIn("naukri", s4.AUTOFILL_SUPPORTED_ATS)
+
+    def test_oracle_jpmorgan_pin_parsing_company_hints_and_env_credentials(self) -> None:
+        """Verify Oracle/JPMorgan Gmail PIN parsing, host company hints, and masked job_userid/job_password loading."""
+        import os
+        from unittest.mock import patch
+
+        self.assertEqual(
+            gotp.extract_verification_code(
+                "Confirm Your Identity - JPMorgan Chase Careers",
+                "Please enter this 6-digit verification PIN to continue your application: 482910",
+                "no-reply@jpmchase.com",
+                company="JPMorgan",
+                ats_hint="oracle",
+            ),
+            "482910",
+        )
+        self.assertEqual(
+            gotp.extract_verification_code(
+                "Oracle Recruiting Cloud - Confirm Your Identity",
+                "Your identity verification code is 739205. It expires in 15 minutes.",
+                "no-reply@oraclecloud.com",
+                company="Oracle",
+                ats_hint="oracle",
+            ),
+            "739205",
+        )
+        self.assertEqual(af._infer_company_hint("https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/2105678"), "JPMorgan")
+        self.assertEqual(af._infer_company_hint("https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/job/301"), "Oracle")
+        self.assertEqual(af._infer_ats_hint("https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/2105678"), "oracle")
+
+        with patch.dict(os.environ, {"job_userid": "sanjay.test@gmail.com", "job_password": "UltraSecretTestPassword!99"}, clear=False):
+            uid, pwd = af.load_career_credentials()
+            self.assertEqual(uid, "sanjay.test@gmail.com")
+            self.assertEqual(pwd, "UltraSecretTestPassword!99")
+            masked = af.mask_userid(uid)
+            self.assertTrue(masked.startswith("sa***@gmail.com"))
+            self.assertNotIn("UltraSecretTestPassword!99", masked)
 
 
 if __name__ == "__main__":

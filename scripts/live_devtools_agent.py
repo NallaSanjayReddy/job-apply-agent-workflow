@@ -278,6 +278,30 @@ def _execute_single_action(
     targets = _af._iter_targets(page)
     target = targets[frame_index] if 0 <= frame_index < len(targets) else page
 
+    if act == "login":
+        create_if_missing = value.strip().lower() not in ("false", "0", "no", "sign_in_only")
+        res = _af.attempt_portal_login(page, create_account_if_needed=create_if_missing)
+        return {"ok": bool(res.get("signed_in")), "action": act, "login": res}
+
+    if act == "autofill_resume":
+        cand = _af.load_candidate(DEFAULT_PROFILE)
+        if value.strip():
+            cand = {**cand, "resume_docx_path": value.strip()}
+        cur_st = _dt.inspect_page_state(page)
+        res = _af.trigger_autofill_with_resume(page, cand, state=cur_st)
+        return {"ok": bool(res.get("triggered")), "action": act, "autofill_resume": res}
+
+    if act == "next_step":
+        cur_st = _dt.inspect_page_state(page)
+        adv = _af.advance_wizard_step(page, cur_st, timeout_s=5.0)
+        return {
+            "ok": bool(adv.get("clicked") and adv.get("advanced")),
+            "action": act,
+            "clicked_button": adv.get("button", ""),
+            "advanced": bool(adv.get("advanced")),
+            "validation_errors": adv.get("validation_errors") or [],
+        }
+
     if act == "fill_otp":
         res = _af.fill_otp_code(page, value)
         return {"ok": bool(res.get("filled") and res.get("verified")), "action": act, "readback": res.get("mode", ""), "otp_fill": res}
@@ -438,10 +462,17 @@ def perform_live_action(
         )
         time.sleep(0.35)
         post_state = _dt.inspect_page_state(page)
+        step_res["url"] = page.url
+        step_res["wizard_progress"] = post_state.get("wizard_progress", "")
         step_res["unanswered_required_count"] = len(post_state.get("unanswered_required") or [])
         step_res["unanswered_required"] = post_state.get("unanswered_required") or []
         step_res["visible_errors"] = post_state.get("visible_errors") or []
+        step_res["login_wall_detected"] = post_state.get("login_wall_detected", False)
+        step_res["email_gate_detected"] = post_state.get("email_gate_detected", False)
         step_res["otp_prompt_detected"] = post_state.get("otp_prompt_detected", False)
+        step_res["autofill_resume_buttons"] = post_state.get("autofill_resume_buttons") or []
+        step_res["next_step_buttons"] = post_state.get("next_step_buttons") or []
+        step_res["submit_buttons"] = post_state.get("submit_buttons") or []
         return step_res
 
     return _with_cdp_page(port, tab_index, url_contains, _op, auto_launch=False)
@@ -506,11 +537,17 @@ def perform_live_batch_actions(
             "results": results,
             "screenshot_path": shot_path,
             "url": page.url,
+            "wizard_progress": post_state.get("wizard_progress", ""),
             "unanswered_required_count": len(post_state.get("unanswered_required") or []),
             "unanswered_required": post_state.get("unanswered_required") or [],
             "visible_errors": post_state.get("visible_errors") or [],
+            "login_wall_detected": post_state.get("login_wall_detected", False),
+            "email_gate_detected": post_state.get("email_gate_detected", False),
             "otp_prompt_detected": post_state.get("otp_prompt_detected", False),
             "captcha_detected": post_state.get("captcha_detected", False),
+            "autofill_resume_buttons": post_state.get("autofill_resume_buttons") or [],
+            "next_step_buttons": post_state.get("next_step_buttons") or [],
+            "submit_buttons": post_state.get("submit_buttons") or [],
             "fields": post_state.get("fields") or [],
         }
 
@@ -638,8 +675,8 @@ def main() -> None:
     p_shot.add_argument("--viewport-only", action="store_true")
     p_shot.add_argument("--out", type=pathlib.Path, default=None)
 
-    p_act = sub.add_parser("act", help="Execute one atomic hand action (fill, select, combobox, location, list_options, check, click, upload, fill_otp, submit).")
-    p_act.add_argument("--action", required=True, choices=("fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "fill_otp", "submit"))
+    p_act = sub.add_parser("act", help="Execute one atomic hand action (fill, select, combobox, location, list_options, check, click, upload, login, autofill_resume, next_step, fill_otp, submit).")
+    p_act.add_argument("--action", required=True, choices=("fill", "select", "combobox", "location", "list_options", "check", "click", "upload", "login", "autofill_resume", "next_step", "fill_otp", "submit"))
     p_act.add_argument("--ag-idx", type=int, default=None)
     p_act.add_argument("--ag-btn", type=int, default=None)
     p_act.add_argument("--selector", default="")

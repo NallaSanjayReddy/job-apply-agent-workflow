@@ -32,8 +32,9 @@ DEFAULT_SNAPSHOT_DIR = ROOT / "data" / "matched" / "dom_snapshots"
 ISOLATED_CHROME_PROFILE = pathlib.Path.home() / ".sde_job_agent_chrome_profile"
 
 OTP_HINT_RE = re.compile(
-    r"(security\s*code|verification\s*code|confirmation\s*code|email\s*code|"
-    r"one[- ]time|passcode|\botp\b|8[- ]character\s+code|6[- ]digit\s+code|enter\s+the\s+code)",
+    r"(security\s*code|verification\s*(?:code|pin)|confirmation\s*code|email\s*code|"
+    r"confirm\s+your\s+identity|verify\s+your\s+identity|identity\s+verification|"
+    r"one[- ]time|passcode|\botp\b|\bpin\b|8[- ]character\s+code|6[- ]digit\s+(?:code|pin)|enter\s+the\s+(?:code|pin))",
     re.I,
 )
 SENSITIVE_HINT_RE = re.compile(
@@ -284,6 +285,15 @@ DOM_INSPECT_JS = r"""
   if (window.angular || document.querySelector('[ng-app], [ng-version]')) frameworks.push('angular');
   if (window.__VUE__ || document.querySelector('[data-v-app]')) frameworks.push('vue');
 
+  const stepNodes = document.querySelectorAll(
+    '[aria-current="step"], [data-automation-id*="progressBarActive" i], .oj-train-button-selected, ' +
+    '[class*="stepper"] [class*="active"], [class*="progress"] [class*="active"], [class*="wizard"] [class*="active"]'
+  );
+  const activeStepLabels = Array.from(stepNodes).map((n) => norm(n.innerText || n.getAttribute('aria-label') || '')).filter(Boolean).slice(0, 4);
+  const bodyExcerpt = norm(document.body ? document.body.innerText : '').slice(0, 2500);
+  const stepTextMatch = bodyExcerpt.match(/\bstep\s+\d+\s+of\s+\d+\b/i);
+  const wizardProgress = activeStepLabels.join(' | ') || (stepTextMatch ? stepTextMatch[0] : '');
+
   const formEl = document.querySelector('form') || document.querySelector('[role="main"]') || document.body;
   const htmlExcerpt = (formEl ? formEl.outerHTML : '').slice(0, 6000);
 
@@ -292,13 +302,14 @@ DOM_INSPECT_JS = r"""
     title: document.title || '',
     ready_state: document.readyState || '',
     frameworks,
+    wizard_progress: wizardProgress,
     fields,
     buttons: buttons.slice(0, 50),
     visible_errors: errors.slice(0, 20),
     has_captcha_widget: Boolean(
       document.querySelector('iframe[src*="recaptcha"], iframe[title*="recaptcha" i], iframe[src*="hcaptcha"], iframe[src*="turnstile"], .cf-turnstile, .g-recaptcha, .h-captcha, altcha-widget')
     ),
-    body_text_excerpt: norm(document.body ? document.body.innerText : '').slice(0, 2500),
+    body_text_excerpt: bodyExcerpt,
     form_html_excerpt: htmlExcerpt,
   };
 }
@@ -381,13 +392,21 @@ class DevToolsMonitor:
 def _classify_button(text: str, data_auto: str = "", btn_type: str = "") -> str:
     tl = (text or "").strip().lower()
     dal = (data_auto or "").lower()
-    if dal == "adventurebutton" or tl in ("apply", "apply now", "apply for this job", "i'm interested"):
+    if dal in ("autofillwithresume", "usemylastapplication") or any(
+        k in tl for k in ("autofill with resume", "apply with resume", "import resume", "parse resume", "use my last application")
+    ):
+        return "autofill_resume"
+    if dal in ("signinsubmitbutton", "createaccountsubmitbutton") or tl in (
+        "sign in", "log in", "login", "create account", "sign up", "register"
+    ):
+        return "login"
+    if dal == "adventurebutton" or tl in ("apply", "apply now", "apply for this job", "i'm interested", "easy apply"):
         return "apply"
-    if any(k in tl for k in ("verify code", "confirm code", "verify email", "send code", "resend code", "submit code")):
+    if any(k in tl for k in ("verify code", "verify pin", "confirm code", "confirm identity", "verify email", "send code", "resend code", "submit code")) or tl == "verify":
         return "verify_code"
     if any(k in tl for k in ("submit application", "submit my application", "complete application", "send application")) or (tl == "submit" or btn_type == "submit"):
         return "submit"
-    if any(k in tl for k in ("save and continue", "save & continue", "continue", "next", "proceed", "review")):
+    if any(k in tl for k in ("save and continue", "save & continue", "save and next", "save & next", "continue", "next", "proceed", "review")):
         return "next_step"
     return "other"
 
@@ -409,6 +428,7 @@ def inspect_page_state(page: Any, monitor: DevToolsMonitor | None = None) -> dic
     has_captcha_widget = False
     page_url = str(getattr(page, "url", "") or "")
     page_title = ""
+    wizard_progress = ""
 
     for f_idx, target in enumerate(targets):
         eval_fn = getattr(target, "evaluate", None)
@@ -419,6 +439,8 @@ def inspect_page_state(page: Any, monitor: DevToolsMonitor | None = None) -> dic
                     if f_idx == 0:
                         page_url = snap.get("url") or page_url
                         page_title = snap.get("title") or ""
+                    if snap.get("wizard_progress") and not wizard_progress:
+                        wizard_progress = str(snap.get("wizard_progress"))
                     frameworks.update(snap.get("frameworks") or [])
                     has_captcha_widget = has_captcha_widget or bool(snap.get("has_captcha_widget"))
                     if snap.get("body_text_excerpt"):
@@ -468,8 +490,25 @@ def inspect_page_state(page: Any, monitor: DevToolsMonitor | None = None) -> dic
     otp_prompt_detected = bool(otp_fields) or bool(OTP_HINT_RE.search(body_joined))
 
     password_fields = [f for f in all_fields if f.get("type") == "password" and f.get("visible")]
-    non_login_fields = [f for f in all_fields if f.get("type") not in ("password",) and not f.get("is_otp_field")]
+    non_login_fields = [f for f in all_fields if f.get("type") not in ("password", "checkbox") and not f.get("is_otp_field")]
     login_wall_detected = bool(password_fields) and len(non_login_fields) <= 2
+    has_create_account_fields = len(password_fields) >= 2
+
+    # Oracle Recruiting Cloud (Oracle, JPMorgan) / pre-application Email-First Identity Verification gate:
+    # shows ONLY an Email input (+ optional consent checkbox) and Next/Send Code/Verify button before any password or form!
+    email_inputs = [
+        f for f in all_fields
+        if f.get("type") == "email"
+        or "email" in f"{f.get('name', '')} {f.get('id', '')} {f.get('label', '')}".lower()
+    ]
+    non_check_fields = [f for f in all_fields if f.get("type") not in ("checkbox", "radio", "file") and not f.get("is_otp_field")]
+    email_gate_detected = (
+        (not password_fields)
+        and (not otp_fields)
+        and bool(email_inputs)
+        and len(non_check_fields) <= 2
+        and any(b["action_kind"] in ("next_step", "verify_code", "submit") for b in all_buttons)
+    )
 
     unanswered_required = []
     seen_req_radios: set[str] = set()
@@ -503,12 +542,17 @@ def inspect_page_state(page: Any, monitor: DevToolsMonitor | None = None) -> dic
         "unanswered_required": unanswered_required,
         "buttons": all_buttons,
         "apply_buttons": [b for b in all_buttons if b["action_kind"] == "apply"],
+        "autofill_resume_buttons": [b for b in all_buttons if b["action_kind"] == "autofill_resume"],
+        "login_buttons": [b for b in all_buttons if b["action_kind"] == "login"],
         "next_step_buttons": [b for b in all_buttons if b["action_kind"] == "next_step"],
         "verify_code_buttons": [b for b in all_buttons if b["action_kind"] == "verify_code"],
         "submit_buttons": [b for b in all_buttons if b["action_kind"] == "submit"],
         "visible_errors": all_errors,
+        "wizard_progress": wizard_progress,
         "captcha_detected": captcha_detected,
         "login_wall_detected": login_wall_detected,
+        "has_create_account_fields": has_create_account_fields,
+        "email_gate_detected": email_gate_detected,
         "otp_prompt_detected": otp_prompt_detected,
         "otp_fields": otp_fields,
         "devtools": monitor.snapshot() if monitor else {"cdp_enabled": False},

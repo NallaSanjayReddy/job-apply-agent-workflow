@@ -49,13 +49,15 @@ TAG_RE = re.compile(r"<[^>]+>")
 WS_RE = re.compile(r"\s+")
 
 ATS_EMAIL_HINTS = (
-    "greenhouse", "greenhouse-mail", "workday", "myworkday", "lever", "ashby", "smartrecruiters",
-    "icims", "oraclecloud", "rippling", "workable", "bamboohr", "eightfold",
+    "greenhouse", "greenhouse-mail", "workday", "myworkday", "myworkdayjobs", "lever", "ashby", "smartrecruiters",
+    "icims", "oraclecloud", "oracle", "jpmorgan", "jpmchase", "jpmc", "chase",
+    "rippling", "workable", "bamboohr", "eightfold",
     "successfactors", "taleo", "jobvite", "recruitee", "amazon", "amazon.jobs",
     "microsoft", "careers.microsoft", "career", "recruit",
     "talent", "application", "security code", "verification code",
-    "confirmation code", "confirm your email", "verify your email", "one-time",
-    "passcode", "otp",
+    "confirmation code", "confirm your email", "verify your email",
+    "confirm your identity", "verify your identity", "identity verification",
+    "verification pin", "one-time", "passcode", "otp", "pin",
 )
 
 # Common English/ATS words that must NEVER be misread as an alphanumeric security code
@@ -72,21 +74,22 @@ STOPWORDS_LOWER = {
 
 # Ordered from most specific labeled prompts to standalone codes inside verified ATS emails
 LABELED_CODE_PATTERNS: list[re.Pattern[str]] = [
-    # Greenhouse: "paste this code into the security code field on your application: Ab3K9mP2"
+    # Greenhouse / Workday / Oracle Cloud / JPMorgan: "verification code is 482910" or "PIN: 482910"
     re.compile(
-        r"(?:security\s+code|verification\s+code|confirmation\s+code|one[- ]time\s+(?:code|passcode|password)|"
-        r"verify\s+code|login\s+code|email\s+code|passcode|otp)\s*(?:field[^:\n]{0,40})?(?:is|are|:|\-|\s)+[\s*`\"'<\[]*([A-Za-z0-9]{4,10})\b",
+        r"(?:security\s+code|verification\s+(?:code|pin)|confirmation\s+code|identity\s+(?:verification\s+)?(?:code|pin)|"
+        r"one[- ]time\s+(?:code|passcode|password|pin)|verify\s+code|login\s+code|email\s+code|passcode|otp|\bpin\b)"
+        r"\s*(?:field[^:\n]{0,40})?(?:is|are|:|\-|\s)+[\s*`\"'<\[]*([A-Za-z0-9]{4,10})\b",
         re.I,
     ),
-    # "Enter the code: 482913" or "Use code Ab3K9mP2 to verify"
+    # "Enter the code: 482913" or "Use code Ab3K9mP2 to verify" or "Enter this 6-digit PIN: 519204"
     re.compile(
-        r"\b(?:enter|use|paste|copy|type)\s+(?:this\s+|the\s+|following\s+)?(?:8-character\s+|6-digit\s+)?"
-        r"(?:security\s+|verification\s+|confirmation\s+)?code\s*(?:below)?\s*(?:is|:|\-)?\s*[\s*`\"'<\[]*([A-Za-z0-9]{4,10})\b",
+        r"\b(?:enter|use|paste|copy|type)\s+(?:this\s+|the\s+|following\s+)?(?:8-character\s+|6-digit\s+|4-digit\s+)?"
+        r"(?:security\s+|verification\s+|confirmation\s+|one[- ]time\s+)?(?:code|pin|passcode)\s*(?:below)?\s*(?:is|:|\-)?\s*[\s*`\"'<\[]*([A-Za-z0-9]{4,10})\b",
         re.I,
     ),
-    # Code followed by "is your verification/security code"
+    # Code followed by "is your verification/security code/PIN"
     re.compile(
-        r"\b([A-Za-z0-9]{4,10})\s+is\s+your\s+(?:security|verification|confirmation|one[- ]time|login)\s+(?:code|passcode|pin)\b",
+        r"\b([A-Za-z0-9]{4,10})\s+is\s+your\s+(?:security|verification|confirmation|identity|one[- ]time|login)\s+(?:code|passcode|pin)\b",
         re.I,
     ),
 ]
@@ -167,14 +170,18 @@ def _is_plausible_code(token: str) -> bool:
 def is_ats_verification_email(subject: str, sender: str, body: str, company: str = "", ats_hint: str = "") -> bool:
     hay = f"{subject}\n{sender}\n{body[:1200]}".lower()
     if company and company.lower() in hay:
-        if any(k in hay for k in ("code", "verify", "verification", "confirm", "otp", "passcode", "security")):
+        if any(k in hay for k in ("code", "pin", "verify", "verification", "confirm", "otp", "passcode", "security", "identity")):
             return True
     if ats_hint and ats_hint.lower() in hay:
-        if any(k in hay for k in ("code", "verify", "verification", "confirm", "otp", "passcode", "security")):
+        if any(k in hay for k in ("code", "pin", "verify", "verification", "confirm", "otp", "passcode", "security", "identity")):
             return True
     has_code_intent = any(
         k in hay
-        for k in ("security code", "verification code", "confirmation code", "verify your email", "confirm your email", "one-time", "passcode", "otp")
+        for k in (
+            "security code", "verification code", "verification pin", "confirmation code",
+            "verify your email", "confirm your email", "confirm your identity", "verify your identity",
+            "identity verification", "one-time", "passcode", "otp", "6-digit pin",
+        )
     )
     has_ats_context = any(h in hay for h in ATS_EMAIL_HINTS)
     return has_code_intent and has_ats_context

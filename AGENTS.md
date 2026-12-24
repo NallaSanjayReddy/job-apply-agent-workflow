@@ -53,7 +53,7 @@ Whenever a user asks for **direct Chrome interaction** (custom career portals, c
   # ./bootstrap.sh                                           # macOS / Linux
   ```
 - Preflight readiness check anytime: `python scripts/doctor.py --check-chrome`
-- Built-in zero-dependency stdio MCP server: `python scripts/mcp_server.py` (20 stateless Eyes & Hands tools: `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `record_application_result`).
+- Built-in zero-dependency stdio MCP server: `python scripts/mcp_server.py` (21 stateless Eyes & Hands tools: `search_google_jobs`, `search_linkedin_jobs`, `search_naukri_jobs`, `scrape_company_registry`, `discover_direct_jobs`, `score_job_relevance`, `list_high_matches`, `sanitize_job_posting`, `list_custom_scripts`, `fetch_gmail_verification_code`, `inspect_job_page_devtools`, `import_portal_application_answers`, `live_chrome_open`, `live_chrome_state`, `live_chrome_screenshot`, `live_chrome_login`, `live_chrome_act`, `live_chrome_batch_act`, `live_chrome_eval_js`, `live_chrome_auto_apply`, `record_application_result`). Career-portal login reads ONLY OS env vars `job_userid` & `job_password` locally without ever exposing passwords to LLM context or logs.
 - End-to-end validation (including local mock ATS server & optional `--live-browser` real Chrome test):
   ```bash
   python tests/test_pipeline.py

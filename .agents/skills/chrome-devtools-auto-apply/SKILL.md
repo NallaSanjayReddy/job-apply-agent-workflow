@@ -8,8 +8,8 @@ description: Interactively inspect and control live Chrome job application pages
 Use this skill whenever applying to jobs in Chrome — both for automated batch runs (`scripts/04_prepare_and_autofill.py --mode auto-apply`) AND for **real-time, turn-by-turn interactive DevTools control** where the agent visually sees screenshots, inspects frontend React/Vue/DOM components + Console/Network telemetry, clicks dropdowns/checkboxes, edits HTML/JS directly in the DevTools Console, fetches Gmail OTPs, and submits.
 
 ## Mandatory Safety & Integrity Boundaries
-1. **NEVER bypass CAPTCHAs, MFA, or login walls** (reCAPTCHA, hCaptcha, Cloudflare Turnstile, Altcha). Pause (`CAPTCHA_PAUSED` / `LOGIN_REQUIRED`) so the user completes verification in the visible Chrome window.
-2. **NEVER store or auto-fill secrets or government/financial IDs** (passwords, cookies, tokens, SSN, Aadhaar, PAN, passport, driver's license, bank/card numbers, DOB).
+1. **NEVER bypass CAPTCHAs or MFA** (reCAPTCHA, hCaptcha, Cloudflare Turnstile, Altcha). Pause (`CAPTCHA_PAUSED`) so the user completes verification in the visible Chrome window.
+2. **Credential-Safe Career-Site Login (`job_userid` & `job_password`):** Sign-in on Workday/iCIMS/SuccessFactors/Oracle reads ONLY runtime OS environment variables `job_userid` and `job_password` via `live_chrome_login` / `attempt_portal_login()` — passwords are NEVER stored in Git, `candidate_profile.json`, logs, or LLM transcripts. Never auto-fill SSN, Aadhaar, PAN, passport, driver's license, bank/card numbers, or DOB.
 3. **NEVER fabricate answers.** Ground every answer in git-ignored `config/candidate_profile.json` (`candidate`, `verified_application_answers`, `custom_qa_bank`). If a required question is missing or `REVIEW_REQUIRED`, ask the user and save their answer.
 4. **ALWAYS verify every filled input, React-Select `.select__single-value`, checked checkbox, and uploaded resume via live DOM read-back + screenshot** before confirming `SUBMITTED_CONFIRMED`.
 
@@ -30,13 +30,16 @@ python scripts/live_devtools_agent.py state
 # 4. Capture a fresh PNG screenshot and visually inspect it with read_file:
 python scripts/live_devtools_agent.py screenshot
 
-# 5. Directly drive ANY stubborn frontend widget by its [data-ag-idx] or CSS selector:
+# 5. Directly drive login, Autofill-with-Resume, multi-page Next, or ANY stubborn frontend widget:
+python scripts/live_devtools_agent.py act --action login
+python scripts/live_devtools_agent.py act --action autofill_resume
 python scripts/live_devtools_agent.py act --action location --ag-idx 4 --value "Hyderabad, India"
 python scripts/live_devtools_agent.py act --action fill --ag-idx 6 --value "Nalla Sanjay Reddy"
 python scripts/live_devtools_agent.py act --action combobox --ag-idx 9 --value "Male"
 python scripts/live_devtools_agent.py act --action combobox --ag-idx 10 --value "No"
 python scripts/live_devtools_agent.py act --action combobox --ag-idx 11 --value "Asian (Indian)"
 python scripts/live_devtools_agent.py act --action check --ag-idx 14
+python scripts/live_devtools_agent.py act --action next_step
 python scripts/live_devtools_agent.py act --action submit
 
 # 6. Execute live JS directly in the Chrome DevTools Console (inspect React Fiber/Props or edit HTML directly):

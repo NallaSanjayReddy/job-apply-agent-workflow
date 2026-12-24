@@ -173,6 +173,159 @@ MOCK_PAGES: dict[str, str] = {
   <h1>Application Submitted</h1>
   <p>Your application is complete. Thank you for applying.</p>
 </body></html>""",
+    "/workday-multi/job/700": """<!doctype html>
+<html><head><title>Workday Multi-Page Job Overview</title></head>
+<body>
+  <h1>Senior Backend Engineer (Java)</h1>
+  <a data-automation-id="adventureButton" href="/workday-multi/login">Apply</a>
+</body></html>""",
+    "/workday-multi/login": """<!doctype html>
+<html><head><title>Workday Sign In</title></head>
+<body>
+  <h1>Sign In to Workday</h1>
+  <form action="/workday-multi/resume-splash" method="POST">
+    <label for="wd_email">Email Address *</label>
+    <input id="wd_email" data-automation-id="email" type="email" required="required" />
+    <label for="wd_pass">Password *</label>
+    <input id="wd_pass" data-automation-id="password" type="password" required="required" />
+    <button data-automation-id="signInSubmitButton" type="submit">Sign In</button>
+  </form>
+</body></html>""",
+    "/workday-multi/resume-splash": """<!doctype html>
+<html><head><title>Start Your Application</title></head>
+<body>
+  <h1>How would you like to apply?</h1>
+  <a data-automation-id="autofillWithResume" href="/workday-multi/resume-upload">Autofill with Resume</a>
+  <a href="/workday-multi/step1">Apply Manually</a>
+</body></html>""",
+    "/workday-multi/resume-upload": """<!doctype html>
+<html><head><title>Autofill with Resume - Step 1 of 4</title></head>
+<body>
+  <h1>Step 1 of 4: Upload Your Resume</h1>
+  <form action="/workday-multi/step1" method="POST">
+    <label for="wd_resume">Upload Resume *</label>
+    <input id="wd_resume" name="resume" type="file" required="required" />
+    <button data-automation-id="bottom-navigation-next-button" type="submit">Continue</button>
+  </form>
+</body></html>""",
+    "/workday-multi/step1": """<!doctype html>
+<html><head><title>My Information - Step 2 of 4</title></head>
+<body>
+  <h1>Step 2 of 4: My Information</h1>
+  <form action="/workday-multi/step2" method="POST">
+    <label for="wm_fn">First Name *</label>
+    <input id="wm_fn" data-automation-id="legalNameSection_firstName" type="text" required="required" />
+    <label for="wm_ln">Last Name *</label>
+    <input id="wm_ln" data-automation-id="legalNameSection_lastName" type="text" required="required" />
+    <label for="wm_em">Email *</label>
+    <input id="wm_em" type="email" name="email" required="required" />
+    <label for="wm_ph">Phone *</label>
+    <input id="wm_ph" type="tel" data-automation-id="phone-number" required="required" />
+    <label for="wm_city">City *</label>
+    <input id="wm_city" type="text" data-automation-id="addressSection_city" required="required" />
+    <button data-automation-id="bottom-navigation-next-button" type="submit">Save and Continue</button>
+  </form>
+</body></html>""",
+    "/workday-multi/step2": """<!doctype html>
+<html><head><title>Application Questions - Step 3 of 4</title></head>
+<body>
+  <h1>Step 3 of 4: Application Questions</h1>
+  <form action="/workday-multi/review" method="POST">
+    <label for="wm_auth">Are you legally authorized to work in India? *</label>
+    <select id="wm_auth" name="work_authorization" required="required">
+      <option value="">-- Select --</option>
+      <option value="Yes">Yes</option>
+      <option value="No">No</option>
+    </select>
+    <label for="wm_ctc">Expected CTC *</label>
+    <input id="wm_ctc" name="expected_ctc" type="text" required="required" />
+    <label for="wm_priv">I acknowledge and agree to the Privacy Policy *</label>
+    <input id="wm_priv" name="privacy_consent" type="checkbox" required="required" />
+    <button data-automation-id="bottom-navigation-next-button" type="submit">Save and Continue</button>
+  </form>
+</body></html>""",
+    "/workday-multi/review": """<!doctype html>
+<html><head><title>Review - Step 4 of 4</title></head>
+<body>
+  <h1>Step 4 of 4: Review and Submit</h1>
+  <form action="/workday-multi/confirmation" method="POST">
+    <p>Please review your application before submitting.</p>
+    <button data-automation-id="bottom-navigation-next-button" type="submit">Submit</button>
+  </form>
+</body></html>""",
+    "/workday-multi/confirmation": """<!doctype html>
+<html><head><title>Workday Submitted</title></head>
+<body>
+  <h1>Thank you for applying!</h1>
+  <p>Your application has been submitted. Confirmation #WD-MULTI-700.</p>
+</body></html>""",
+    "/oracle-jpmc/job/800": """<!doctype html>
+<html><head><title>JPMorgan Chase - Oracle Recruiting Cloud</title></head>
+<body>
+  <h1>Senior Software Engineer (Java) - JPMorgan Chase</h1>
+  <a href="/oracle-jpmc/identity">Apply Now</a>
+</body></html>""",
+    "/oracle-jpmc/identity": """<!doctype html>
+<html><head><title>Confirm Your Identity - Step 1 of 4</title></head>
+<body>
+  <h1>Step 1 of 4: Enter Your Email Address</h1>
+  <form action="/oracle-jpmc/pin" method="POST">
+    <label for="oj_email">Email Address *</label>
+    <input id="oj_email" name="email" type="email" required="required" />
+    <label for="oj_terms">I agree to the terms and conditions *</label>
+    <input id="oj_terms" name="privacy_consent" type="checkbox" required="required" />
+    <button type="submit">Next</button>
+  </form>
+</body></html>""",
+    "/oracle-jpmc/pin": """<!doctype html>
+<html><head><title>Confirm Your Identity - Verification PIN</title></head>
+<body>
+  <h1>Confirm Your Identity</h1>
+  <p>Enter the 6-digit verification PIN sent to your email address.</p>
+  <form action="/oracle-jpmc/step1" method="POST">
+    <label for="oj_pin">Verification PIN *</label>
+    <input id="oj_pin" name="verification_pin" type="text" required="required" />
+    <button type="submit">Verify PIN</button>
+  </form>
+</body></html>""",
+    "/oracle-jpmc/step1": """<!doctype html>
+<html><head><title>Contact Info &amp; Resume - Step 3 of 4</title></head>
+<body>
+  <h1>Step 3 of 4: Contact Information &amp; Resume</h1>
+  <form action="/oracle-jpmc/step2" method="POST">
+    <label for="oj_fn">First Name *</label>
+    <input id="oj_fn" type="text" autocomplete="given-name" required="required" />
+    <label for="oj_ln">Last Name *</label>
+    <input id="oj_ln" type="text" autocomplete="family-name" required="required" />
+    <label for="oj_ph">Phone *</label>
+    <input id="oj_ph" type="tel" required="required" />
+    <label for="oj_resume">Resume *</label>
+    <input id="oj_resume" name="resume" type="file" required="required" />
+    <button type="submit">Continue</button>
+  </form>
+</body></html>""",
+    "/oracle-jpmc/step2": """<!doctype html>
+<html><head><title>Screening Questions - Step 4 of 4</title></head>
+<body>
+  <h1>Step 4 of 4: Application Questions &amp; Submit</h1>
+  <form action="/oracle-jpmc/confirmation" method="POST">
+    <label for="oj_auth">Are you legally authorized to work in India? *</label>
+    <select id="oj_auth" name="work_authorization" required="required">
+      <option value="">-- Select --</option>
+      <option value="Yes">Yes</option>
+      <option value="No">No</option>
+    </select>
+    <label for="oj_ctc">Expected CTC *</label>
+    <input id="oj_ctc" name="expected_ctc" type="text" required="required" />
+    <button type="submit">Submit Application</button>
+  </form>
+</body></html>""",
+    "/oracle-jpmc/confirmation": """<!doctype html>
+<html><head><title>Oracle Application Submitted</title></head>
+<body>
+  <h1>Thank you for applying!</h1>
+  <p>Your application has been received. Confirmation #JPMC-ORC-800.</p>
+</body></html>""",
     "/validation-error": """<!doctype html>
 <html><head><title>Form Error</title></head>
 <body>
@@ -947,15 +1100,19 @@ class HtmlBackedPage:
             ]
             return _InputLocator(matched[0] if matched else None)
 
-        # Support Apply / Verify / Submit button selectors
+        # Support Apply / Verify / Next / Submit button selectors (including `:not(:has-text('...'))`)
         if sel.startswith(("a[", "button[", "a:has-text", "button:has-text")):
             tag_want = sel.split("[")[0].split(":")[0].lower()
-            m_txt = re.search(r":has-text\((['\"])(.*?)\1\)", sel)
-            attrs_want = re.findall(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"]\]", sel, re.I)
+            m_not_txt = re.search(r":not\(:has-text\((['\"])(.*?)\1\)\)", sel)
+            sel_clean = re.sub(r":not\(:has-text\((['\"])(.*?)\1\)\)", "", sel)
+            m_txt = re.search(r":has-text\((['\"])(.*?)\1\)", sel_clean)
+            attrs_want = re.findall(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"]\]", sel_clean, re.I)
             for b in self.dom.buttons:
                 if b["tag"] != tag_want:
                     continue
                 if attrs_want and not all(b.get(k.lower(), "") == v for k, v in attrs_want):
+                    continue
+                if m_not_txt and m_not_txt.group(2).lower() in b["_text"].lower():
                     continue
                 if m_txt and m_txt.group(2).lower() not in b["_text"].lower():
                     continue
@@ -1916,6 +2073,123 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
             self.assertIn("privacy_consent", rs_rec["verified_screening_fields"])
 
             browser.close()
+
+    def test_e2e_workday_multipage_env_login_autofill_with_resume_and_zero_password_leak(self) -> None:
+        """
+        End-to-end multi-page Workday flow against MockATSServer:
+        Apply -> Login (`job_userid`/`job_password` env vars) -> Autofill with Resume ->
+        Resume Upload (`Continue`) -> Step 2 My Information (`Save and Continue`) ->
+        Step 3 Application Questions (`Save and Continue`) -> Step 4 Review (`Submit`) -> SUBMITTED_CONFIRMED.
+        Also verifies raw `job_password` NEVER appears anywhere in the output report JSON!
+        """
+        secret_pwd = "MySuperSecretCareerPwd#2026"
+        prof = {
+            **self.profile,
+            "candidate": self.cand,
+            "verified_application_answers": {
+                **(self.profile.get("verified_application_answers") or {}),
+                "work_authorization": "Yes",
+                "expected_ctc": "30 LPA",
+                "privacy_consent": "Yes",
+            },
+        }
+        page = HtmlBackedPage()
+        ctx = types.SimpleNamespace(pages=[page])
+        with patch.dict(os.environ, {"job_userid": self.cand["email"], "job_password": secret_pwd}, clear=False), \
+             patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = af.process_application_tab(
+                page,
+                ctx,
+                f"{self.server.base_url}/workday-multi/job/700",
+                f"{self.server.base_url}/workday-multi/job/700",
+                prof,
+                idx=1,
+                company="Cisco",
+                auto_submit=True,
+                use_gmail_otp=False,
+                screenshots_dir=self.tmp_path / "shots",
+                snapshots_dir=self.tmp_path / "snaps",
+            )
+
+        self.assertEqual(rec["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec["submitted"])
+        self.assertTrue(rec["logged_in"])
+        self.assertEqual(rec["login_mode"], "sign_in")
+        self.assertTrue(rec["autofill_resume_used"])
+        self.assertTrue(rec["resume_verified"])
+        self.assertGreaterEqual(rec["steps_executed"], 5)
+        self.assertIn("first_name", rec["verified_fields"])
+        self.assertIn("work_authorization", rec["verified_screening_fields"])
+        self.assertIn("expected_ctc", rec["verified_screening_fields"])
+        self.assertIn("privacy_consent", rec["verified_screening_fields"])
+        # Hard security invariant: raw job_password MUST NEVER leak into report or DOM snapshots!
+        serialized_rec = json.dumps(rec)
+        self.assertNotIn(secret_pwd, serialized_rec)
+        for snap_file in rec["dom_snapshots"]:
+            self.assertNotIn(secret_pwd, pathlib.Path(snap_file).read_text(encoding="utf-8"))
+
+    def test_e2e_oracle_jpmorgan_email_pin_gate_and_multipage_submit(self) -> None:
+        """
+        End-to-end Oracle Recruiting Cloud / JPMorgan Chase multi-page flow against MockATSServer:
+        Apply Now -> Step 1 Email Gate (email + consent + Next) -> Step 2 Confirm Your Identity
+        (6-digit Gmail PIN + Verify PIN) -> Step 3 Contact & Resume (Continue) ->
+        Step 4 Application Questions & Submit -> SUBMITTED_CONFIRMED!
+        """
+        prof = {
+            **self.profile,
+            "candidate": self.cand,
+            "verified_application_answers": {
+                **(self.profile.get("verified_application_answers") or {}),
+                "work_authorization": "Yes",
+                "expected_ctc": "30 LPA",
+                "privacy_consent": "Yes",
+            },
+        }
+        otp_calls: list[dict[str, Any]] = []
+
+        def fake_pin_fetcher(**kw):
+            otp_calls.append(kw)
+            return {
+                "ok": True,
+                "code": "482910",
+                "masked_code": "48***0",
+                "sender": "no-reply@jpmchase.com",
+                "subject": "Confirm Your Identity",
+                "backend": "mock",
+            }
+
+        page = HtmlBackedPage()
+        ctx = types.SimpleNamespace(pages=[page])
+        with patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = af.process_application_tab(
+                page,
+                ctx,
+                f"{self.server.base_url}/oracle-jpmc/job/800",
+                f"{self.server.base_url}/oracle-jpmc/job/800",
+                prof,
+                idx=1,
+                company="JPMorgan",
+                auto_submit=True,
+                use_gmail_otp=True,
+                screenshots_dir=self.tmp_path / "shots",
+                snapshots_dir=self.tmp_path / "snaps",
+                code_fetcher=fake_pin_fetcher,
+            )
+
+        self.assertEqual(rec["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec["submitted"])
+        self.assertTrue(rec["gmail_otp_used"])
+        self.assertEqual(rec["gmail_otp_masked"], "48***0")
+        self.assertEqual(len(otp_calls), 1)
+        self.assertEqual(otp_calls[0]["company"], "JPMorgan")
+        self.assertTrue(rec["resume_verified"])
+        self.assertIn("first_name", rec["verified_fields"])
+        self.assertIn("work_authorization", rec["verified_screening_fields"])
+        self.assertIn("expected_ctc", rec["verified_screening_fields"])
+        kinds = [ws.get("kind") for ws in rec.get("wizard_steps") or []]
+        self.assertIn("email_gate", kinds)
+        self.assertIn("email_otp", kinds)
+        self.assertIn("form_page", kinds)
 
 
 if __name__ == "__main__":
