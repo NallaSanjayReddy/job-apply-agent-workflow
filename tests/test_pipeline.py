@@ -40,6 +40,7 @@ ct = load_module("ct", SCRIPTS / "run_custom_task.py")
 gotp = load_module("gotp", SCRIPTS / "gmail_otp_reader.py")
 dtinsp = load_module("dtinsp", SCRIPTS / "devtools_inspector.py")
 pimp = load_module("pimp", SCRIPTS / "import_portal_answers.py")
+livecdp = load_module("livecdp", SCRIPTS / "live_devtools_agent.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -257,6 +258,15 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertIn("fetch_gmail_verification_code", tool_names)
             self.assertIn("inspect_job_page_devtools", tool_names)
             self.assertIn("import_portal_application_answers", tool_names)
+            for live_tool in (
+                "live_chrome_open",
+                "live_chrome_state",
+                "live_chrome_screenshot",
+                "live_chrome_act",
+                "live_chrome_eval_js",
+                "live_chrome_auto_apply",
+            ):
+                self.assertIn(live_tool, tool_names)
 
             scored = json.loads(r_call["result"]["content"][0]["text"])
             self.assertEqual(scored["tier"], "HIGH")
@@ -1240,6 +1250,43 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(parsed[0]["job_id"], "2849101")
         self.assertEqual(parsed[1]["company"], "Microsoft")
         self.assertEqual(parsed[1]["job_id"], "MS-1782041")
+
+    def test_eeo_option_scoring_hispanic_asian_male_legal_name_and_acknowledgement(self) -> None:
+        """Regression test for real Greenhouse widgets: Male != Female, Hispanic/Latino -> No, Race -> Asian, Legal Name, Acknowledgement."""
+        # 1. Word-boundary gender matching: 'Male' MUST NEVER match 'Female'!
+        self.assertEqual(af._option_match_score("Female", "Male"), 0)
+        self.assertGreater(af._option_match_score("Male", "Male"), 85)
+
+        # 2. Asian (Indian) race matching
+        self.assertGreater(af._option_match_score("Asian (Not Hispanic or Latino)", "Asian (Indian)"), 90)
+        self.assertGreater(af._option_match_score("Asian", "Asian (Indian)"), 85)
+        self.assertEqual(af._option_match_score("Native Hawaiian or Other Pacific Islander", "Asian (Indian)"), 0)
+        self.assertEqual(af._option_match_score("Two or More Races", "Asian (Indian)"), 0)
+
+        # 3. Location autocomplete matching
+        self.assertGreater(af._option_match_score("Hyderabad, Telangana, India", "Hyderabad, India"), 80)
+
+        # 4. Canonical label resolution for Legal Name, Location (City), Acknowledgement, Hispanic/Latino vs Race
+        prof = {
+            **self.profile,
+            "candidate": {**self.profile["candidate"], "legal_name": "Alex Rivera", "location": "Hyderabad, India"},
+            "verified_application_answers": {
+                **(self.profile.get("verified_application_answers") or {}),
+                "eeo_gender": "Male",
+                "eeo_hispanic_latino": "No",
+                "eeo_race_ethnicity": "Asian (Indian)",
+                "privacy_consent": "Yes",
+            },
+        }
+        self.assertEqual(af.resolve_verified_screening_answer("Legal Name *", prof), ("legal_name", "Alex Rivera"))
+        self.assertEqual(af.resolve_verified_screening_answer("Location (City) *", prof), ("location", "Hyderabad, India"))
+        self.assertEqual(af.resolve_verified_screening_answer("Acknowledgement — Acknowledge *", prof), ("privacy_consent", "Yes"))
+        self.assertEqual(af.resolve_verified_screening_answer("Gender *", prof), ("eeo_gender", "Male"))
+        self.assertEqual(af.resolve_verified_screening_answer("Are you Hispanic/Latino? *", prof), ("eeo_hispanic_latino", "No"))
+        self.assertEqual(af.resolve_verified_screening_answer("Please identify your race *", prof), ("eeo_race_ethnicity", "Asian (Indian)"))
+
+        # 5. Live CDP helper sanity check
+        self.assertEqual(livecdp.DEFAULT_CDP_PORT, 9222)
 
 
 if __name__ == "__main__":

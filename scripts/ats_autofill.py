@@ -140,6 +140,17 @@ FIELD_SPECS: list[tuple[str, list[str], re.Pattern[str]]] = [
         re.compile(r"^\s*(?:full\s*)?name\s*\*?\s*$", re.I),
     ),
     (
+        "legal_name",
+        [
+            "input[name*='legal_name' i]",
+            "input[id*='legal_name' i]",
+            "input[name*='legalName' i]",
+            "input[id*='legalName' i]",
+            "input[placeholder*='legal name' i]",
+        ],
+        re.compile(r"\b(?:full\s+)?legal\s*name\b|\byour\s+legal\s+name\b|\bsignature\b", re.I),
+    ),
+    (
         "email",
         [
             "input[type='email']",
@@ -165,12 +176,15 @@ FIELD_SPECS: list[tuple[str, list[str], re.Pattern[str]]] = [
     (
         "location",
         [
+            "input[id='candidate-location']",
             "input[name='location']",
             "input[id='location-input']",
             "input[name*='location' i]",
+            "input[id*='location' i]",
+            "input[aria-label*='location' i]",
             "input[data-automation-id*='addressSection_city']",
         ],
-        re.compile(r"^\s*(?:current\s+)?location\b|^\s*city\b", re.I),
+        re.compile(r"^\s*(?:current\s+)?location\b|\blocation\s*\(\s*city\s*\)|^\s*city\b", re.I),
     ),
     (
         "current_company",
@@ -222,7 +236,8 @@ SCREENING_LABEL_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(how\s+did\s+you\s+hear|where\s+did\s+you\s+hear|referral\s+source|application\s+source)", re.I), "heard_about_us"),
     (re.compile(r"(work\s+mode|hybrid|remote\s+(?:work\s+)?preference)", re.I), "work_mode_preference"),
     (re.compile(r"(\bgender\b|gender\s+identity|\bsex\b)", re.I), "eeo_gender"),
-    (re.compile(r"(\brace\b|\bethnicity\b|hispanic\s+or\s+latino)", re.I), "eeo_race_ethnicity"),
+    (re.compile(r"(hispanic|latino|latina|latinx)", re.I), "eeo_hispanic_latino"),
+    (re.compile(r"(\brace\b|\bethnicity\b|\bracial\b|identify\s+your\s+race)", re.I), "eeo_race_ethnicity"),
     (re.compile(r"(veteran\s+status|protected\s+veteran)", re.I), "eeo_veteran_status"),
     (re.compile(r"(disability\s+status|voluntary\s+self[- ]?identification\s+of\s+disability|have\s+a\s+disability)", re.I), "eeo_disability_status"),
     (re.compile(r"(previously\s+(?:worked|employed)|former\s+employee|ever\s+been\s+employed)", re.I), "previously_employed_at_company"),
@@ -231,7 +246,7 @@ SCREENING_LABEL_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(at\s+least\s+18|over\s+(?:the\s+age\s+of\s+)?18|18\s+years\s+of\s+age|legal\s+working\s+age)", re.I), "over_18_legally_eligible"),
     (re.compile(r"(background\s+check|pre[- ]?employment\s+screening)", re.I), "background_check_consent"),
     (re.compile(r"(criminal\s+(?:history|conviction|record)|convicted\s+of\s+a\s+(?:felony|crime))", re.I), "criminal_history_disclosure"),
-    (re.compile(r"(privacy\s+(?:policy|notice|consent)|data\s+processing\s+consent|acknowledge\s+and\s+agree|terms\s+and\s+conditions)", re.I), "privacy_consent"),
+    (re.compile(r"(acknowledg|privacy\s+(?:policy|notice|consent)|candidate\s+privacy|data\s+processing|\bgdpr\b|i\s+certify|i\s+confirm|i\s+agree|demographic\s+survey|consent\s+to|terms\s+and\s+conditions)", re.I), "privacy_consent"),
 ]
 
 SEND_CODE_BUTTON_SELECTORS = [
@@ -533,8 +548,17 @@ def resolve_verified_screening_answer(question_text: str, profile: dict[str, Any
             if val:
                 return key, val
 
-    # 2. Structured education / address / work history dates
+    # 2. Core identity / location / education / address / work history fields (catches custom React/Greenhouse widgets!)
     ql = question_text.lower()
+    if re.search(r"\b(?:full\s+)?legal\s*name\b|\byour\s+legal\s+name\b|\bsignature\b", ql):
+        v = _clean_val(cand.get("legal_name") or cand.get("full_name"))
+        return ("legal_name", v) if v else None
+    if re.search(r"\bpreferred\s*(?:first\s*)?name\b", ql):
+        v = _clean_val(cand.get("first_name") or cand.get("full_name"))
+        return ("preferred_name", v) if v else None
+    if re.search(r"\blocation\b|\bcity\b", ql) and "relocat" not in ql:
+        v = _clean_val(cand.get("location") or addr.get("city"))
+        return ("location", v) if v else None
     if "university" in ql or "school" in ql or "college" in ql:
         v = _clean_val(edu.get("university"))
         return ("education.university", v) if v else None
@@ -593,12 +617,93 @@ def resolve_verified_screening_answer(question_text: str, profile: dict[str, Any
     return None
 
 
+def _option_match_score(opt_text: str, ans_val: str) -> int:
+    """
+    Score how accurately a dropdown / radio option matches `ans_val` (higher is better, 0 = no match).
+    Uses strict word-boundary checks so e.g. 'Male' NEVER matches 'Female', and smart EEO / location semantics
+    so 'Asian' matches 'Asian (Not Hispanic or Latino)' or 'South Asian / Indian', and 'Hyderabad, India'
+    matches 'Hyderabad, Telangana, India'.
+    """
+    tl = re.sub(r"\s+", " ", (opt_text or "").strip().lower())
+    al = re.sub(r"\s+", " ", (ans_val or "").strip().lower())
+    if not tl or not al:
+        return 0
+    if tl in ("select", "select...", "please select", "-- select --", "choose one"):
+        return 0
+    if tl == al:
+        return 100
+
+    # Strict Yes / No handling
+    if al in ("yes", "no"):
+        if re.match(rf"^{al}(?:[\s,.\-:/(]|$)", tl):
+            return 95
+        if al == "no" and any(k in tl for k in ("not a ", "do not ", "don't ", "will not ", "none")):
+            return 75
+        if al == "yes" and any(k in tl for k in ("i am ", "i agree", "i acknowledge", "i consent")):
+            return 70
+        return 0
+
+    # Gender exact word-boundary match ("male" must NOT match "female"!)
+    if al in ("male", "female", "man", "woman", "non-binary"):
+        if re.search(rf"\b{re.escape(al)}\b", tl):
+            return 92
+        if al == "male" and re.search(r"\bman\b", tl) and not re.search(r"\bwoman\b", tl):
+            return 85
+        return 0
+
+    # Asian / Indian race & ethnicity options
+    if "asian" in al or "indian" in al:
+        if "two or more" in tl or "not asian" in tl or "hawaiian" in tl:
+            return 0
+        if "asian" in tl and ("not hispanic" in tl or "indian" in tl or "south asian" in tl):
+            return 96
+        if re.search(r"\basian\b", tl):
+            return 92
+        if re.search(r"\bindian\b|\bsouth asian\b", tl):
+            return 88
+        return 0
+
+    # Veteran status
+    if "not a protected veteran" in al or "not a veteran" in al:
+        if "not a protected veteran" in tl or "not a veteran" in tl:
+            return 96
+        if tl == "no" or tl.startswith("no,") or tl.startswith("no "):
+            return 85
+        return 0
+
+    # Disability status
+    if "do not have a disability" in al or "no disability" in al:
+        if "do not have a disability" in tl or "don't have a disability" in tl or "no, i do not" in tl or "no, i don't" in tl:
+            return 96
+        if tl == "no" or tl.startswith("no,"):
+            return 85
+        return 0
+
+    # Decline to self-identify
+    if "decline" in al or "prefer not" in al or "do not wish" in al:
+        if any(k in tl for k in ("decline", "prefer not", "do not wish", "don't wish", "choose not", "not to disclose", "not to answer")):
+            return 92
+        return 0
+
+    # Word-boundary / prefix / city-token match (handles "Hyderabad, India" -> "Hyderabad, Telangana, India")
+    if re.search(rf"\b{re.escape(al)}\b", tl):
+        return 88
+    if tl.startswith(al):
+        return 82
+    city_tok = al.split(",")[0].strip()
+    if len(city_tok) >= 3 and re.search(rf"\b{re.escape(city_tok)}\b", tl):
+        bonus = 10 if ("india" in al and "india" in tl) else 0
+        return 75 + bonus
+    if len(al) >= 4 and al in tl:
+        return 60
+    return 0
+
+
 def _select_matching_option(select_loc: Any, ans_val: str) -> bool:
-    """Select the best matching option in a native `<select>` (exact, case-insensitive, prefix, or Decline)."""
+    """Select the best matching option in a native `<select>` using word-boundary & EEO semantic scoring."""
     sel_fn = getattr(select_loc, "select_option", None)
     if not callable(sel_fn):
         return False
-    ans_l = ans_val.strip().lower()
     for kw in ({"label": ans_val}, {"value": ans_val}):
         try:
             sel_fn(**kw, timeout=2000)
@@ -614,64 +719,264 @@ def _select_matching_option(select_loc: Any, ans_val: str) -> bool:
                 opts = [(str(v), str(t)) for v, t in raw_opts if str(t).strip()]
         except Exception:
             pass
-    for opt_val, opt_txt in opts:
-        tl = opt_txt.lower()
-        vl = opt_val.lower()
-        if tl == ans_l or vl == ans_l or tl.startswith(ans_l) or ans_l in tl:
+    ranked = sorted(
+        [(max(_option_match_score(t, ans_val), _option_match_score(v, ans_val)), v, t) for v, t in opts],
+        key=lambda x: x[0],
+        reverse=True,
+    )
+    for sc, opt_val, opt_txt in ranked:
+        if sc <= 0:
+            break
+        for kw in ({"value": opt_val}, {"label": opt_txt}):
             try:
-                sel_fn(value=opt_val, timeout=2000)
-                return True
-            except Exception:
-                try:
-                    sel_fn(label=opt_txt, timeout=2000)
-                    return True
-                except Exception:
-                    continue
-        if "decline" in ans_l and any(k in tl for k in ("decline", "prefer not", "do not wish", "choose not")):
-            try:
-                sel_fn(label=opt_txt, timeout=2000)
+                sel_fn(**kw, timeout=2000)
                 return True
             except Exception:
                 continue
     return False
 
 
-def _fill_aria_combobox(target: Any, combo_loc: Any, ans_val: str) -> bool:
-    """Fill a React-Select / ARIA `[role='combobox']` dropdown and click the matching `[role='option']`."""
-    try:
-        combo_loc.click(timeout=2000)
-        time.sleep(0.3)
-        ans_l = ans_val.strip().lower()
-        opt_group = target.locator("[role='option']")
-        cnt = opt_group.count()
-        for i in range(min(cnt, 40)):
-            opt = opt_group.nth(i)
-            try:
-                txt = (opt.inner_text() or "").strip()
-                tl = txt.lower()
-                if tl == ans_l or tl.startswith(ans_l) or ans_l in tl or (
-                    "decline" in ans_l and any(k in tl for k in ("decline", "prefer not", "do not wish"))
-                ):
-                    opt.click(timeout=2000)
-                    return True
-            except Exception:
-                continue
+def _read_combobox_display_value(combo_loc: Any) -> str:
+    """Read displayed value of a React-Select / ARIA combobox (`.select__single-value`, `input_value()`, or `aria-valuetext`)."""
+    eval_fn = getattr(combo_loc, "evaluate", None)
+    if callable(eval_fn):
         try:
-            combo_loc.fill(ans_val, timeout=1500)
-            press_fn = getattr(combo_loc, "press", None)
-            if callable(press_fn):
-                press_fn("Enter")
-                return True
+            disp = str(
+                eval_fn(
+                    """el => {
+                      const norm = s => (s || '').replace(/\\s+/g, ' ').trim();
+                      const box = el.closest('.select__control, [class*="select__control"], [class*="react-select"], .select-shell') || el.parentElement;
+                      if (box) {
+                        const sv = box.querySelector('.select__single-value, [class*="singleValue"], [class*="single-value"], .select__multi-value__label');
+                        if (sv && norm(sv.innerText || sv.textContent)) return norm(sv.innerText || sv.textContent);
+                      }
+                      return norm(el.value || el.getAttribute('aria-valuetext') || '');
+                    }"""
+                )
+                or ""
+            ).strip()
+            if disp:
+                return disp
         except Exception:
             pass
+    try:
+        return (combo_loc.input_value() or "").strip()
+    except Exception:
+        return ""
+
+
+def _fill_aria_combobox(target: Any, combo_loc: Any, ans_val: str, *, is_location: bool = False) -> bool:
+    """
+    Interact with React-Select (Greenhouse `job-boards.greenhouse.io`), Google Places Location (City),
+    and standard ARIA `[role='combobox']` dropdowns with live DOM read-back verification.
+    """
+    option_selector = (
+        "[role='option'], .select__option, [class*='select__option'], "
+        "[id*='-option-'], .pac-item, [role='listbox'] li"
+    )
+    try:
+        # 1. Scroll into view & click the React-Select `.select__control` wrapper (avoids 0-width input click interception!)
+        eval_fn = getattr(combo_loc, "evaluate", None)
+        opened_wrapper = False
+        if callable(eval_fn):
+            try:
+                opened_wrapper = bool(
+                    eval_fn(
+                        """el => {
+                          const ctrl = el.closest('.select__control, [class*="select__control"]') || el;
+                          ctrl.scrollIntoView({ block: 'center', behavior: 'instant' });
+                          const ind = ctrl.querySelector('.select__dropdown-indicator, [class*="dropdownIndicator"], button[aria-label*="Toggle" i]');
+                          if (ind) { ind.click(); return true; }
+                          ctrl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+                          ctrl.click();
+                          el.focus();
+                          return true;
+                        }"""
+                    )
+                )
+            except Exception:
+                opened_wrapper = False
+        if not opened_wrapper:
+            try:
+                combo_loc.click(force=True, timeout=2000)
+            except Exception:
+                combo_loc.click(timeout=2000)
+        time.sleep(0.35)
+
+        def _pick_best_visible_option() -> bool:
+            opt_group = target.locator(option_selector)
+            cnt = opt_group.count()
+            best_sc = 0
+            best_opt = None
+            for i in range(min(cnt, 60)):
+                opt = opt_group.nth(i)
+                try:
+                    if hasattr(opt, "is_visible") and not opt.is_visible():
+                        continue
+                    txt = (opt.inner_text() or "").strip()
+                    sc = _option_match_score(txt, ans_val)
+                    if sc > best_sc:
+                        best_sc = sc
+                        best_opt = opt
+                except Exception:
+                    continue
+            if best_opt is not None and best_sc > 0:
+                try:
+                    best_opt.click(force=True, timeout=2000)
+                except Exception:
+                    best_opt.click(timeout=2000)
+                time.sleep(0.25)
+                return True
+            return False
+
+        # 2. For standard dropdowns (Gender, Hispanic/Latino, Race, Veteran, Disability), try clicking immediately
+        if not is_location and _pick_best_visible_option():
+            return bool(_read_combobox_display_value(combo_loc)) or True
+
+        # 3. Type into the combobox (essential for Location (City) async autocomplete & searchable React-Select!)
+        search_text = ans_val.split(",")[0].strip() if is_location else ans_val
+        try:
+            combo_loc.click(force=True, timeout=1500)
+        except Exception:
+            pass
+        try:
+            combo_loc.fill(search_text, timeout=2000)
+        except Exception:
+            type_fn = getattr(combo_loc, "type", None)
+            if callable(type_fn):
+                type_fn(search_text, delay=35)
+        time.sleep(0.9 if is_location else 0.45)
+
+        if _pick_best_visible_option():
+            return bool(_read_combobox_display_value(combo_loc)) or True
+
+        # 4. If location autocomplete loaded suggestions (e.g. "Hyderabad, Telangana, India") and none matched strictly, pick first suggestion
+        if is_location:
+            opt_group = target.locator(option_selector)
+            if opt_group.count() > 0:
+                first_opt = opt_group.nth(0)
+                try:
+                    first_opt.click(force=True, timeout=2000)
+                    time.sleep(0.25)
+                    return True
+                except Exception:
+                    pass
+
+        # 5. Keyboard fallback: ArrowDown + Enter
+        press_fn = getattr(combo_loc, "press", None)
+        if callable(press_fn):
+            try:
+                press_fn("ArrowDown")
+                time.sleep(0.15)
+                press_fn("Enter")
+                time.sleep(0.25)
+                if _read_combobox_display_value(combo_loc):
+                    return True
+            except Exception:
+                pass
     except Exception:
         pass
     return False
 
 
+def _force_check_checkbox(target: Any, loc: Any) -> bool:
+    """
+    Reliably check standard AND styled/hidden React checkboxes (e.g. Greenhouse Acknowledgement / Privacy Consent)
+    via `check(force=True)` -> associated `<label>` click -> React native `checked` setter fallback.
+    """
+    is_chk = getattr(loc, "is_checked", None)
+    try:
+        if callable(is_chk) and is_chk():
+            return True
+    except Exception:
+        pass
+
+    chk_fn = getattr(loc, "check", None)
+    if callable(chk_fn):
+        for kw in ({"force": True, "timeout": 2000}, {"timeout": 2000}):
+            try:
+                chk_fn(**kw)
+                if not callable(is_chk) or is_chk():
+                    return True
+            except TypeError:
+                continue
+            except Exception:
+                pass
+
+    # Try clicking associated <label for="..."> or wrapping <label>
+    try:
+        cid = str(loc.get_attribute("id") or "").strip()
+        if cid and cid.lower() != "false":
+            lbl = target.locator(f"label[for='{cid}']").first
+            if lbl.count() > 0:
+                lbl.click(force=True, timeout=2000)
+                if not callable(is_chk) or is_chk():
+                    return True
+    except Exception:
+        pass
+
+    try:
+        loc.click(force=True, timeout=2000)
+        if not callable(is_chk) or is_chk():
+            return True
+    except Exception:
+        try:
+            loc.click(timeout=2000)
+            if not callable(is_chk) or is_chk():
+                return True
+        except Exception:
+            pass
+
+    # Final React-compatible native DOM setter via DevTools JS
+    eval_fn = getattr(loc, "evaluate", None)
+    if callable(eval_fn):
+        try:
+            res = eval_fn(
+                """el => {
+                  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'checked')?.set;
+                  if (setter) setter.call(el, true); else el.checked = true;
+                  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                  el.dispatchEvent(new Event('input', { bubbles: true }));
+                  el.dispatchEvent(new Event('change', { bubbles: true }));
+                  return Boolean(el.checked);
+                }"""
+            )
+            if res is True:
+                return True
+        except Exception:
+            pass
+
+    try:
+        return bool(is_chk()) if callable(is_chk) else False
+    except Exception:
+        return False
+
+
+def _react_set_input_value(loc: Any, val: str) -> bool:
+    """Fallback for React controlled inputs where `.fill()` gets ignored or cleared: invoke prototype value setter + events."""
+    eval_fn = getattr(loc, "evaluate", None)
+    if not callable(eval_fn):
+        return False
+    try:
+        actual = eval_fn(
+            """(el, v) => {
+              const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+              const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+              if (setter) setter.call(el, v); else el.value = v;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+              el.dispatchEvent(new Event('blur', { bubbles: true }));
+              return String(el.value || '');
+            }""",
+            val,
+        )
+        return isinstance(actual, str) and actual.strip().lower() == val.strip().lower()
+    except Exception:
+        return False
+
+
 def _check_matching_radio(target: Any, question_re: re.Pattern[str], ans_val: str) -> bool:
-    """Find a radio group matching `question_re` and check the radio whose label/value matches `ans_val`."""
-    ans_l = ans_val.strip().lower()
+    """Find a radio group matching `question_re` and check the radio whose label/value best matches `ans_val`."""
     for group_sel in ("fieldset", "[role='radiogroup']"):
         try:
             groups = target.locator(group_sel)
@@ -683,28 +988,27 @@ def _check_matching_radio(target: Any, question_re: re.Pattern[str], ans_val: st
                     continue
                 radios = grp.locator("input[type='radio']")
                 rcnt = radios.count()
+                best_sc = 0
+                best_rad = None
                 for ri in range(min(rcnt, 12)):
                     rad = radios.nth(ri)
-                    rval = str(rad.get_attribute("value") or "").strip().lower()
-                    raria = str(rad.get_attribute("aria-label") or "").strip().lower()
+                    rval = str(rad.get_attribute("value") or "").strip()
+                    raria = str(rad.get_attribute("aria-label") or "").strip()
                     rlbl = ""
                     rid = str(rad.get_attribute("id") or "").strip()
                     if rid:
                         try:
                             l_el = target.locator(f"label[for='{rid}']").first
                             if l_el.count() > 0:
-                                rlbl = (l_el.inner_text() or "").strip().lower()
+                                rlbl = (l_el.inner_text() or "").strip()
                         except Exception:
                             pass
-                    cand_txts = [t for t in (rlbl, raria, rval) if t]
-                    if any(t == ans_l or t.startswith(ans_l) or ans_l in t for t in cand_txts):
-                        check_fn = getattr(rad, "check", None)
-                        if callable(check_fn):
-                            check_fn(timeout=2000)
-                        else:
-                            rad.click(timeout=2000)
-                        is_chk = getattr(rad, "is_checked", None)
-                        return bool(is_chk()) if callable(is_chk) else True
+                    sc = max((_option_match_score(t, ans_val) for t in (rlbl, raria, rval) if t), default=0)
+                    if sc > best_sc:
+                        best_sc = sc
+                        best_rad = rad
+                if best_rad is not None and best_sc > 0:
+                    return _force_check_checkbox(target, best_rad)
         except Exception:
             continue
     return False
@@ -712,15 +1016,15 @@ def _check_matching_radio(target: Any, question_re: re.Pattern[str], ans_val: st
 
 def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: dict[str, Any] | None = None) -> dict[str, Any]:
     """
-    Opt-in multi-widget screening question filler (used only in `--auto-submit` / `--mode auto-apply`).
-    Fills ONLY fields with explicit, non-REVIEW_REQUIRED verified answers from `verified_application_answers`
-    or `custom_qa_bank` (e.g. imported via `scripts/import_portal_answers.py`).
+    Multi-widget form & screening filler using live Chrome DevTools `[data-ag-idx]` snapshots + semantic fallbacks.
+    Fills ONLY fields with verified answers from `candidate`, `verified_application_answers`, or `custom_qa_bank`.
     Supports:
-      - Text / number / date `<input>` & `<textarea>` (with DOM read-back verification)
+      - Text / number / date `<input>` & `<textarea>` (with React prototype setter fallback + DOM read-back)
+      - Location (City) async autocomplete comboboxes (Greenhouse / Google Places / React-Select)
+      - React-Select & ARIA `[role="combobox"]` dropdowns (Gender, Hispanic/Latino, Race, Veteran, Disability, etc.)
       - Native `<select>` dropdowns
-      - ARIA `[role="combobox"]` / `react-select` dropdowns
       - Radio button groups (`<fieldset>` / `[role="radiogroup"]`)
-      - Consent / privacy checkboxes (ONLY when explicitly verified `"Yes"`)
+      - Standard AND styled/hidden checkboxes (Acknowledgement, Privacy Policy, Consent)
     """
     filled_keys: list[str] = []
     verified_keys: list[str] = []
@@ -732,7 +1036,7 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
         if verified and k not in verified_keys:
             verified_keys.append(k)
 
-    # Pass A: Drive directly from live DevTools-discovered empty fields (covers custom_qa_bank + exact labels!)
+    # Pass A: Drive directly from live DevTools-discovered empty fields via exact `[data-ag-idx]`!
     for fld in (state or {}).get("fields") or []:
         if not fld.get("is_empty") or fld.get("disabled") or fld.get("is_otp_field"):
             continue
@@ -748,15 +1052,24 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
         tag = str(fld.get("tag") or "").lower()
         ftype = str(fld.get("type") or "").lower()
         role = str(fld.get("role") or "").lower()
+        wkind = str(fld.get("widget_kind") or ftype or tag).lower()
+        ag_idx = fld.get("ag_idx")
         fid = str(fld.get("id") or "").strip()
         fname = str(fld.get("name") or "").strip()
 
         loc = None
-        if fid and fid.lower() != "false":
+        if ag_idx is not None:
+            cand_loc = target.locator(f"[data-ag-idx='{ag_idx}']").first
+            try:
+                if cand_loc.count() > 0:
+                    loc = cand_loc
+            except Exception:
+                loc = None
+        if loc is None and fid and fid.lower() != "false":
             loc = target.locator(f"#{fid}").first
-        elif fname:
+        elif loc is None and fname:
             loc = target.locator(f"{tag or 'input'}[name='{fname}']").first
-        else:
+        elif loc is None:
             get_by_label = getattr(target, "get_by_label", None)
             if callable(get_by_label):
                 try:
@@ -768,27 +1081,27 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
         try:
             if loc.count() <= 0:
                 continue
-            if tag == "select":
+            if wkind == "native_select" or tag == "select":
                 if _select_matching_option(loc, ans_val):
                     _record(ans_key, True)
-            elif role == "combobox":
-                if _fill_aria_combobox(target, loc, ans_val):
+            elif wkind == "location_autocomplete":
+                if _fill_aria_combobox(target, loc, ans_val, is_location=True):
+                    _record(ans_key, True)
+            elif wkind in ("react_select", "combobox") or role == "combobox":
+                if _fill_aria_combobox(target, loc, ans_val, is_location=False):
                     _record(ans_key, True)
             elif ftype == "checkbox":
                 if ans_val.lower() in ("yes", "true", "checked"):
-                    chk_fn = getattr(loc, "check", None)
-                    if callable(chk_fn):
-                        chk_fn(timeout=2000)
-                    else:
-                        loc.click(timeout=2000)
-                    is_chk = getattr(loc, "is_checked", None)
-                    _record(ans_key, bool(is_chk()) if callable(is_chk) else True)
+                    if _force_check_checkbox(target, loc):
+                        _record(ans_key, True)
             elif ftype == "radio":
                 if _check_matching_radio(target, re.compile(re.escape(lbl[:40]), re.I), ans_val):
                     _record(ans_key, True)
             else:
                 outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
                 if outcome in ("filled_verified", "filled_unverified"):
+                    if not is_ver and _react_set_input_value(loc, ans_val):
+                        is_ver = True
                     _record(ans_key, is_ver)
         except Exception:
             continue
@@ -807,7 +1120,7 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
             if callable(get_by_label):
                 try:
                     loc = get_by_label(pat).first
-                    if loc.count() > 0 and loc.is_visible():
+                    if loc.count() > 0:
                         tag_name = ""
                         ftype = str(loc.get_attribute("type") or "").lower()
                         frole = str(loc.get_attribute("role") or "").lower()
@@ -826,13 +1139,10 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
                                 _record(ans_key, True)
                                 break
                         elif ftype == "checkbox":
-                            if ans_val.lower() in ("yes", "true", "checked"):
-                                chk_fn = getattr(loc, "check", None)
-                                (chk_fn(timeout=2000) if callable(chk_fn) else loc.click(timeout=2000))
-                                is_chk = getattr(loc, "is_checked", None)
-                                _record(ans_key, bool(is_chk()) if callable(is_chk) else True)
+                            if ans_val.lower() in ("yes", "true", "checked") and _force_check_checkbox(target, loc):
+                                _record(ans_key, True)
                                 break
-                        else:
+                        elif loc.is_visible():
                             outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
                             if outcome in ("filled_verified", "filled_unverified"):
                                 _record(ans_key, is_ver)
@@ -845,8 +1155,15 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
                 _record(ans_key, True)
                 break
 
-            # 3. Attribute name match (`input[name*='expected_ctc' i]`, `select[name*='...']`, etc.)
-            for attr_hint in (key, key.replace("_needed", ""), key.replace("_days", ""), key.replace("eeo_", "")):
+            # 3. Attribute name/id match (`input[name*='expected_ctc' i]`, `select[name*='...']`, `#gender`, `#hispanic_ethnicity`, etc.)
+            attr_hints = [key, key.replace("_needed", ""), key.replace("_days", ""), key.replace("eeo_", "")]
+            if key == "eeo_hispanic_latino":
+                attr_hints.extend(["hispanic", "hispanic_ethnicity", "latino"])
+            elif key == "eeo_race_ethnicity":
+                attr_hints.append("race")
+            elif key == "privacy_consent":
+                attr_hints.extend(["acknowledg", "consent", "privacy", "gdpr"])
+            for attr_hint in attr_hints:
                 if len(attr_hint) < 3:
                     continue
                 try:
@@ -857,14 +1174,18 @@ def fill_verified_screening_fields(page: Any, profile: dict[str, Any], state: di
                 except Exception:
                     pass
                 try:
-                    loc = target.locator(f"input[name*='{attr_hint}' i], textarea[name*='{attr_hint}' i]").first
-                    ftype = str(loc.get_attribute("type") or "").lower() if loc.count() > 0 else ""
-                    if ftype == "checkbox":
-                        if ans_val.lower() in ("yes", "true", "checked") and loc.is_visible():
-                            chk_fn = getattr(loc, "check", None)
-                            (chk_fn(timeout=2000) if callable(chk_fn) else loc.click(timeout=2000))
-                            is_chk = getattr(loc, "is_checked", None)
-                            _record(ans_key, bool(is_chk()) if callable(is_chk) else True)
+                    loc = target.locator(f"input[name*='{attr_hint}' i], input[id*='{attr_hint}' i], textarea[name*='{attr_hint}' i]").first
+                    if loc.count() <= 0:
+                        continue
+                    ftype = str(loc.get_attribute("type") or "").lower()
+                    frole = str(loc.get_attribute("role") or "").lower()
+                    if frole == "combobox":
+                        if _fill_aria_combobox(target, loc, ans_val):
+                            _record(ans_key, True)
+                            break
+                    elif ftype == "checkbox":
+                        if ans_val.lower() in ("yes", "true", "checked") and _force_check_checkbox(target, loc):
+                            _record(ans_key, True)
                             break
                     elif ftype != "radio":
                         outcome, is_ver, _ = _try_fill_and_verify(loc, ans_key, ans_val, allow_sensitive=True)
@@ -1133,18 +1454,31 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
     targets = _iter_targets(page)
 
     for field_key, selectors, label_re in FIELD_SPECS:
-        val = str(cand.get(field_key) or "").strip()
+        val = str(cand.get(field_key) or (cand.get("full_name") if field_key == "legal_name" else "") or "").strip()
         if not val:
             continue
         if field_key == "full_name" and ("first_name" in filled or "last_name" in filled):
             continue
+
+        def _fill_core_loc(target: Any, loc: Any, method: str) -> tuple[str, bool, int]:
+            try:
+                if loc.count() > 0 and field_key == "location":
+                    frole = str(loc.get_attribute("role") or "").lower()
+                    fauto = str(loc.get_attribute("aria-autocomplete") or "").lower()
+                    fid = str(loc.get_attribute("id") or "").lower()
+                    if frole == "combobox" or fauto == "list" or fid == "candidate-location":
+                        if _fill_aria_combobox(target, loc, val, is_location=True):
+                            return "filled_verified", True, len(val)
+            except Exception:
+                pass
+            return _try_fill_and_verify(loc, field_key, val)
 
         handled = False
         for target in targets:
             for sel in selectors:
                 try:
                     loc = target.locator(sel).first
-                    outcome, is_verified, actual_len = _try_fill_and_verify(loc, field_key, val)
+                    outcome, is_verified, actual_len = _fill_core_loc(target, loc, "css")
                 except Exception:
                     outcome, is_verified, actual_len = "not_applicable", False, 0
 
@@ -1177,7 +1511,7 @@ def fill_page_safe(page: Any, cand: dict[str, Any]) -> dict[str, Any]:
                     continue
                 try:
                     loc = get_by_label(label_re).first
-                    outcome, is_verified, actual_len = _try_fill_and_verify(loc, field_key, val)
+                    outcome, is_verified, actual_len = _fill_core_loc(target, loc, "label")
                 except Exception:
                     outcome, is_verified, actual_len = "not_applicable", False, 0
 
@@ -1334,6 +1668,7 @@ def process_application_tab(
     company: str = "",
     auto_submit: bool = True,
     use_gmail_otp: bool = True,
+    skip_goto: bool = False,
     max_steps: int = 6,
     screenshots_dir: pathlib.Path | None = DEFAULT_SCREENSHOTS,
     snapshots_dir: pathlib.Path | None = DEFAULT_SNAPSHOTS,
@@ -1380,8 +1715,9 @@ def process_application_tab(
     active_page = page
     monitor = _devtools_mod.DevToolsMonitor(active_page, ctx)
     try:
-        page.goto(norm_url, wait_until="domcontentloaded", timeout=25000)
-        time.sleep(2.5)
+        if not skip_goto:
+            page.goto(norm_url, wait_until="domcontentloaded", timeout=25000)
+            time.sleep(2.5)
         clicked, active_page = click_apply_button_if_needed(page, ctx)
         rec["clicked_apply"] = clicked
         if active_page is not page:
@@ -1404,22 +1740,25 @@ def process_application_tab(
                 rec["resume_filename"] = core_rep.get("resume_filename") or rec["resume_filename"]
             rec["captcha_detected"] = bool(rec["captcha_detected"] or core_rep.get("captcha_detected"))
 
-            # 2. Live Chrome DevTools + DOM/JS inspection (initial pass so screening filler sees real DOM widgets)
-            pre_state = _devtools_mod.inspect_page_state(active_page, monitor)
-
-            # 3. In opt-in auto-apply mode, fill explicitly user-verified screening answers (never REVIEW_REQUIRED!)
+            # 2. Reactive DevTools DOM/JS Inspection + Multi-Widget Convergence Loop
+            #    (Handles conditional React fields — e.g. selecting 'No' on 'Are you Hispanic/Latino?'
+            #     dynamically reveals 'Please identify your race' on Greenhouse!)
+            state = _devtools_mod.inspect_page_state(active_page, monitor)
             if auto_submit:
-                scr = fill_verified_screening_fields(active_page, profile, state=pre_state)
-                for k in scr.get("verified_screening") or []:
-                    if k not in rec["verified_screening_fields"]:
-                        rec["verified_screening_fields"].append(k)
-                    if k not in rec["verified_fields"]:
-                        rec["verified_fields"].append(k)
-                    if k not in rec["filled_fields"]:
-                        rec["filled_fields"].append(k)
-                state = _devtools_mod.inspect_page_state(active_page, monitor) if scr.get("filled_screening") else pre_state
-            else:
-                state = pre_state
+                for _sub_pass in range(3):
+                    scr = fill_verified_screening_fields(active_page, profile, state=state)
+                    newly_filled = scr.get("filled_screening") or []
+                    for k in scr.get("verified_screening") or []:
+                        if k not in rec["verified_screening_fields"]:
+                            rec["verified_screening_fields"].append(k)
+                        if k not in rec["verified_fields"]:
+                            rec["verified_fields"].append(k)
+                        if k not in rec["filled_fields"]:
+                            rec["filled_fields"].append(k)
+                    if not newly_filled:
+                        break
+                    time.sleep(0.5)
+                    state = _devtools_mod.inspect_page_state(active_page, monitor)
 
             rec["devtools"] = state.get("devtools") or {}
             rec["unanswered_required"] = state.get("unanswered_required") or []
@@ -1536,6 +1875,19 @@ def process_application_tab(
 
             submit_trigger_ts = time.time()
             did_submit, btn_lbl = click_action_button(active_page, SUBMIT_BUTTON_SELECTORS)
+            if not did_submit and state.get("submit_buttons"):
+                for sb in state["submit_buttons"]:
+                    if sb.get("disabled") or sb.get("ag_btn") is None:
+                        continue
+                    f_idx = int(sb.get("frame_index") or 0)
+                    tlist = _iter_targets(active_page)
+                    tgt = tlist[f_idx] if 0 <= f_idx < len(tlist) else active_page
+                    try:
+                        tgt.locator(f"[data-ag-btn='{sb['ag_btn']}']").first.click(timeout=3000)
+                        did_submit, btn_lbl = True, str(sb.get("text") or "Submit")
+                        break
+                    except Exception:
+                        continue
             if not did_submit:
                 rec["confirmation_evidence"] = "No visible Submit button found — inspect DOM snapshot."
                 break

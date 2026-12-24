@@ -160,7 +160,8 @@ CANONICAL_QA_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(work\s+mode|hybrid|remote\s+work\s+preference|in[- ]office\s+preference)", re.I), "work_mode_preference"),
     (re.compile(r"(how\s+did\s+you\s+hear|where\s+did\s+you\s+hear|referral\s+source|application\s+source)", re.I), "heard_about_us"),
     (re.compile(r"(\bgender\b|gender\s+identity|\bsex\b)", re.I), "eeo_gender"),
-    (re.compile(r"(\brace\b|\bethnicity\b|hispanic\s+or\s+latino|racial)", re.I), "eeo_race_ethnicity"),
+    (re.compile(r"(hispanic|latino|latina|latinx)", re.I), "eeo_hispanic_latino"),
+    (re.compile(r"(\brace\b|\bethnicity\b|\bracial\b|identify\s+your\s+race)", re.I), "eeo_race_ethnicity"),
     (re.compile(r"(veteran\s+status|protected\s+veteran|military\s+service)", re.I), "eeo_veteran_status"),
     (re.compile(r"(disability\s+status|voluntary\s+self[- ]?identification\s+of\s+disability|have\s+a\s+disability)", re.I), "eeo_disability_status"),
     (re.compile(r"(previously\s+(?:worked|employed)|former\s+employee|ever\s+been\s+employed\s+by)", re.I), "previously_employed_at_company"),
@@ -169,7 +170,7 @@ CANONICAL_QA_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(at\s+least\s+18|over\s+(?:the\s+age\s+of\s+)?18|18\s+years\s+of\s+age|legal\s+working\s+age)", re.I), "over_18_legally_eligible"),
     (re.compile(r"(background\s+check|pre[- ]?employment\s+screening)", re.I), "background_check_consent"),
     (re.compile(r"(criminal\s+(?:history|conviction|record)|convicted\s+of\s+a\s+(?:felony|crime))", re.I), "criminal_history_disclosure"),
-    (re.compile(r"(privacy\s+(?:policy|notice|consent)|data\s+processing\s+consent|acknowledge\s+and\s+agree)", re.I), "privacy_consent"),
+    (re.compile(r"(acknowledg|privacy\s+(?:policy|notice|consent)|candidate\s+privacy|data\s+processing|\bgdpr\b|i\s+certify|i\s+confirm|i\s+agree|consent\s+to)", re.I), "privacy_consent"),
     (re.compile(r"(total\s+years?\s+of\s+experience|years?\s+of\s+(?:relevant\s+|professional\s+|software\s+)?experience)", re.I), "years_of_experience"),
 ]
 
@@ -177,6 +178,7 @@ YES_NO_KEYS = {
     "work_authorization",
     "visa_sponsorship_needed",
     "willing_to_relocate",
+    "eeo_hispanic_latino",
     "previously_employed_at_company",
     "non_compete_agreement",
     "government_official_disclosure",

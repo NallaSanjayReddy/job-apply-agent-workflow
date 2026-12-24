@@ -1,6 +1,7 @@
 {
   "candidate": {
     "full_name": "Alex Rivera",
+    "legal_name": "Alex Rivera",
     "first_name": "Alex",
     "last_name": "Rivera",
     "email": "alex.rivera@example.com",
@@ -60,6 +61,7 @@
     "work_mode_preference": "Hybrid",
     "heard_about_us": "Company Career Page",
     "eeo_gender": "REVIEW_REQUIRED",
+    "eeo_hispanic_latino": "REVIEW_REQUIRED",
     "eeo_race_ethnicity": "REVIEW_REQUIRED",
     "eeo_veteran_status": "REVIEW_REQUIRED",
     "eeo_disability_status": "REVIEW_REQUIRED",

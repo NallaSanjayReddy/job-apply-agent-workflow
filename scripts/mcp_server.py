@@ -2,7 +2,7 @@
 """
 Self-contained zero-dependency JSON-RPC stdio MCP server for job-apply-agent-workflow (Google Jobs + Direct Portals).
 
-Exposes 10 native MCP tools over stdio:
+Exposes 16 native MCP tools over stdio:
   - search_google_jobs              : Actively search Google Jobs via Chrome Playwright or SerpApi
   - scrape_company_registry         : Scrape direct career portals across the 602-company registry
   - discover_direct_jobs            : Discover live openings across Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Amazon
@@ -13,6 +13,9 @@ Exposes 10 native MCP tools over stdio:
   - fetch_gmail_verification_code   : Read-only lookup of fresh ATS email verification/security codes from Gmail
   - inspect_job_page_devtools       : Inspect live DOM/Shadow-DOM/iframes/JS/CDP state on any job portal URL
   - import_portal_application_answers: Authenticated Amazon/Microsoft previous-application answer import into git-ignored profile
+  - live_chrome_open / live_chrome_state / live_chrome_screenshot / live_chrome_act / live_chrome_eval_js / live_chrome_auto_apply:
+    Real-time interactive Chrome DevTools (CDP) session tools so the agent can visually see screenshots,
+    inspect React/HTML/console state, click dropdowns/checkboxes, run JS / edit HTML directly, and submit.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ ctask = _load("ctask_mod", "run_custom_task.py")
 gotp = _load("gotp_mod", "gmail_otp_reader.py")
 dtinsp = _load("dtinsp_mod", "devtools_inspector.py")
 pimp = _load("pimp_mod", "import_portal_answers.py")
+livecdp = _load("livecdp_mod", "live_devtools_agent.py")
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from scrapers import scrape_all_companies as reg_scraper
@@ -177,6 +181,93 @@ TOOLS = [
             },
         },
     },
+    {
+        "name": "live_chrome_open",
+        "description": "Launch or attach to persistent isolated Chrome on CDP port 9222 and open a job application URL so the agent can interactively see & control it across turns.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string"},
+                "port": {"type": "integer", "default": 9222},
+                "new_tab": {"type": "boolean", "default": True},
+            },
+            "required": ["url"],
+        },
+    },
+    {
+        "name": "live_chrome_state",
+        "description": "Inspect the currently open Chrome tab via CDP: returns all fields stamped with [data-ag-idx], widget_kind (react_select, location_autocomplete, checkbox, radio, native_select), current displayed values, buttons [data-ag-btn], unanswered_required, visible_errors, console/network errors, and <form> HTML excerpt.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "include_html": {"type": "boolean", "default": True},
+                "port": {"type": "integer", "default": 9222},
+            },
+        },
+    },
+    {
+        "name": "live_chrome_screenshot",
+        "description": "Capture a fresh PNG screenshot of the open Chrome tab so the agent can visually inspect dropdowns, checkboxes, validation errors, and confirmation screens.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "full_page": {"type": "boolean", "default": True},
+                "port": {"type": "integer", "default": 9222},
+            },
+        },
+    },
+    {
+        "name": "live_chrome_act",
+        "description": "Interactively act on any component in the open Chrome tab (`fill`, `select`, `combobox`, `location`, `check`, `click`, `upload`, `submit`) by `ag_idx`, `ag_btn`, or CSS `selector`, returning immediate DOM read-back verification.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["fill", "select", "combobox", "location", "check", "click", "upload", "submit"]},
+                "ag_idx": {"type": "integer"},
+                "ag_btn": {"type": "integer"},
+                "selector": {"type": "string", "default": ""},
+                "value": {"type": "string", "default": ""},
+                "frame_index": {"type": "integer", "default": 0},
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "port": {"type": "integer", "default": 9222},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "live_chrome_eval_js",
+        "description": "Execute live JavaScript directly in the open Chrome tab's DevTools Console to inspect React Fiber/Props, read JS state, or directly edit HTML/DOM components.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "js": {"type": "string"},
+                "frame_index": {"type": "integer", "default": 0},
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "port": {"type": "integer", "default": 9222},
+            },
+            "required": ["js"],
+        },
+    },
+    {
+        "name": "live_chrome_auto_apply",
+        "description": "Run the full reactive multi-pass DevTools fill (Location autocomplete, Legal Name, checkboxes, React-Select dropdowns) + Gmail OTP + verified Submit on the open Chrome tab.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "company": {"type": "string", "default": ""},
+                "auto_submit": {"type": "boolean", "default": True},
+                "tab_index": {"type": "integer", "default": -1},
+                "url_contains": {"type": "string", "default": ""},
+                "port": {"type": "integer", "default": 9222},
+            },
+        },
+    },
 ]
 
 
@@ -263,6 +354,60 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             also_scan_gmail=bool(arguments.get("also_scan_gmail", False)),
             dry_run=bool(arguments.get("dry_run", False)),
             interactive=False,
+        )
+
+    if name == "live_chrome_open":
+        return livecdp.open_url(
+            str(arguments.get("url", "")).strip(),
+            port=int(arguments.get("port", 9222)),
+            new_tab=bool(arguments.get("new_tab", True)),
+        )
+
+    if name == "live_chrome_state":
+        return livecdp.get_live_state(
+            port=int(arguments.get("port", 9222)),
+            tab_index=int(arguments.get("tab_index", -1)),
+            url_contains=str(arguments.get("url_contains", "")),
+            include_html=bool(arguments.get("include_html", True)),
+        )
+
+    if name == "live_chrome_screenshot":
+        return livecdp.take_live_screenshot(
+            port=int(arguments.get("port", 9222)),
+            tab_index=int(arguments.get("tab_index", -1)),
+            url_contains=str(arguments.get("url_contains", "")),
+            full_page=bool(arguments.get("full_page", True)),
+        )
+
+    if name == "live_chrome_act":
+        return livecdp.perform_live_action(
+            str(arguments.get("action", "")),
+            ag_idx=arguments.get("ag_idx"),
+            ag_btn=arguments.get("ag_btn"),
+            selector=str(arguments.get("selector", "")),
+            value=str(arguments.get("value", "")),
+            frame_index=int(arguments.get("frame_index", 0)),
+            port=int(arguments.get("port", 9222)),
+            tab_index=int(arguments.get("tab_index", -1)),
+            url_contains=str(arguments.get("url_contains", "")),
+        )
+
+    if name == "live_chrome_eval_js":
+        return livecdp.eval_live_js(
+            str(arguments.get("js", "")),
+            frame_index=int(arguments.get("frame_index", 0)),
+            port=int(arguments.get("port", 9222)),
+            tab_index=int(arguments.get("tab_index", -1)),
+            url_contains=str(arguments.get("url_contains", "")),
+        )
+
+    if name == "live_chrome_auto_apply":
+        return livecdp.auto_apply_live_tab(
+            company=str(arguments.get("company", "")),
+            auto_submit=bool(arguments.get("auto_submit", True)),
+            port=int(arguments.get("port", 9222)),
+            tab_index=int(arguments.get("tab_index", -1)),
+            url_contains=str(arguments.get("url_contains", "")),
         )
 
     raise ValueError(f"Unknown tool: {name}")

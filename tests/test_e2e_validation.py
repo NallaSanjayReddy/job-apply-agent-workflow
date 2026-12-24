@@ -334,6 +334,97 @@ MOCK_PAGES: dict[str, str] = {
   <h1>Thank you for applying!</h1>
   <p>Your application has been submitted. Confirmation #MW-303-OK.</p>
 </body></html>""",
+    "/greenhouse-react-select/job/404": """<!doctype html>
+<html><head><title>Senior Java SDE - Greenhouse React-Select Full Flow</title></head>
+<body>
+  <h1>Apply for Senior Java SDE</h1>
+  <form id="gh_rs_form" action="/greenhouse-react-select/confirmation" method="POST">
+    <div class="field"><label for="fn">First Name *</label><input id="fn" type="text" autocomplete="given-name" required /></div>
+    <div class="field"><label for="ln">Last Name *</label><input id="ln" type="text" autocomplete="family-name" required /></div>
+    <div class="field"><label for="em">Email *</label><input id="em" type="email" autocomplete="email" required /></div>
+    <div class="field"><label for="ph">Phone *</label><input id="ph" type="tel" required /></div>
+    <div class="field"><label for="resume">Resume/CV *</label><input id="resume" type="file" required /></div>
+
+    <div class="select-shell">
+      <label for="candidate-location">Location (City) *</label>
+      <div class="select__control" onclick="openMenu('loc_menu')">
+        <span class="select__single-value" id="val_loc"></span>
+        <input id="candidate-location" role="combobox" aria-autocomplete="list" aria-required="true" oninput="openMenu('loc_menu')" />
+      </div>
+      <div id="loc_menu" role="listbox" style="display:none">
+        <div role="option" class="select__option" onclick="pick('val_loc','candidate-location','loc_menu','Hyderabad, Telangana, India')">Hyderabad, Telangana, India</div>
+        <div role="option" class="select__option" onclick="pick('val_loc','candidate-location','loc_menu','Bengaluru, Karnataka, India')">Bengaluru, Karnataka, India</div>
+      </div>
+    </div>
+
+    <div class="field"><label for="legal_name_inp">Legal Name *</label><input id="legal_name_inp" type="text" required /></div>
+
+    <div class="select-shell">
+      <label for="gender">Gender *</label>
+      <div class="select__control" onclick="openMenu('gender_menu')">
+        <span class="select__single-value" id="val_gender"></span>
+        <input id="gender" role="combobox" aria-autocomplete="list" aria-required="true" />
+      </div>
+      <div id="gender_menu" role="listbox" style="display:none">
+        <div role="option" class="select__option" onclick="pick('val_gender','gender','gender_menu','Female')">Female</div>
+        <div role="option" class="select__option" onclick="pick('val_gender','gender','gender_menu','Male')">Male</div>
+        <div role="option" class="select__option" onclick="pick('val_gender','gender','gender_menu','Decline To Self Identify')">Decline To Self Identify</div>
+      </div>
+    </div>
+
+    <div class="select-shell">
+      <label for="hispanic_ethnicity">Are you Hispanic/Latino? *</label>
+      <div class="select__control" onclick="openMenu('hisp_menu')">
+        <span class="select__single-value" id="val_hisp"></span>
+        <input id="hispanic_ethnicity" role="combobox" aria-autocomplete="list" aria-required="true" />
+      </div>
+      <div id="hisp_menu" role="listbox" style="display:none">
+        <div role="option" class="select__option" onclick="pick('val_hisp','hispanic_ethnicity','hisp_menu','Yes')">Yes</div>
+        <div role="option" class="select__option" onclick="pick('val_hisp','hispanic_ethnicity','hisp_menu','No'); document.getElementById('race_wrap').style.display='block';">No</div>
+        <div role="option" class="select__option" onclick="pick('val_hisp','hispanic_ethnicity','hisp_menu','Decline To Self Identify')">Decline To Self Identify</div>
+      </div>
+    </div>
+
+    <div class="select-shell" id="race_wrap" style="display:none">
+      <label for="race">Please identify your race *</label>
+      <div class="select__control" onclick="openMenu('race_menu')">
+        <span class="select__single-value" id="val_race"></span>
+        <input id="race" role="combobox" aria-autocomplete="list" aria-required="true" />
+      </div>
+      <div id="race_menu" role="listbox" style="display:none">
+        <div role="option" class="select__option" onclick="pick('val_race','race','race_menu','American Indian or Alaskan Native')">American Indian or Alaskan Native</div>
+        <div role="option" class="select__option" onclick="pick('val_race','race','race_menu','Asian (Not Hispanic or Latino)')">Asian (Not Hispanic or Latino)</div>
+        <div role="option" class="select__option" onclick="pick('val_race','race','race_menu','White')">White</div>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Acknowledgement *</legend>
+      <input id="ack_chk" type="checkbox" required />
+      <label for="ack_chk">Acknowledge</label>
+    </fieldset>
+
+    <button id="submit_app" type="submit">Submit Application</button>
+  </form>
+  <script>
+    function openMenu(id) {
+      document.querySelectorAll('[role="listbox"]').forEach(m => m.style.display = 'none');
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'block';
+    }
+    function pick(valId, inpId, menuId, text) {
+      document.getElementById(valId).textContent = text;
+      document.getElementById(inpId).value = '';
+      document.getElementById(menuId).style.display = 'none';
+    }
+  </script>
+</body></html>""",
+    "/greenhouse-react-select/confirmation": """<!doctype html>
+<html><head><title>Application Confirmed</title></head>
+<body>
+  <h1>Thank you for applying!</h1>
+  <p>Your application has been submitted. Confirmation #GH-RS-404-OK.</p>
+</body></html>""",
 }
 
 
@@ -1655,6 +1746,41 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
             self.assertIn("work_authorization", mw_rec["verified_screening_fields"])
             self.assertIn("visa_sponsorship_needed", mw_rec["verified_screening_fields"])
             self.assertIn("privacy_consent", mw_rec["verified_screening_fields"])
+
+            # 6. Live Greenhouse React-Select page (Location autocomplete + Legal Name + Gender Male!=Female
+            #    + Hispanic/Latino=No conditionally revealing Race=Asian + Acknowledgement checkbox + Submit!)
+            rs_page = context.new_page()
+            rs_profile = {
+                **self.profile,
+                "candidate": {**self.cand, "legal_name": "Alex Rivera", "location": "Hyderabad, India"},
+                "verified_application_answers": {
+                    **(self.profile.get("verified_application_answers") or {}),
+                    "eeo_gender": "Male",
+                    "eeo_hispanic_latino": "No",
+                    "eeo_race_ethnicity": "Asian (Indian)",
+                    "privacy_consent": "Yes",
+                },
+            }
+            _, rs_rec = af.process_application_tab(
+                rs_page,
+                context,
+                f"{self.server.base_url}/greenhouse-react-select/job/404",
+                f"{self.server.base_url}/greenhouse-react-select/job/404",
+                rs_profile,
+                idx=4,
+                auto_submit=True,
+                use_gmail_otp=False,
+                screenshots_dir=shots_dir,
+                snapshots_dir=snaps_dir,
+            )
+            self.assertEqual(rs_rec["status"], "SUBMITTED_CONFIRMED")
+            self.assertTrue(rs_rec["submitted"])
+            self.assertIn("legal_name", rs_rec["verified_fields"])
+            self.assertIn("location", rs_rec["verified_fields"])
+            self.assertIn("eeo_gender", rs_rec["verified_screening_fields"])
+            self.assertIn("eeo_hispanic_latino", rs_rec["verified_screening_fields"])
+            self.assertIn("eeo_race_ethnicity", rs_rec["verified_screening_fields"])
+            self.assertIn("privacy_consent", rs_rec["verified_screening_fields"])
 
             browser.close()
 

@@ -42,7 +42,7 @@ SENSITIVE_HINT_RE = re.compile(
     re.I,
 )
 
-# Executed inside the real browser page / iframe to inspect HTML, Shadow DOM, ARIA widgets & JS frameworks
+# Executed inside the real browser page / iframe to inspect HTML, Shadow DOM, React/ARIA widgets & JS frameworks
 DOM_INSPECT_JS = r"""
 () => {
   const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -54,6 +54,21 @@ DOM_INSPECT_JS = r"""
     }
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
+  };
+  const isEffectivelyVisible = (el, type, role) => {
+    if (isVisible(el)) return true;
+    if (type === 'file') return true;
+    if (role === 'combobox' || type === 'checkbox' || type === 'radio') {
+      const wrap = el.closest('.select__control, [class*="select__control"], [class*="select-shell"], [class*="checkbox"], label, fieldset, [role="radiogroup"]') || el.parentElement;
+      if (wrap && isVisible(wrap)) return true;
+      if (el.id) {
+        try {
+          const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+          if (lbl && isVisible(lbl)) return true;
+        } catch (e) {}
+      }
+    }
+    return false;
   };
 
   // Walk regular DOM + open ShadowRoots
@@ -67,28 +82,72 @@ DOM_INSPECT_JS = r"""
   };
   walk(document);
 
-  const labelFor = (el) => {
-    if (el.getAttribute('aria-label')) return norm(el.getAttribute('aria-label'));
+  const labelFor = (el, type) => {
+    const parts = [];
+    const push = (t) => {
+      const c = norm(t);
+      if (c && !parts.some((p) => p.toLowerCase().includes(c.toLowerCase()))) parts.push(c);
+    };
+
+    const fs = el.closest('fieldset, [role="radiogroup"], [role="group"]');
+    if (fs) {
+      const leg = fs.querySelector('legend, .legend, [class*="legend"], h3, h4');
+      if (leg && leg !== el) push(leg.innerText);
+    }
+
+    if (el.getAttribute('aria-label')) push(el.getAttribute('aria-label'));
     const lbBy = el.getAttribute('aria-labelledby');
     if (lbBy) {
       const txt = lbBy.split(/\s+/).map((id) => norm(document.getElementById(id)?.innerText)).filter(Boolean).join(' ');
-      if (txt) return txt;
+      if (txt) push(txt);
     }
-    if (el.id) {
+    if (el.id && el.id !== 'false') {
       try {
         const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-        if (lbl) return norm(lbl.innerText);
+        if (lbl) push(lbl.innerText);
       } catch (e) {}
     }
-    const wrap = el.closest('label, .field, .form-group, .application-question, [data-automation-id]');
+
+    const wrap = el.closest(
+      'label, .select-shell, .select__container, .input-wrapper, .checkbox, .checkbox__wrapper, ' +
+      '.field, .form-group, .application-question, [class*="question"], [class*="field-wrapper"], [data-automation-id]'
+    );
     if (wrap) {
-      const lbl = wrap.tagName === 'LABEL' ? wrap : wrap.querySelector('label, legend, .label, [class*="label"]');
-      if (lbl) return norm(lbl.innerText);
+      if (wrap.tagName === 'LABEL') {
+        push(wrap.innerText);
+      } else {
+        const lbl = wrap.querySelector('label, legend, .label, [class*="label"], [class*="question-text"]');
+        if (lbl && lbl !== el) push(lbl.innerText);
+      }
     }
-    return norm(el.getAttribute('placeholder') || '');
+
+    // Check immediate previous sibling label/heading (common on Greenhouse custom sections)
+    if (!parts.length && el.parentElement) {
+      const prev = el.parentElement.previousElementSibling;
+      if (prev && ['LABEL', 'SPAN', 'P', 'DIV', 'H3', 'H4'].includes(prev.tagName) && norm(prev.innerText).length <= 160) {
+        push(prev.innerText);
+      }
+    }
+
+    if (!parts.length) {
+      const ph = el.getAttribute('placeholder') || '';
+      if (ph) push(ph);
+      else if (type === 'checkbox' && wrap) push(wrap.innerText.slice(0, 180));
+    }
+    return parts.join(' — ').slice(0, 240);
   };
 
+  // Pre-compute radio group checked states by `name`
+  const radioGroupChecked = {};
+  for (const el of allElements) {
+    if (el.tagName === 'INPUT' && (el.getAttribute('type') || '').toLowerCase() === 'radio') {
+      const nm = el.getAttribute('name') || el.id || '';
+      if (nm) radioGroupChecked[nm] = Boolean(radioGroupChecked[nm] || el.checked);
+    }
+  }
+
   const fields = [];
+  let agIdx = 0;
   for (const el of allElements) {
     const tag = el.tagName.toLowerCase();
     const role = (el.getAttribute('role') || '').toLowerCase();
@@ -98,43 +157,83 @@ DOM_INSPECT_JS = r"""
     );
     if (!isControl) continue;
     if (type === 'hidden') continue;
-    const vis = isVisible(el);
-    if (!vis && type !== 'file') continue;
+    const vis = isEffectivelyVisible(el, type, role);
+    if (!vis) continue;
 
-    const lbl = labelFor(el);
-    const req = Boolean(
+    const myIdx = agIdx++;
+    try { el.setAttribute('data-ag-idx', String(myIdx)); } catch (e) {}
+
+    const lbl = labelFor(el, type);
+    const selectCtrl = el.closest('.select__control, [class*="select__control"], [class*="react-select"], .select-shell');
+    const isReactSelect = Boolean(
+      selectCtrl ||
+      (role === 'combobox' && (el.getAttribute('aria-autocomplete') === 'list' || String(el.className || '').includes('select')))
+    );
+    const isLocationAuto = Boolean(
+      (role === 'combobox' || isReactSelect || el.getAttribute('aria-autocomplete') === 'list') &&
+      /(location|city|address)/i.test(lbl + ' ' + (el.id || '') + ' ' + (el.getAttribute('name') || ''))
+    );
+
+    const wrapReq = Boolean(
       el.required ||
       el.getAttribute('aria-required') === 'true' ||
-      /\*/.test(lbl)
+      /\*/.test(lbl) ||
+      (selectCtrl && selectCtrl.getAttribute('aria-required') === 'true')
     );
+
     let val = '';
     if (type === 'file') {
       val = (el.files && el.files[0]) ? el.files[0].name : (el.value || '');
-    } else if (type === 'checkbox' || type === 'radio') {
+    } else if (type === 'checkbox') {
       val = el.checked ? (el.value || 'checked') : '';
+    } else if (type === 'radio') {
+      const nm = el.getAttribute('name') || el.id || '';
+      val = (el.checked || (nm && radioGroupChecked[nm])) ? (el.value || 'checked') : '';
     } else {
       val = norm(el.value || el.getAttribute('aria-valuetext') || '');
+      if (!val && (isReactSelect || role === 'combobox')) {
+        const box = selectCtrl || el.closest('[role="combobox"], .select-shell, .field, .form-group') || el.parentElement;
+        if (box) {
+          const sv = box.querySelector(
+            '.select__single-value, [class*="singleValue"], [class*="single-value"], ' +
+            '.select__multi-value__label, [class*="multiValueLabel"]'
+          );
+          if (sv) val = norm(sv.innerText || sv.textContent || '');
+        }
+      }
     }
 
     let options = [];
     if (tag === 'select') {
-      options = Array.from(el.options || []).slice(0, 30).map((o) => norm(o.textContent || o.value)).filter(Boolean);
+      options = Array.from(el.options || []).slice(0, 40).map((o) => norm(o.textContent || o.value)).filter(Boolean);
     }
 
+    let widgetKind = type || tag;
+    if (tag === 'select') widgetKind = 'native_select';
+    else if (isLocationAuto) widgetKind = 'location_autocomplete';
+    else if (isReactSelect) widgetKind = 'react_select';
+    else if (role === 'combobox') widgetKind = 'combobox';
+
+    const hasReactProps = Object.keys(el).some((k) => k.startsWith('__reactProps') || k.startsWith('__reactFiber'));
+
     fields.push({
+      ag_idx: myIdx,
       tag,
       role,
       type: type || tag,
+      widget_kind: widgetKind,
+      has_react_props: hasReactProps,
       name: el.getAttribute('name') || '',
       id: el.id || '',
       autocomplete: el.getAttribute('autocomplete') || '',
       placeholder: el.getAttribute('placeholder') || '',
       data_automation_id: el.getAttribute('data-automation-id') || '',
       label: lbl,
-      required: req,
+      required: wrapReq,
       visible: vis,
       disabled: Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true'),
       is_empty: !val,
+      current_value: type === 'password' ? (val ? '***' : '') : val.slice(0, 120),
       value_length: val.length,
       aria_invalid: el.getAttribute('aria-invalid') === 'true',
       validation_message: el.validationMessage || '',
@@ -143,6 +242,7 @@ DOM_INSPECT_JS = r"""
   }
 
   const buttons = [];
+  let btnIdx = 0;
   for (const el of allElements) {
     const tag = el.tagName.toLowerCase();
     const role = (el.getAttribute('role') || '').toLowerCase();
@@ -153,7 +253,10 @@ DOM_INSPECT_JS = r"""
     if (!isVisible(el)) continue;
     const text = norm(el.innerText || el.value || el.getAttribute('aria-label') || '');
     if (!text || text.length > 80) continue;
+    const myBtn = btnIdx++;
+    try { el.setAttribute('data-ag-btn', String(myBtn)); } catch (e) {}
     buttons.push({
+      ag_btn: myBtn,
       tag,
       type,
       text,
@@ -175,8 +278,8 @@ DOM_INSPECT_JS = r"""
 
   const frameworks = [];
   if (window.__NEXT_DATA__) frameworks.push('nextjs');
-  if (document.querySelector('[data-reactroot], #__next') || Object.keys(document.body || {}).some((k) => k.startsWith('__react'))) frameworks.push('react');
-  if (document.querySelector('[class*="select__control"], [class*="react-select"]')) frameworks.push('react_select');
+  if (document.querySelector('[data-reactroot], #__next') || Object.keys(document.body || {}).some((k) => k.startsWith('__react')) || fields.some((f) => f.has_react_props)) frameworks.push('react');
+  if (document.querySelector('[class*="select__control"], [class*="react-select"], .select-shell')) frameworks.push('react_select');
   if (document.querySelector('[data-automation-id]')) frameworks.push('workday_ui');
   if (window.angular || document.querySelector('[ng-app], [ng-version]')) frameworks.push('angular');
   if (window.__VUE__ || document.querySelector('[data-v-app]')) frameworks.push('vue');
@@ -190,7 +293,7 @@ DOM_INSPECT_JS = r"""
     ready_state: document.readyState || '',
     frameworks,
     fields,
-    buttons: buttons.slice(0, 40),
+    buttons: buttons.slice(0, 50),
     visible_errors: errors.slice(0, 20),
     has_captcha_widget: Boolean(
       document.querySelector('iframe[src*="recaptcha"], iframe[title*="recaptcha" i], iframe[src*="hcaptcha"], iframe[src*="turnstile"], .cf-turnstile, .g-recaptcha, .h-captcha, altcha-widget')
@@ -368,17 +471,26 @@ def inspect_page_state(page: Any, monitor: DevToolsMonitor | None = None) -> dic
     non_login_fields = [f for f in all_fields if f.get("type") not in ("password",) and not f.get("is_otp_field")]
     login_wall_detected = bool(password_fields) and len(non_login_fields) <= 2
 
-    unanswered_required = [
-        {
-            "label": f.get("label") or f.get("name") or f.get("id") or f.get("type"),
-            "name": f.get("name", ""),
-            "type": f.get("type", ""),
-            "is_sensitive": f.get("is_sensitive", False),
-            "options": f.get("options", [])[:10],
-        }
-        for f in all_fields
-        if f.get("required") and f.get("is_empty") and not f.get("disabled") and not f.get("is_otp_field")
-    ]
+    unanswered_required = []
+    seen_req_radios: set[str] = set()
+    for f in all_fields:
+        if not (f.get("required") and f.get("is_empty") and not f.get("disabled") and not f.get("is_otp_field")):
+            continue
+        if f.get("type") == "radio" and f.get("name"):
+            if f["name"] in seen_req_radios:
+                continue
+            seen_req_radios.add(f["name"])
+        unanswered_required.append(
+            {
+                "ag_idx": f.get("ag_idx"),
+                "label": f.get("label") or f.get("name") or f.get("id") or f.get("type"),
+                "name": f.get("name", ""),
+                "type": f.get("type", ""),
+                "widget_kind": f.get("widget_kind", f.get("type", "")),
+                "is_sensitive": f.get("is_sensitive", False),
+                "options": f.get("options", [])[:15],
+            }
+        )
 
     return {
         "captured_at": dt.datetime.now().isoformat(timespec="seconds"),
