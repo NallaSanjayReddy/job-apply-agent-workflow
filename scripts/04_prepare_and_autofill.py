@@ -66,6 +66,32 @@ TRACKER_FIELDNAMES = [
 ]
 
 
+def _open_in_chrome(url: str) -> None:
+    """Open URL explicitly in Google Chrome (or Playwright Chromium), avoiding Windows default Edge."""
+    import os
+    import shutil
+
+    local_app = os.environ.get("LOCALAPPDATA") or ""
+    candidates = [
+        os.environ.get("CHROME_PATH"),
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        str(pathlib.Path(local_app) / "Google" / "Chrome" / "Application" / "chrome.exe") if local_app else None,
+        shutil.which("chrome"),
+        shutil.which("google-chrome"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+    ]
+    chrome_bin = next((c for c in candidates if c and "msedge" not in c.lower() and pathlib.Path(c).is_file()), None)
+    if chrome_bin:
+        try:
+            subprocess.Popen([chrome_bin, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        except Exception:
+            pass
+    webbrowser.open_new_tab(url)
+
+
 def slugify(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
     return s[:60] or "job"
@@ -250,7 +276,7 @@ def main() -> None:
     if args.mode == "open-portals":
         for j in selected:
             print(f"[Stage 4 | Open Portal] {j['company']} - {j['title']} ({j['apply_url']})")
-            webbrowser.open_new_tab(j["apply_url"])
+            _open_in_chrome(j["apply_url"])
 
     elif args.mode in ("autofill", "auto-apply"):
         if autofill_urls:
@@ -298,7 +324,7 @@ def main() -> None:
                 )
         for u in other_urls:
             print(f"[Stage 4 | Open Portal] Opening direct company career site for manual review: {u}")
-            webbrowser.open_new_tab(u)
+            _open_in_chrome(u)
 
     tracker_rows: list[dict[str, Any]] = []
     for j in selected:

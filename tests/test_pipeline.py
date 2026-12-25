@@ -1738,6 +1738,48 @@ class TestSdeJobWorkflow(unittest.TestCase):
             self.assertNotIn(self.profile["candidate"]["phone"], src)
             self.assertNotIn("Social Security Number", src)
 
+    def test_cdp_launcher_excludes_edge_and_falls_back_on_singleton_lock(self) -> None:
+        """Verify live_devtools_agent NEVER picks Microsoft Edge and recovers cleanly if primary profile exits early (SingletonLock)."""
+        from unittest.mock import patch
+
+        self.assertTrue(livecdp._is_edge_binary(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"))
+        self.assertFalse(livecdp._is_edge_binary(r"C:\Program Files\Google\Chrome\Application\chrome.exe"))
+
+        spawned: list[tuple[str, str]] = []
+        probe_calls = {"n": 0}
+
+        class _FakeProc:
+            def __init__(self, exit_code):
+                self._ec = exit_code
+
+            def poll(self):
+                return self._ec
+
+        def fake_spawn(binary, prof_dir, port, start_url):
+            spawned.append((binary, str(prof_dir)))
+            # Attempt 1 exits immediately (simulating SingletonLock handoff on primary profile); Attempt 2 stays alive
+            return _FakeProc(0 if len(spawned) == 1 else None), pathlib.Path(livecdp.DEFAULT_CDP_LOG)
+
+        def fake_get_ep(port=9222, timeout_s=1.5):
+            probe_calls["n"] += 1
+            # Succeed on the 2nd attempt (dedicated CDP profile)!
+            if len(spawned) >= 2:
+                return f"http://127.0.0.1:{port}", "Chrome/131.0"
+            return None, ""
+
+        with patch.object(livecdp, "find_chrome_candidates", return_value=[("chrome", r"C:\Chrome\chrome.exe"), ("playwright_chromium", r"C:\pw\chrome.exe")]), \
+             patch.object(livecdp, "_spawn_cdp_browser", side_effect=fake_spawn), \
+             patch.object(livecdp, "get_cdp_endpoint", side_effect=fake_get_ep), \
+             patch.object(livecdp.time, "sleep", lambda _s: None):
+            boot = livecdp.ensure_cdp_chrome(port=9222, wait_s=5.0)
+
+        self.assertTrue(boot["ok"])
+        self.assertTrue(boot["launched"])
+        self.assertEqual(boot["cdp_url"], "http://127.0.0.1:9222")
+        self.assertEqual(len(spawned), 2)
+        self.assertIn(".sde_job_agent_chrome_profile", spawned[0][1])
+        self.assertIn(".sde_job_agent_cdp_profile", spawned[1][1])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -27,6 +27,7 @@ import argparse
 import datetime as dt
 import importlib.util
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -40,7 +41,9 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_PROFILE = ROOT / "config" / "candidate_profile.json"
 DEFAULT_SHOTS = ROOT / "data" / "matched" / "screenshots"
 DEFAULT_SNAPSHOTS = ROOT / "data" / "matched" / "dom_snapshots"
+DEFAULT_CDP_LOG = ROOT / "data" / "logs" / "chrome_cdp_launch.log"
 ISOLATED_CHROME_PROFILE = pathlib.Path.home() / ".sde_job_agent_chrome_profile"
+ISOLATED_CDP_PROFILE = pathlib.Path.home() / ".sde_job_agent_cdp_profile"
 DEFAULT_CDP_PORT = 9222
 DEFAULT_MAX_RUNTIME_S = 300  # 5-minute hard cap so agent never waits indefinitely
 
@@ -59,73 +62,225 @@ _wd = _load_sibling("wd_live_mod", "dom_widget_driver.py")
 _s4 = _load_sibling("s4_live_mod", "04_prepare_and_autofill.py")
 
 
-def find_chrome_binary() -> str | None:
-    candidates = [
-        shutil.which("chrome"),
-        shutil.which("google-chrome"),
-        shutil.which("chromium"),
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/usr/bin/google-chrome",
-        "/usr/bin/chromium",
+def _is_edge_binary(path_str: str) -> bool:
+    low = (path_str or "").lower()
+    return "msedge" in low or "\\edge\\" in low or "/edge/" in low
+
+
+def find_playwright_chromium() -> str | None:
+    """Locate Playwright's bundled Chromium binary (never Microsoft Edge)."""
+    local_app = os.environ.get("LOCALAPPDATA") or ""
+    home = pathlib.Path.home()
+    pw_roots = [
+        pathlib.Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "")) if os.environ.get("PLAYWRIGHT_BROWSERS_PATH") else None,
+        pathlib.Path(local_app) / "ms-playwright" if local_app else None,
+        home / ".cache" / "ms-playwright",
+        home / "Library" / "Caches" / "ms-playwright",
     ]
-    for c in candidates:
-        if c and pathlib.Path(c).is_file():
-            return c
+    for root in pw_roots:
+        if not root or not root.is_dir():
+            continue
+        # Pick newest installed chromium-* build first
+        dirs = sorted(root.glob("chromium-*"), key=lambda p: p.name, reverse=True)
+        for d in dirs:
+            for rel in (
+                "chrome-win64/chrome.exe",
+                "chrome-win/chrome.exe",
+                "chrome-linux/chrome",
+                "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+                "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
+            ):
+                cand = d / rel
+                if cand.is_file() and not _is_edge_binary(str(cand)):
+                    return str(cand)
+    # Fallback: ask Playwright directly if installed
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            ep = str(getattr(pw.chromium, "executable_path", "") or "")
+            if ep and pathlib.Path(ep).is_file() and not _is_edge_binary(ep):
+                return ep
+    except Exception:
+        pass
     return None
 
 
+def find_chrome_candidates() -> list[tuple[str, str]]:
+    """
+    Return ordered `(label, executable_path)` browser candidates:
+    1. User-specified `CHROME_PATH` (if not Edge)
+    2. System Google Chrome (Program Files, Program Files (x86), %LOCALAPPDATA%\\Google\\Chrome, PATH)
+    3. Playwright bundled Chromium
+    NEVER returns Microsoft Edge (`msedge.exe`).
+    """
+    local_app = os.environ.get("LOCALAPPDATA") or ""
+    raw: list[tuple[str, str | None]] = [
+        ("env_chrome", os.environ.get("CHROME_PATH")),
+        ("chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+        ("chrome", r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+        ("chrome", str(pathlib.Path(local_app) / "Google" / "Chrome" / "Application" / "chrome.exe") if local_app else None),
+        ("chrome", shutil.which("chrome")),
+        ("chrome", shutil.which("google-chrome")),
+        ("chrome", shutil.which("google-chrome-stable")),
+        ("chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+        ("chrome", "/usr/bin/google-chrome"),
+        ("playwright_chromium", find_playwright_chromium()),
+        ("chromium", shutil.which("chromium")),
+        ("chromium", "/usr/bin/chromium"),
+    ]
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for label, path_str in raw:
+        if not path_str or _is_edge_binary(path_str):
+            continue
+        p = pathlib.Path(path_str)
+        if not p.is_file():
+            continue
+        key = str(p.resolve()).lower()
+        if key not in seen:
+            seen.add(key)
+            out.append((label, str(p)))
+    return out
+
+
+def find_chrome_binary() -> str | None:
+    cands = find_chrome_candidates()
+    return cands[0][1] if cands else None
+
+
+def get_cdp_endpoint(port: int = DEFAULT_CDP_PORT, timeout_s: float = 1.5) -> tuple[str | None, str]:
+    """
+    Probe IPv4 (`127.0.0.1`), `localhost`, and IPv6 (`[::1]`) for a live Chrome/Chromium CDP endpoint.
+    Returns `(base_url, browser_version_banner)` or `(None, '')`.
+    """
+    for host in ("127.0.0.1", "localhost", "[::1]"):
+        base = f"http://{host}:{port}"
+        try:
+            with urllib.request.urlopen(f"{base}/json/version", timeout=timeout_s) as resp:
+                if resp.status == 200:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    banner = str(data.get("Browser") or "")
+                    return base, banner
+        except Exception:
+            continue
+    return None, ""
+
+
 def is_cdp_reachable(port: int = DEFAULT_CDP_PORT, timeout_s: float = 1.5) -> bool:
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=timeout_s) as resp:
-            return resp.status == 200
-    except Exception:
-        return False
+    ep, _ = get_cdp_endpoint(port, timeout_s=timeout_s)
+    return ep is not None
 
 
-def ensure_cdp_chrome(port: int = DEFAULT_CDP_PORT, *, start_url: str = "about:blank", wait_s: float = 12.0) -> dict[str, Any]:
-    """Ensure an isolated Chrome window with `--remote-debugging-port=<port>` is running and reachable."""
-    if is_cdp_reachable(port):
-        return {"ok": True, "launched": False, "cdp_url": f"http://127.0.0.1:{port}"}
-
-    chrome_bin = find_chrome_binary()
-    if not chrome_bin:
-        return {
-            "ok": False,
-            "launched": False,
-            "error": "Google Chrome binary not found. Install Chrome or launch Chromium with --remote-debugging-port=9222.",
-        }
-
-    ISOLATED_CHROME_PROFILE.mkdir(parents=True, exist_ok=True)
+def _spawn_cdp_browser(binary: str, profile_dir: pathlib.Path, port: int, start_url: str) -> tuple[subprocess.Popen, pathlib.Path]:
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    DEFAULT_CDP_LOG.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
-        chrome_bin,
+        binary,
         f"--remote-debugging-port={port}",
-        f"--user-data-dir={ISOLATED_CHROME_PROFILE}",
+        "--remote-debugging-address=127.0.0.1",
+        "--remote-allow-origins=*",
+        f"--user-data-dir={profile_dir}",
         "--window-size=1440,920",
         "--no-first-run",
         "--no-default-browser-check",
+        "--disable-background-networking",
         start_url,
     ]
-    popen_kw: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    log_fh = DEFAULT_CDP_LOG.open("wb")
+    popen_kw: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": log_fh}
     if sys.platform == "win32":
-        popen_kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        # Use CREATE_NEW_PROCESS_GROUP (avoid DETACHED_PROCESS which breaks CDP/GPU init on some Windows builds)
+        popen_kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         popen_kw["start_new_session"] = True
-    subprocess.Popen(cmd, **popen_kw)
+    try:
+        proc = subprocess.Popen(cmd, **popen_kw)
+    finally:
+        log_fh.close()
+    return proc, DEFAULT_CDP_LOG
 
-    deadline = time.time() + wait_s
-    while time.time() < deadline:
-        if is_cdp_reachable(port):
-            return {"ok": True, "launched": True, "cdp_url": f"http://127.0.0.1:{port}", "chrome": chrome_bin}
-        time.sleep(0.4)
+
+def ensure_cdp_chrome(port: int = DEFAULT_CDP_PORT, *, start_url: str = "about:blank", wait_s: float = 12.0) -> dict[str, Any]:
+    """
+    Ensure an isolated Google Chrome (or Playwright Chromium) window with CDP bound on `port` is running.
+    NEVER launches or falls back to Microsoft Edge (`msedge`).
+
+    Multi-strategy launch sequence (solves Windows `SingletonLock` handoff & IPv6/origin issues):
+      1. System Chrome + `~/.sde_job_agent_chrome_profile` (reuses saved career-portal sessions)
+      2. System Chrome + dedicated `~/.sde_job_agent_cdp_profile` (if primary profile was locked without CDP)
+      3. Playwright bundled Chromium + `~/.sde_job_agent_cdp_profile` (if system Chrome blocks/fails CDP)
+    """
+    ep, banner = get_cdp_endpoint(port)
+    if ep:
+        return {"ok": True, "launched": False, "cdp_url": ep, "browser_banner": banner}
+
+    cands = find_chrome_candidates()
+    if not cands:
+        return {
+            "ok": False,
+            "launched": False,
+            "error": (
+                "Neither Google Chrome nor Playwright Chromium was found (Edge is intentionally excluded). "
+                "Install Google Chrome or run: python -m playwright install chromium"
+            ),
+        }
+
+    # Build ordered (label, binary, profile_dir) launch attempts
+    attempts: list[tuple[str, str, pathlib.Path]] = []
+    for label, binary in cands:
+        if label in ("env_chrome", "chrome"):
+            attempts.append((f"{label}:primary_profile", binary, ISOLATED_CHROME_PROFILE))
+            attempts.append((f"{label}:dedicated_cdp_profile", binary, ISOLATED_CDP_PROFILE))
+        else:
+            attempts.append((f"{label}:dedicated_cdp_profile", binary, ISOLATED_CDP_PROFILE))
+
+    attempt_errors: list[str] = []
+    per_attempt_wait = max(4.0, min(wait_s, 6.0))
+
+    for attempt_name, binary, prof_dir in attempts:
+        try:
+            proc, log_path = _spawn_cdp_browser(binary, prof_dir, port, start_url)
+        except Exception as exc:
+            attempt_errors.append(f"{attempt_name}: spawn failed ({exc})")
+            continue
+
+        deadline = time.time() + per_attempt_wait
+        exited_early = False
+        while time.time() < deadline:
+            ep, banner = get_cdp_endpoint(port, timeout_s=1.0)
+            if ep:
+                return {
+                    "ok": True,
+                    "launched": True,
+                    "cdp_url": ep,
+                    "browser_banner": banner,
+                    "chrome": binary,
+                    "profile_dir": str(prof_dir),
+                    "attempt": attempt_name,
+                }
+            if proc.poll() is not None:
+                exited_early = True
+                break
+            time.sleep(0.35)
+
+        stderr_tail = ""
+        try:
+            if log_path.is_file():
+                stderr_tail = log_path.read_text(encoding="utf-8", errors="replace").strip()[-260:]
+        except Exception:
+            pass
+        reason = "exited immediately (profile likely locked by non-CDP browser)" if exited_early else f"CDP port {port} did not bind in {per_attempt_wait:.0f}s"
+        if stderr_tail:
+            reason = f"{reason} | stderr: {stderr_tail}"
+        attempt_errors.append(f"{attempt_name} ({binary}): {reason}")
 
     return {
         "ok": False,
         "launched": True,
         "error": (
-            f"Chrome started but CDP port {port} did not become reachable within {wait_s}s. "
-            "If on a corporate laptop with DevTools policy disabled, run this on your personal PC."
+            f"Could not bind Chrome or Playwright Chromium to CDP port {port} (Microsoft Edge is NEVER used). "
+            f"Attempts: {' ; '.join(attempt_errors[:4])}"
         ),
     }
 
@@ -168,13 +323,17 @@ def _with_cdp_page(
         boot = ensure_cdp_chrome(port, start_url=launch_url)
         if not boot.get("ok"):
             return boot
-    elif not is_cdp_reachable(port):
-        return {"ok": False, "error": f"No Chrome DevTools session listening on 127.0.0.1:{port}. Run `open` first."}
+        cdp_url = str(boot.get("cdp_url") or f"http://127.0.0.1:{port}")
+    else:
+        ep, _ = get_cdp_endpoint(port)
+        if not ep:
+            return {"ok": False, "error": f"No Chrome DevTools session listening on port {port}. Run `open` first."}
+        cdp_url = ep
 
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+        browser = pw.chromium.connect_over_cdp(cdp_url)
         ctx = browser.contexts[0] if browser.contexts else browser.new_context(viewport={"width": 1440, "height": 920})
         page = _select_page(ctx, tab_index=tab_index, url_contains=url_contains)
         result = fn(ctx, page)

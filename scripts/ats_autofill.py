@@ -33,6 +33,7 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.request
 from typing import Any, Callable
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -2693,32 +2694,47 @@ def run_autofill(
         return 1
 
     ISOLATED_PROFILE.mkdir(parents=True, exist_ok=True)
+    cdp_args = ["--remote-debugging-port=9222", "--remote-debugging-address=127.0.0.1", "--remote-allow-origins=*"]
     results: list[dict[str, Any]] = []
     try:
         with sync_playwright() as pw:
+            attached_cdp_browser = None
+            ctx = None
             try:
-                ctx = pw.chromium.launch_persistent_context(
-                    user_data_dir=str(ISOLATED_PROFILE),
-                    channel="chrome",
-                    headless=False,
-                    viewport={"width": 1400, "height": 900},
-                )
-            except Exception as chrome_exc:
+                with urllib.request.urlopen("http://127.0.0.1:9222/json/version", timeout=1.0) as _resp:
+                    if _resp.status == 200 and hasattr(pw.chromium, "connect_over_cdp"):
+                        attached_cdp_browser = pw.chromium.connect_over_cdp("http://127.0.0.1:9222")
+                        ctx = attached_cdp_browser.contexts[0] if attached_cdp_browser.contexts else attached_cdp_browser.new_context(viewport={"width": 1400, "height": 900})
+            except Exception:
+                attached_cdp_browser = None
+                ctx = None
+
+            if ctx is None:
                 try:
                     ctx = pw.chromium.launch_persistent_context(
                         user_data_dir=str(ISOLATED_PROFILE),
+                        channel="chrome",
                         headless=False,
                         viewport={"width": 1400, "height": 900},
+                        args=cdp_args,
                     )
-                except Exception as chromium_exc:
-                    print(
-                        "[ats_autofill] ERROR: Could not launch Chrome or Playwright Chromium.\n"
-                        f"  Chrome error:   {chrome_exc}\n"
-                        f"  Chromium error: {chromium_exc}\n"
-                        "  If you are on a corporate machine with DevTools policy disabled, run this on your personal PC.\n"
-                        "  If another automated Chrome window is already open, close it to release ~/.sde_job_agent_chrome_profile."
-                    )
-                    return 1
+                except Exception as chrome_exc:
+                    try:
+                        ctx = pw.chromium.launch_persistent_context(
+                            user_data_dir=str(ISOLATED_PROFILE),
+                            headless=False,
+                            viewport={"width": 1400, "height": 900},
+                            args=cdp_args,
+                        )
+                    except Exception as chromium_exc:
+                        print(
+                            "[ats_autofill] ERROR: Could not launch Google Chrome or Playwright Chromium (Edge is never used).\n"
+                            f"  Chrome error:   {chrome_exc}\n"
+                            f"  Chromium error: {chromium_exc}\n"
+                            "  If you are on a corporate machine with DevTools policy disabled, run this on your personal PC.\n"
+                            "  If another automated Chrome window is already open, close it to release ~/.sde_job_agent_chrome_profile."
+                        )
+                        return 1
 
             tab_entries: list[tuple[Any, dict[str, Any]]] = []
             for idx, (orig_url, norm_url) in enumerate(zip(raw_targets, targets), 1):
@@ -2797,7 +2813,10 @@ def run_autofill(
                 deadline=deadline,
             )
             try:
-                ctx.close()
+                if attached_cdp_browser is not None:
+                    attached_cdp_browser.close()
+                else:
+                    ctx.close()
             except Exception:
                 pass
     except Exception as exc:
