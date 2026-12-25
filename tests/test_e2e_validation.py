@@ -1918,9 +1918,12 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
         snaps_dir = self.tmp_path / "live_snaps"
         with sync_playwright() as pw:
             try:
-                browser = pw.chromium.launch(channel="chrome", headless=False)
+                browser = pw.chromium.launch(channel="chrome", headless=False, timeout=8000)
             except Exception:
-                browser = pw.chromium.launch(headless=True)
+                try:
+                    browser = pw.chromium.launch(headless=False, timeout=15000)
+                except Exception:
+                    browser = pw.chromium.launch(headless=True, timeout=15000)
             context = browser.new_context(viewport={"width": 1280, "height": 850})
             page = context.new_page()
 

@@ -515,13 +515,15 @@ def _has_application_inputs(page: Any) -> bool:
         "input[autocomplete='given-name' i]",
         "input[name='email']",
         "input[name='_systemfield_email']",
-        "input[type='file']",
     )
     for target in _iter_targets(page):
         for sel in probe_selectors:
             try:
-                if target.locator(sel).count() > 0:
-                    return True
+                loc = target.locator(sel).first
+                if loc.count() > 0:
+                    vis_fn = getattr(loc, "is_visible", None)
+                    if not callable(vis_fn) or vis_fn():
+                        return True
             except Exception:
                 continue
     return False
@@ -2710,19 +2712,23 @@ def run_autofill(
                 ctx = None
 
             if ctx is None:
+                pw_profile = pathlib.Path.home() / ".sde_job_agent_pw_chromium_profile"
+                pw_profile.mkdir(parents=True, exist_ok=True)
                 try:
                     ctx = pw.chromium.launch_persistent_context(
                         user_data_dir=str(ISOLATED_PROFILE),
                         channel="chrome",
                         headless=False,
+                        timeout=10000,
                         viewport={"width": 1400, "height": 900},
                         args=cdp_args,
                     )
                 except Exception as chrome_exc:
                     try:
                         ctx = pw.chromium.launch_persistent_context(
-                            user_data_dir=str(ISOLATED_PROFILE),
+                            user_data_dir=str(pw_profile),
                             headless=False,
+                            timeout=15000,
                             viewport={"width": 1400, "height": 900},
                             args=cdp_args,
                         )

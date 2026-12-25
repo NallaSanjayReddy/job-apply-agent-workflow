@@ -44,6 +44,7 @@ DEFAULT_SNAPSHOTS = ROOT / "data" / "matched" / "dom_snapshots"
 DEFAULT_CDP_LOG = ROOT / "data" / "logs" / "chrome_cdp_launch.log"
 ISOLATED_CHROME_PROFILE = pathlib.Path.home() / ".sde_job_agent_chrome_profile"
 ISOLATED_CDP_PROFILE = pathlib.Path.home() / ".sde_job_agent_cdp_profile"
+ISOLATED_PW_CHROMIUM_PROFILE = pathlib.Path.home() / ".sde_job_agent_pw_chromium_profile"
 DEFAULT_CDP_PORT = 9222
 DEFAULT_MAX_RUNTIME_S = 300  # 5-minute hard cap so agent never waits indefinitely
 
@@ -151,16 +152,20 @@ def find_chrome_binary() -> str | None:
 
 def get_cdp_endpoint(port: int = DEFAULT_CDP_PORT, timeout_s: float = 1.5) -> tuple[str | None, str]:
     """
-    Probe IPv4 (`127.0.0.1`), `localhost`, and IPv6 (`[::1]`) for a live Chrome/Chromium CDP endpoint.
+    Probe IPv4 (`127.0.0.1`), `localhost`, and IPv6 (`[::1]`) directly (bypassing any HTTP proxy
+    for loopback only) for a live Chrome/Chromium CDP endpoint.
     Returns `(base_url, browser_version_banner)` or `(None, '')`.
     """
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for host in ("127.0.0.1", "localhost", "[::1]"):
         base = f"http://{host}:{port}"
         try:
-            with urllib.request.urlopen(f"{base}/json/version", timeout=timeout_s) as resp:
+            with opener.open(f"{base}/json/version", timeout=timeout_s) as resp:
                 if resp.status == 200:
                     data = json.loads(resp.read().decode("utf-8", errors="replace"))
                     banner = str(data.get("Browser") or "")
+                    if "edg/" in banner.lower():
+                        continue  # Never attach to Microsoft Edge
                     return base, banner
         except Exception:
             continue
@@ -226,14 +231,15 @@ def ensure_cdp_chrome(port: int = DEFAULT_CDP_PORT, *, start_url: str = "about:b
             ),
         }
 
-    # Build ordered (label, binary, profile_dir) launch attempts
+    # Build ordered (label, binary, profile_dir) launch attempts — separate profile for Playwright Chromium
+    # so a non-CDP system Chrome window can NEVER lock Playwright Chromium via SingletonLock!
     attempts: list[tuple[str, str, pathlib.Path]] = []
     for label, binary in cands:
         if label in ("env_chrome", "chrome"):
             attempts.append((f"{label}:primary_profile", binary, ISOLATED_CHROME_PROFILE))
             attempts.append((f"{label}:dedicated_cdp_profile", binary, ISOLATED_CDP_PROFILE))
         else:
-            attempts.append((f"{label}:dedicated_cdp_profile", binary, ISOLATED_CDP_PROFILE))
+            attempts.append((f"{label}:pw_chromium_profile", binary, ISOLATED_PW_CHROMIUM_PROFILE))
 
     attempt_errors: list[str] = []
     per_attempt_wait = max(4.0, min(wait_s, 6.0))
@@ -263,6 +269,17 @@ def ensure_cdp_chrome(port: int = DEFAULT_CDP_PORT, *, start_url: str = "about:b
                 exited_early = True
                 break
             time.sleep(0.35)
+
+        # Clean up failed process so it doesn't hold SingletonLock or leave an orphan non-CDP window!
+        if not exited_early and proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
 
         stderr_tail = ""
         try:
@@ -320,7 +337,8 @@ def _with_cdp_page(
     launch_url: str = "about:blank",
 ) -> dict[str, Any]:
     if auto_launch:
-        boot = ensure_cdp_chrome(port, start_url=launch_url)
+        # Always boot with about:blank so slow/proxied external URLs never stall connect_over_cdp()!
+        boot = ensure_cdp_chrome(port, start_url="about:blank")
         if not boot.get("ok"):
             return boot
         cdp_url = str(boot.get("cdp_url") or f"http://127.0.0.1:{port}")
@@ -333,7 +351,7 @@ def _with_cdp_page(
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.connect_over_cdp(cdp_url)
+        browser = pw.chromium.connect_over_cdp(cdp_url, timeout=15000)
         ctx = browser.contexts[0] if browser.contexts else browser.new_context(viewport={"width": 1440, "height": 920})
         page = _select_page(ctx, tab_index=tab_index, url_contains=url_contains)
         result = fn(ctx, page)
