@@ -81,6 +81,8 @@ def scrape_registry(
     companies_filter: list[str] | None = None,
     category: str = "all",
     platform_filter: str = "all",
+    priority_only: bool = False,
+    native_ats_only: bool = False,
     keyword: str = "Software Engineer",
     location: str = "India",
     limit_per_company: int = 20,
@@ -107,10 +109,17 @@ def scrape_registry(
             )
         ]
     else:
+        if priority_only:
+            entries = [e for e in entries if e.get("priority")]
+        if native_ats_only:
+            entries = [e for e in entries if (e.get("platform") or "universal").lower() != "universal"]
         if category != "all":
             entries = [e for e in entries if (e.get("category") or "").lower() == category.lower()]
         if platform_filter != "all":
             entries = [e for e in entries if (e.get("platform") or "").lower() == platform_filter.lower()]
+        if priority_only:
+            # Order high-yield native ATS & first-party portals ahead of universal HTML sites
+            entries = sorted(entries, key=lambda e: (1 if (e.get("platform") or "universal") == "universal" else 0, e["name"].lower()))
         entries = entries[offset : offset + max_companies]
 
     all_jobs: list[dict[str, Any]] = []
@@ -185,10 +194,12 @@ def main() -> None:
     parser.add_argument("--companies", default="", help="Comma-separated company names (e.g. 'Uber,Microsoft,Groww,Flipkart,Myntra').")
     parser.add_argument("--category", choices=("all", "big_tech", "product", "startup", "service"), default="all")
     parser.add_argument("--platform", default="all", help="Filter by platform (workday, greenhouse, oracle, eightfold, universal, etc.).")
+    parser.add_argument("--priority-only", action="store_true", help="Scrape only the curated priority target companies (priority=true, native ATS first).")
+    parser.add_argument("--native-ats-only", action="store_true", help="Skip universal HTML portals and scrape only native ATS / first-party APIs.")
     parser.add_argument("--keyword", default="Software Engineer")
     parser.add_argument("--location", default="India")
     parser.add_argument("--limit-per-company", type=int, default=20)
-    parser.add_argument("--max-companies", type=int, default=60, help="Batch size (set 650 to scrape the entire 602-company registry).")
+    parser.add_argument("--max-companies", type=int, default=60, help="Batch size (set 900 to scrape the entire 831-company registry).")
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--timeout-budget", type=int, default=90)
@@ -203,6 +214,8 @@ def main() -> None:
         companies_filter=comp_list,
         category=args.category,
         platform_filter=args.platform,
+        priority_only=args.priority_only,
+        native_ats_only=args.native_ats_only,
         keyword=args.keyword,
         location=args.location,
         limit_per_company=args.limit_per_company,

@@ -461,6 +461,8 @@ def main() -> None:
     parser.add_argument("--registry-category", choices=("all", "big_tech", "product", "startup", "service"), default="all")
     parser.add_argument("--registry-companies", type=int, default=0, help="Scrape N companies from config/companies_registry.json (default: 60 when --source registry, 0 unless set in --source all).")
     parser.add_argument("--registry-offset", type=int, default=0)
+    parser.add_argument("--priority-only", action="store_true", help="Restrict registry scraping to priority target companies (priority=true, native ATS first).")
+    parser.add_argument("--native-ats-only", action="store_true", help="Restrict registry scraping to native ATS & first-party APIs (skip universal HTML sites).")
     parser.add_argument("--js-fallback", action="store_true", help="Enable Playwright JS rendering for client-rendered SPA career sites.")
     parser.add_argument("--google-fallback", action="store_true", help="Fall back to Google Jobs for companies whose SPA portal yields 0 jobs directly.")
     parser.add_argument("--catalog-portals", type=int, default=0, help="Optionally scan N extra portals from local config/career_pages_catalog.json.")
@@ -550,7 +552,7 @@ def main() -> None:
         all_jobs.extend(p_jobs)
         all_errors.extend(p_err)
 
-    run_reg = (args.source == "registry") or bool(args.companies.strip()) or (args.registry_companies > 0)
+    run_reg = (args.source == "registry") or bool(args.companies.strip()) or (args.registry_companies > 0) or args.priority_only
     if run_reg and args.registry.exists():
         runner = _load_registry_runner()
         comp_filter = [c.strip() for c in args.companies.split(",") if c.strip()] if args.companies.strip() else None
@@ -559,6 +561,8 @@ def main() -> None:
             args.registry,
             companies_filter=comp_filter,
             category=args.registry_category,
+            priority_only=args.priority_only,
+            native_ats_only=args.native_ats_only,
             keyword=args.google_query.strip() or "Software Engineer",
             location=args.google_location.strip() or "India",
             limit_per_company=min(args.limit_per_board, 25),

@@ -36,10 +36,12 @@ def main() -> None:
     parser.add_argument("--google-location", default="", help="Location for --google-query.")
     parser.add_argument("--days-ago", type=int, default=7, help="Recency filter in days for --google-query.")
     parser.add_argument("--google-limit", type=int, default=25, help="Max Google Jobs listings for --google-query.")
-    parser.add_argument("--companies", default="", help="Comma-separated target companies from the 600+ registry (e.g. 'Uber,Microsoft,Groww,Flipkart,Myntra').")
+    parser.add_argument("--companies", default="", help="Comma-separated target companies from the 830+ registry (e.g. 'Uber,Microsoft,Groww,Flipkart,Myntra').")
     parser.add_argument("--registry-category", choices=("all", "big_tech", "product", "startup", "service"), default="all")
-    parser.add_argument("--registry-companies", type=int, default=0, help="Scrape N companies from config/companies_registry.json (set 650 for all 602).")
+    parser.add_argument("--registry-companies", type=int, default=0, help="Scrape N companies from config/companies_registry.json (set 900 for all 831).")
     parser.add_argument("--registry-offset", type=int, default=0)
+    parser.add_argument("--priority-only", action="store_true", help="Scrape curated priority target companies (382 companies, native ATS first).")
+    parser.add_argument("--native-ats-only", action="store_true", help="Scrape only native ATS / first-party APIs (skip universal HTML sites).")
     parser.add_argument("--js-fallback", action="store_true")
     parser.add_argument("--google-fallback", action="store_true")
     parser.add_argument("--headless", action="store_true")
@@ -77,6 +79,10 @@ def main() -> None:
             s1_cmd.append("--no-naukri-recommended")
         if args.companies.strip():
             s1_cmd.extend(["--companies", args.companies.strip()])
+        if args.priority_only:
+            s1_cmd.append("--priority-only")
+        if args.native_ats_only:
+            s1_cmd.append("--native-ats-only")
         if args.js_fallback:
             s1_cmd.append("--js-fallback")
         if args.google_fallback:

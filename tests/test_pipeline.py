@@ -322,10 +322,24 @@ class TestSdeJobWorkflow(unittest.TestCase):
     def test_companies_registry_has_500_plus_and_key_employers(self) -> None:
         reg = json.loads((ROOT / "config" / "companies_registry.json").read_text(encoding="utf-8"))
         comps = reg["companies"]
-        self.assertGreaterEqual(len(comps), 500)
-        names = {c["name"].lower() for c in comps}
-        for must in ("microsoft", "uber", "google", "amazon", "apple", "meta", "atlassian", "groww", "flipkart", "myntra", "razorpay", "swiggy", "zomato", "oracle", "goldman sachs"):
-            self.assertIn(must, names, f"Missing expected company: {must}")
+        self.assertGreaterEqual(len(comps), 800)
+        prio = [c for c in comps if c.get("priority")]
+        self.assertGreaterEqual(len(prio), 380)
+        by_name = {c["name"].lower(): c for c in comps}
+        for must in (
+            "microsoft", "uber", "google", "amazon", "apple", "meta", "atlassian", "groww",
+            "flipkart", "myntra", "razorpay", "swiggy", "zomato", "oracle", "goldman sachs",
+            "citi", "okta", "zscaler", "red hat", "mastercard", "broadcom", "canva",
+            "doordash", "cognition", "workday", "epam systems", "nxp semiconductors",
+        ):
+            self.assertIn(must, by_name, f"Missing expected company: {must}")
+        # Ensure every priority company has either a native ATS or a non-empty direct career URL
+        for c in prio:
+            if c.get("platform") == "universal":
+                self.assertTrue(c.get("career_url"), f"Priority company missing career_url: {c['name']}")
+        # Ensure no known false-positive ATS bindings exist
+        self.assertNotEqual(by_name["kla tencor"].get("platform"), "recruitee")
+        self.assertNotEqual(by_name["mrf"].get("platform"), "teamtailor")
 
     def test_universal_scraper_ats_detection_jsonld_nextdata_and_html(self) -> None:
         # 1. Embedded ATS auto-detection

@@ -106,9 +106,16 @@ Before touching any real company career portal, verify Chrome launches, fills fi
 .\.venv\Scripts\python.exe scripts\run_pipeline.py --source google --google-backend chrome --google-query "Senior Java Spring Boot Engineer" --google-location "Bengaluru, India" --days-ago 7 --google-limit 25 --min-score 70 --mode autofill --max-apply 5
 ```
 
-### C. Target Specific Companies from the 602-Company Registry
+### C. Target Specific Companies or All 382 Curated Priority Companies (831-Company Registry)
 ```powershell
-.\.venv\Scripts\python.exe scripts\run_pipeline.py --source registry --companies "Uber,Microsoft,Google,Amazon,Atlassian,Groww,Flipkart,Myntra,Razorpay,NVIDIA" --min-score 70 --mode dry-run
+# Scrape your 382 curated priority target companies (192 native zero-CAPTCHA ATS APIs first, in batches):
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source registry --priority-only --native-ats-only --registry-companies 50 --registry-offset 0 --min-score 70 --mode dry-run
+
+# Or scrape ALL 192 priority native-ATS companies in one go:
+.\.venv\Scripts\python.exe scripts\scrapers\scrape_all_companies.py --priority-only --native-ats-only --max-companies 200 --workers 14 --timeout-budget 180
+
+# Or target specific companies by name:
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source registry --companies "Uber,Microsoft,Google,Amazon,Atlassian,Groww,Flipkart,Myntra,Razorpay,NVIDIA,Citi,Okta,Zscaler,Mastercard" --min-score 70 --mode dry-run
 ```
 
 ### D. Register Automatic Restart + Wake-from-Sleep Sync (Windows)

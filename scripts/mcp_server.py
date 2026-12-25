@@ -97,12 +97,14 @@ TOOLS = [
     },
     {
         "name": "scrape_company_registry",
-        "description": "Scrape direct career portals across the 600+ company registry (Microsoft, Uber, Google, Amazon, Apple, Atlassian, Groww, Flipkart, Myntra, Razorpay, Oracle, Goldman Sachs, etc.).",
+        "description": "Scrape direct career portals across the 830+ company registry (including 382 curated priority companies across Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle, Eightfold, SuccessFactors, iCIMS, Workable, BambooHR, Rippling, and Big Tech portals).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "companies": {"type": "array", "items": {"type": "string"}, "description": "Optional list of company names to scrape"},
                 "category": {"type": "string", "enum": ["all", "big_tech", "product", "startup", "service"], "default": "all"},
+                "priority_only": {"type": "boolean", "default": False, "description": "Scrape only curated priority target companies (native ATS first)"},
+                "native_ats_only": {"type": "boolean", "default": False, "description": "Skip universal HTML sites and query only native ATS/first-party APIs"},
                 "keyword": {"type": "string", "default": "Software Engineer"},
                 "location": {"type": "string", "default": "India"},
                 "max_companies": {"type": "integer", "default": 30},
@@ -451,6 +453,8 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         jobs, report = reg_scraper.scrape_registry(
             companies_filter=arguments.get("companies") or None,
             category=str(arguments.get("category", "all")),
+            priority_only=bool(arguments.get("priority_only", False)),
+            native_ats_only=bool(arguments.get("native_ats_only", False)),
             keyword=str(arguments.get("keyword", "Software Engineer")),
             location=str(arguments.get("location", "India")),
             max_companies=int(arguments.get("max_companies", 30)),
