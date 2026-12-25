@@ -40,6 +40,7 @@ dtinsp = _load("dtinsp_mod", "devtools_inspector.py")
 pimp = _load("pimp_mod", "import_portal_answers.py")
 livecdp = _load("livecdp_mod", "live_devtools_agent.py")
 gvs = _load("gvs_mod", "generate_validated_script.py")
+jba = _load("jba_mod", "job_board_appliers.py")
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 from scrapers import scrape_all_companies as reg_scraper
@@ -362,6 +363,18 @@ TOOLS = [
         },
     },
     {
+        "name": "manage_board_answers",
+        "description": "List, lookup, or save user-verified Q&A answers in git-ignored config/board_answers.json for Naukri Recruiter Chatbot Drawer, LinkedIn Easy Apply, and Indeed Apply screening questions (strictly redacts/rejects passwords, SSN, Aadhaar, PAN, passport, bank details, and DOB).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "resolve", "save"], "default": "list"},
+                "question": {"type": "string", "default": ""},
+                "answer": {"type": "string", "default": ""},
+            },
+        },
+    },
+    {
         "name": "generate_validated_apply_script",
         "description": "Inspect the currently open Chrome tab's HTML, JavaScript, React Fiber/Props, Shadow DOM & ALL DOM components (or use a supplied validation state/snapshot) and generate a clean, PII-free, guardrail-audited Playwright/CDP script inside `scripts/custom/<slug>.py` ready to execute via `scripts/run_custom_task.py`.",
         "inputSchema": {
@@ -600,6 +613,28 @@ def handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             tab_index=int(arguments.get("tab_index", -1)),
             url_contains=str(arguments.get("url_contains", "")),
         )
+
+    if name == "manage_board_answers":
+        act = str(arguments.get("action") or "list").strip().lower()
+        if act == "save":
+            return jba.save_board_answer(
+                str(arguments.get("question") or ""),
+                str(arguments.get("answer") or ""),
+            )
+        if act == "resolve":
+            profile = _load_profile()
+            hit = jba.resolve_board_answer(
+                str(arguments.get("question") or ""),
+                profile,
+                ats_resolver=livecdp._af.resolve_verified_screening_answer,
+            )
+            return {"matched": bool(hit), "key": hit[0] if hit else "", "answer": hit[1] if hit else ""}
+        data = jba.load_board_answers()
+        return {
+            "unfollow_company_on_linkedin": data.get("unfollow_company_on_linkedin", True),
+            "skill_experience_years": data.get("skill_experience_years") or {},
+            "qa_pairs": data.get("qa_pairs") or {},
+        }
 
     if name == "generate_validated_apply_script":
         snap_p = str(arguments.get("snapshot_path") or "").strip()

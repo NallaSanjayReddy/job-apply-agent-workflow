@@ -3,16 +3,18 @@
 Stage 1: Self-Contained Multi-Source Job Discovery
 
 Sources (--source):
+  google   : (DEFAULT PRIMARY) Scrapes Google Jobs directly in Chrome via Playwright
+             (attaches to live CDP port 9222 if running, else isolated Chrome profile),
+             capturing direct company career/ATS links AND LinkedIn/Naukri/Indeed/Bullhorn/
+             Instahyre/Wellfound links. Pauses cleanly on consent/CAPTCHA gates (never bypasses).
   portals  : Queries public read-only direct company career portal JSON APIs
              (Greenhouse, Lever, Ashby, Workday CXS, SmartRecruiters, Amazon Jobs)
              concurrently using Python 3 stdlib only (zero CAPTCHA, zero login).
-  google   : Scrapes Google Jobs directly in an isolated visible Chrome profile via
-             Playwright, pausing cleanly on consent/CAPTCHA gates (never bypasses).
   linkedin : Searches LinkedIn Jobs via public read-only guest endpoints (unwrapping
              direct company ATS links) with authenticated Chrome fallback.
   naukri   : Collects Naukri.com Recommended Jobs + keyword search results via live
              Chrome CDP / isolated profile (pauses cleanly on login/CAPTCHA).
-  registry : Scrapes direct career sites across the 600+ company registry.
+  registry : Scrapes direct career sites across the 830+ company registry.
   all      : Runs Google Jobs + LinkedIn + Naukri + Direct Portals together.
 """
 
@@ -446,7 +448,7 @@ def main() -> None:
     parser.add_argument("--config", type=pathlib.Path, default=DEFAULT_CONFIG)
     parser.add_argument("--registry", type=pathlib.Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--source", choices=("google", "portals", "registry", "linkedin", "naukri", "all"), default="all")
+    parser.add_argument("--source", choices=("google", "portals", "registry", "linkedin", "naukri", "all"), default="google")
     parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
     parser.add_argument("--linkedin-backend", choices=("auto", "guest", "chrome"), default="auto")
     parser.add_argument("--linkedin-url", default="", help="Optional pasted LinkedIn Jobs search or alert URL.")
@@ -474,7 +476,21 @@ def main() -> None:
     all_errors: list[str] = []
 
     if args.source in ("google", "all"):
-        if args.google_query.strip():
+        if args.source == "google" and args.companies.strip():
+            # Company-targeted Google Jobs queries (keeps discovery strictly on Google Jobs!)
+            base_q = args.google_query.strip() or "Senior Software Engineer Java Backend"
+            base_loc = args.google_location.strip() or "India"
+            queries = [
+                {
+                    "query": f"{base_q} {c.strip()}",
+                    "location": base_loc,
+                    "days_ago": args.days_ago,
+                    "limit": min(args.google_limit, 15),
+                }
+                for c in args.companies.split(",")
+                if c.strip()
+            ]
+        elif args.google_query.strip():
             queries = [
                 {
                     "query": args.google_query.strip(),
@@ -552,7 +568,7 @@ def main() -> None:
         all_jobs.extend(p_jobs)
         all_errors.extend(p_err)
 
-    run_reg = (args.source == "registry") or bool(args.companies.strip()) or (args.registry_companies > 0) or args.priority_only
+    run_reg = (args.source == "registry") or (args.source != "google" and bool(args.companies.strip())) or (args.registry_companies > 0) or (args.source != "google" and args.priority_only)
     if run_reg and args.registry.exists():
         runner = _load_registry_runner()
         comp_filter = [c.strip() for c in args.companies.split(",") if c.strip()] if args.companies.strip() else None

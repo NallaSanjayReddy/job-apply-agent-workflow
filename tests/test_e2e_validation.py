@@ -58,6 +58,7 @@ def load_module(name: str, path: pathlib.Path):
 af = load_module("af_e2e", SCRIPTS / "ats_autofill.py")
 s4 = load_module("s4_e2e", SCRIPTS / "04_prepare_and_autofill.py")
 pimp = load_module("pimp_e2e", SCRIPTS / "import_portal_answers.py")
+jba = load_module("jba_e2e", SCRIPTS / "job_board_appliers.py")
 
 
 # ---------------------------------------------------------------------------
@@ -578,6 +579,185 @@ MOCK_PAGES: dict[str, str] = {
   <h1>Thank you for applying!</h1>
   <p>Your application has been submitted. Confirmation #GH-RS-404-OK.</p>
 </body></html>""",
+    "/mock-linkedin/easy-job": """<!doctype html>
+<html><head><title>Senior Java Engineer - LinkedIn</title></head>
+<body>
+  <h1>Senior Java Backend Engineer at Razorpay</h1>
+  <a id="jobs-apply-button-id" class="jobs-apply-button" aria-label="Easy Apply to Senior Java Backend Engineer" href="/mock-linkedin/easy-step1">Easy Apply</a>
+</body></html>""",
+    "/mock-linkedin/easy-step1": """<!doctype html>
+<html><head><title>Easy Apply Step 1</title></head>
+<body>
+  <div role="dialog" class="jobs-easy-apply-modal">
+    <h2>Apply to Razorpay</h2>
+    <form action="/mock-linkedin/easy-step2" method="POST">
+      <label for="li_email">Email *</label>
+      <select id="li_email" required="required">
+        <option value="Select an option">Select an option</option>
+        <option value="alex.rivera@example.com">alex.rivera@example.com</option>
+      </select>
+      <label for="li_code">Phone country code *</label>
+      <select id="li_code" required="required">
+        <option value="Select an option">Select an option</option>
+        <option value="India (+91)">India (+91)</option>
+        <option value="United States (+1)">United States (+1)</option>
+      </select>
+      <label for="li_phone">Mobile phone number *</label>
+      <input id="li_phone" type="tel" required="required" />
+      <label for="li_resume">Resume *</label>
+      <input id="li_resume" name="resume" type="file" />
+      <button type="submit" aria-label="Continue to next step">Next</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-linkedin/easy-step2": """<!doctype html>
+<html><head><title>Easy Apply Step 2</title></head>
+<body>
+  <div role="dialog" class="jobs-easy-apply-modal">
+    <h2>Additional Questions</h2>
+    <form action="/mock-linkedin/easy-review" method="POST">
+      <label for="li_java_yoe">How many years of work experience do you have with Java? *</label>
+      <input id="li_java_yoe" type="number" required="required" />
+      <label for="li_follow">Follow Razorpay to stay up to date with their page.</label>
+      <input id="li_follow" type="checkbox" checked="checked" />
+      <button type="submit" aria-label="Review your application">Review</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-linkedin/easy-review": """<!doctype html>
+<html><head><title>Easy Apply Review</title></head>
+<body>
+  <div role="dialog" class="jobs-easy-apply-modal">
+    <h2>Review your application</h2>
+    <form action="/mock-linkedin/easy-sent" method="POST">
+      <button type="submit" aria-label="Submit application">Submit application</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-linkedin/easy-sent": """<!doctype html>
+<html><head><title>Application Sent</title></head>
+<body>
+  <h1>Application sent</h1>
+  <p>Your application was sent to Razorpay.</p>
+</body></html>""",
+    "/mock-linkedin/easy-unseen": """<!doctype html>
+<html><head><title>Easy Apply Unseen Question</title></head>
+<body>
+  <div role="dialog" class="jobs-easy-apply-modal">
+    <h2>Additional Questions</h2>
+    <form action="/mock-linkedin/easy-sent" method="POST">
+      <label for="li_weird">What is your lunar mission security clearance ID? *</label>
+      <input id="li_weird" type="text" required="required" />
+      <button type="submit" aria-label="Submit application">Submit application</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-linkedin/external-job": """<!doctype html>
+<html><head><title>Senior Java Engineer - LinkedIn External</title></head>
+<body>
+  <h1>Senior Java Backend Engineer at AcmeCloud</h1>
+  <a class="apply-button--offsite" aria-label="Apply on AcmeCloud company site" href="/greenhouse/job/101">Apply</a>
+</body></html>""",
+    "/mock-naukri/chat-job": """<!doctype html>
+<html><head><title>Senior Java Engineer - Naukri</title></head>
+<body>
+  <h1>Senior Java Spring Boot Engineer at Swiggy</h1>
+  <a id="apply-button" class="apply-button" href="/mock-naukri/chat-step1">Apply</a>
+</body></html>""",
+    "/mock-naukri/chat-step1": """<!doctype html>
+<html><head><title>Naukri Chatbot Step 1</title></head>
+<body>
+  <div id="SwiggyChatbotContainer" class="chatbot_Drawer">
+    <div class="chatbot_ListItem botItem"><span class="msg">Are you comfortable working in a hybrid setting?</span></div>
+    <form action="/mock-naukri/chat-step2" method="POST">
+      <div class="singleselect-radiobutton-container">
+        <input id="nk_r_yes" class="ssrc__radio" type="radio" name="hybrid" value="Yes" />
+        <label for="nk_r_yes" class="ssrc__label">Yes</label>
+        <input id="nk_r_no" class="ssrc__radio" type="radio" name="hybrid" value="No" />
+        <label for="nk_r_no" class="ssrc__label">No</label>
+      </div>
+      <button type="submit" class="sendMsg">Save</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-naukri/chat-step2": """<!doctype html>
+<html><head><title>Naukri Chatbot Step 2</title></head>
+<body>
+  <div id="SwiggyChatbotContainer" class="chatbot_Drawer">
+    <div class="chatbot_ListItem botItem"><span class="msg">How many years of total experience do you have?</span></div>
+    <form action="/mock-naukri/chat-done" method="POST">
+      <div class="chatbot_SendMessageContainer">
+        <div class="textArea" contenteditable="true"></div>
+      </div>
+      <button type="submit" class="sendMsg">Save</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-naukri/chat-done": """<!doctype html>
+<html><head><title>Naukri Applied</title></head>
+<body>
+  <h1>You have successfully applied to Swiggy</h1>
+</body></html>""",
+    "/mock-naukri/chat-unseen": """<!doctype html>
+<html><head><title>Naukri Chatbot Unseen</title></head>
+<body>
+  <div id="SwiggyChatbotContainer" class="chatbot_Drawer">
+    <div class="chatbot_ListItem botItem"><span class="msg">What is your favorite submarine propulsion system?</span></div>
+    <form action="/mock-naukri/chat-done" method="POST">
+      <div class="chatbot_SendMessageContainer">
+        <div class="textArea" contenteditable="true"></div>
+      </div>
+      <button type="submit" class="sendMsg">Save</button>
+    </form>
+  </div>
+</body></html>""",
+    "/mock-naukri/external-job": """<!doctype html>
+<html><head><title>Senior Java Engineer - Naukri External</title></head>
+<body>
+  <h1>Senior Java Engineer at WorkdayCo</h1>
+  <a id="company-site-button" class="company-site-button" href="/workday/apply/555">Apply on company site</a>
+</body></html>""",
+    "/mock-indeed/turnstile": """<!doctype html>
+<html><head><title>Additional Verification Required</title></head>
+<body>
+  <h1>Additional Verification Required</h1>
+  <p>Please verify you are human via Cloudflare Turnstile.</p>
+  <iframe src="https://challenges.cloudflare.com/turnstile/v0/mock"></iframe>
+</body></html>""",
+    "/mock-indeed/external-job": """<!doctype html>
+<html><head><title>Senior Java Engineer - Indeed External</title></head>
+<body>
+  <h1>Senior Java Engineer at AcmeCloud</h1>
+  <div id="applyButtonLinkContainer"><a href="/greenhouse/job/101">Apply on company site</a></div>
+</body></html>""",
+    "/bullhorn/job/402": """<!doctype html>
+<html><head><title>Bullhorn Career Portal</title></head>
+<body>
+  <novo-modal>
+    <h1>Senior Java Backend Engineer</h1>
+    <form action="/bullhorn/confirmation" method="POST">
+      <label for="bh_fn">First Name *</label>
+      <input id="bh_fn" name="firstName" type="text" required="required" />
+      <label for="bh_ln">Last Name *</label>
+      <input id="bh_ln" name="lastName" type="text" required="required" />
+      <label for="bh_em">Email *</label>
+      <input id="bh_em" name="email" type="email" required="required" />
+      <label for="bh_ph">Phone</label>
+      <input id="bh_ph" name="phone" type="tel" />
+      <label for="bh_res">Resume *</label>
+      <input id="bh_res" name="resume" type="file" required="required" />
+      <label for="bh_consent">By checking this box I agree to the Privacy Policy *</label>
+      <input id="bh_consent" name="consent" type="checkbox" required="required" />
+      <button type="submit" data-automation-id="apply-modal-save">Apply</button>
+    </form>
+  </novo-modal>
+</body></html>""",
+    "/bullhorn/confirmation": """<!doctype html>
+<html><head><title>Bullhorn Applied</title></head>
+<body>
+  <h1>Thank you!</h1>
+  <p>You will be contacted by our recruiting team.</p>
+</body></html>""",
 }
 
 
@@ -641,12 +821,15 @@ class _SimpleDOMParser(HTMLParser):
         self.buttons: list[dict[str, str]] = []
         self.iframes: list[dict[str, str]] = []
         self.forms: list[dict[str, str]] = []
+        self.divs: list[dict[str, Any]] = []
+        self.spans: list[dict[str, Any]] = []
         self.text_parts: list[str] = []
         self._labels_by_for: dict[str, str] = {}
         self._pending_label_text: str | None = None
         self._current_label_for: str | None = None
         self._current_label_buf: list[str] = []
         self._current_btn: dict[str, str] | None = None
+        self._current_span: dict[str, Any] | None = None
         self._current_select: dict[str, Any] | None = None
         self._current_option: dict[str, str] | None = None
         self._current_fieldset: dict[str, Any] | None = None
@@ -665,6 +848,11 @@ class _SimpleDOMParser(HTMLParser):
             self._in_title_or_script = True
         elif t == "form":
             self.forms.append(ad)
+        elif t == "div":
+            d_entry: dict[str, Any] = {**ad, "_tag": "div", "_text": "", "_value": ""}
+            self.divs.append(d_entry)
+        elif t == "span":
+            self._current_span = {**ad, "_tag": "span", "_text": ""}
         elif t == "fieldset":
             self._current_fieldset = {**ad, "_legend": "", "_radios": []}
         elif t == "legend" and self._current_fieldset is not None:
@@ -735,6 +923,10 @@ class _SimpleDOMParser(HTMLParser):
             self._current_btn["_text"] = " ".join(self._current_btn["_text"].split())
             self.buttons.append(self._current_btn)
             self._current_btn = None
+        elif t == "span" and self._current_span is not None:
+            self._current_span["_text"] = " ".join(self._current_span["_text"].split())
+            self.spans.append(self._current_span)
+            self._current_span = None
 
     def handle_data(self, data: str) -> None:
         if self._in_title_or_script:
@@ -751,6 +943,8 @@ class _SimpleDOMParser(HTMLParser):
             self._current_label_buf.append(data)
         if self._current_btn is not None:
             self._current_btn["_text"] += data
+        if self._current_span is not None:
+            self._current_span["_text"] += data
         if data.strip():
             self.text_parts.append(data.strip())
 
@@ -787,15 +981,22 @@ class _InputLocator:
         if self.elem is not None:
             self.elem["_value"] = "" if self.simulate_react_reset else val
 
-    def check(self, timeout: int = 2000) -> None:
+    def check(self, force: bool = False, timeout: int = 2000) -> None:
         if self.elem is not None:
             self.elem["_checked"] = True
             if not self.elem.get("_value"):
                 self.elem["_value"] = "checked"
 
-    def click(self, timeout: int = 2000) -> None:
+    def uncheck(self, force: bool = False, timeout: int = 2000) -> None:
+        if self.elem is not None:
+            self.elem["_checked"] = False
+
+    def click(self, force: bool = False, timeout: int = 2000) -> None:
         if self.elem is not None and self.elem.get("type", "").lower() in ("radio", "checkbox"):
             self.check(timeout=timeout)
+
+    def inner_text(self) -> str:
+        return str((self.elem or {}).get("_text") or (self.elem or {}).get("_label") or (self.elem or {}).get("_value") or "")
 
     def is_checked(self) -> bool:
         return bool((self.elem or {}).get("_checked", False))
@@ -815,9 +1016,19 @@ class _InputLocator:
             self.elem["_value"] = f"C:\\fakepath\\{fname}"
             self.elem["_file_name"] = fname
 
-    def evaluate(self, script: str):
+    def evaluate(self, script: str, arg=None):
         if self.elem is None:
             return ""
+        if "el.textContent = val" in script:
+            self.elem["_value"] = str(arg or "")
+            self.elem["_text"] = str(arg or "")
+            return self.elem["_text"]
+        if "el.tagName === 'INPUT' ? Boolean(el.checked)" in script:
+            return bool(self.elem.get("_checked", False))
+        if "label[for=" in script and "fb-dash-form-element" in script:
+            return str(self.elem.get("_label") or "")
+        if "el.multiple" in script:
+            return False
         if "tagName" in script:
             return self.elem.get("_tag", "input")
         if "el.options" in script:
@@ -861,6 +1072,14 @@ class _ButtonLocator:
     def is_visible(self) -> bool:
         return self.btn is not None
 
+    def get_attribute(self, name: str) -> str:
+        if self.btn is None:
+            return ""
+        val = str(self.btn.get(name.lower(), ""))
+        if name.lower() == "href" and val and not val.startswith(("http://", "https://")):
+            return urllib.parse.urljoin(self.page.url, val)
+        return val
+
     def click(self, timeout: int = 3000) -> None:
         if self.btn is None:
             return
@@ -900,11 +1119,15 @@ class HtmlBackedPage:
 
     def reveal_iframes(self) -> None:
         self.frames = []
+        base_host = urllib.parse.urlparse(self.url).netloc
         for ifr in self.dom.iframes:
             src = ifr.get("src", "")
             if src and src != "about:blank":
+                target_u = urllib.parse.urljoin(self.url, src)
+                if urllib.parse.urlparse(target_u).netloc != base_host:
+                    continue
                 child = HtmlBackedPage(reset_email_field=self._reset_email_field)
-                child.goto(urllib.parse.urljoin(self.url, src))
+                child.goto(target_u)
                 self.frames.append(child)
 
     def manual_submit(self) -> None:
@@ -1100,19 +1323,80 @@ class HtmlBackedPage:
             ]
             return _InputLocator(matched[0] if matched else None)
 
-        # Support Apply / Verify / Next / Submit button selectors (including `:not(:has-text('...'))`)
-        if sel.startswith(("a[", "button[", "a:has-text", "button:has-text")):
-            tag_want = sel.split("[")[0].split(":")[0].lower()
+        # Support Naukri chatbot drawer, bot messages, radio container, contenteditable, and LinkedIn dialog containers
+        if "botItem .msg" in sel or "botMsg .msg" in sel:
+            msgs = [s for s in self.dom.spans if "msg" in s.get("class", "").split()]
+            return _InputLocator(None, items=msgs)
+        if sel in ("[id*='ChatbotContainer']", ".chatbot_Drawer", ".chatbot_MessageContainer"):
+            drawer_divs = [
+                d for d in self.dom.divs
+                if "chatbotcontainer" in d.get("id", "").lower() or "chatbot_drawer" in d.get("class", "").lower()
+            ]
+            return _InputLocator(drawer_divs[0] if drawer_divs else None)
+        if sel == ".singleselect-radiobutton-container":
+            rc_divs = [d for d in self.dom.divs if "singleselect-radiobutton-container" in d.get("class", "")]
+            if rc_divs:
+                radios = [inp for inp in self.dom.inputs if inp.get("type", "").lower() == "radio"]
+                lbls = [{"_tag": "label", "_text": inp.get("_label", "")} for inp in radios]
+                rc_obj = types.SimpleNamespace(
+                    count=lambda: 1,
+                    is_visible=lambda: True,
+                    locator=lambda sub: _InputLocator(None, items=radios if "radio" in sub else lbls),
+                )
+                rc_obj.first = rc_obj
+                return rc_obj
+            return _InputLocator(None)
+        if "contenteditable='true'" in sel:
+            ce_divs = [d for d in self.dom.divs if d.get("contenteditable", "").lower() == "true"]
+            return _InputLocator(ce_divs[0] if ce_divs else None)
+        if sel in ("div.jobs-easy-apply-modal", "div[role='dialog']"):
+            modals = [d for d in self.dom.divs if d.get("role") == "dialog" or "jobs-easy-apply-modal" in d.get("class", "")]
+            if modals:
+                modal_proxy = types.SimpleNamespace(
+                    count=lambda: 1,
+                    is_visible=lambda: True,
+                    locator=self.locator,
+                )
+                modal_proxy.first = modal_proxy
+                return modal_proxy
+            return _InputLocator(None)
+        if "sendMsg" in sel:
+            for b in self.dom.buttons:
+                if "sendmsg" in b.get("class", "").lower():
+                    return _ButtonLocator(self, b)
+            return _ButtonLocator(self, None)
+        if sel == "#applyButtonLinkContainer a":
+            for b in self.dom.buttons:
+                if b["tag"] == "a" and "company site" in b["_text"].lower():
+                    return _ButtonLocator(self, b)
+            return _ButtonLocator(self, None)
+
+        # Support Apply / Verify / Next / Submit button selectors (including `#id`, `.class`, and `:not(...)`)
+        if sel.startswith(("a[", "button[", "a:has-text", "button:has-text", "button#", "a#", "button.", "a.")):
+            tag_want = re.split(r"[\[#.:]", sel, maxsplit=1)[0].lower()
             m_not_txt = re.search(r":not\(:has-text\((['\"])(.*?)\1\)\)", sel)
+            m_not_attr = re.search(r":not\(\[([a-z0-9_-]+)\*=['\"]([^'\"]+)['\"](?:\s+i)?\]\)", sel, re.I)
             sel_clean = re.sub(r":not\(:has-text\((['\"])(.*?)\1\)\)", "", sel)
+            sel_clean = re.sub(r":not\(\[[^\]]+\]\)", "", sel_clean)
             m_txt = re.search(r":has-text\((['\"])(.*?)\1\)", sel_clean)
-            attrs_want = re.findall(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"]\]", sel_clean, re.I)
+            m_id = re.search(r"#([a-zA-Z0-9_-]+)", sel_clean)
+            m_cls = re.search(r"\.([a-zA-Z0-9_-]+)", sel_clean)
+            attrs_eq = re.findall(r"\[([a-z0-9_-]+)=['\"]([^'\"]+)['\"](?:\s+i)?\]", sel_clean, re.I)
+            attrs_in = re.findall(r"\[([a-z0-9_-]+)\*=['\"]([^'\"]+)['\"](?:\s+i)?\]", sel_clean, re.I)
             for b in self.dom.buttons:
                 if b["tag"] != tag_want:
                     continue
-                if attrs_want and not all(b.get(k.lower(), "") == v for k, v in attrs_want):
+                if m_id and b.get("id", "") != m_id.group(1):
+                    continue
+                if m_cls and m_cls.group(1) not in b.get("class", "").split():
+                    continue
+                if attrs_eq and not all(b.get(k.lower(), "").lower() == v.lower() for k, v in attrs_eq):
+                    continue
+                if attrs_in and not all(v.lower() in b.get(k.lower(), "").lower() for k, v in attrs_in):
                     continue
                 if m_not_txt and m_not_txt.group(2).lower() in b["_text"].lower():
+                    continue
+                if m_not_attr and m_not_attr.group(2).lower() in b.get(m_not_attr.group(1).lower(), "").lower():
                     continue
                 if m_txt and m_txt.group(2).lower() not in b["_text"].lower():
                     continue
@@ -1445,7 +1729,7 @@ class TestE2EValidation(unittest.TestCase):
                     "company": "AggregatorOnlyCo",
                     "location": "Bengaluru",
                     "description": "Java Spring Boot",
-                    "apply_url": "https://www.indeed.com/viewjob?jk=999",
+                    "apply_url": "https://www.jooble.org/desc/999",
                     "source": "google_jobs_chrome",
                 },
             ]
@@ -2266,6 +2550,217 @@ a.report_out.write_text(json.dumps({"results": results}, indent=2), encoding="ut
                 reg_path.write_text(orig_reg, encoding="utf-8")
             elif reg_path.exists():
                 reg_path.unlink()
+
+    def test_e2e_linkedin_easy_apply_multistep_nosubmit_and_unseen_pause(self) -> None:
+        """E2E LinkedIn Easy Apply modal: Contact dropdowns + resume + skill YoE + unfollow + Submit, --no-submit pause, and unseen-question pause."""
+        ba = json.loads((ROOT / "config" / "board_answers.example.json").read_text(encoding="utf-8"))
+        prof = {**self.profile, "candidate": self.cand}
+
+        # 1. Full multi-step Easy Apply (auto_submit=True) -> SUBMITTED_CONFIRMED
+        p_auto = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None):
+            _, rec_ok = jba.apply_linkedin_job(
+                p_auto,
+                None,
+                f"{self.server.base_url}/mock-linkedin/easy-job",
+                prof,
+                board_answers=ba,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=True,
+                screenshots_dir=self.tmp_path / "shots_li",
+            )
+        self.assertEqual(rec_ok["apply_route"], "linkedin_easy_apply")
+        self.assertEqual(rec_ok["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec_ok["submitted"])
+        self.assertTrue(rec_ok["resume_verified"])
+        self.assertIn("skill_yoe:java", rec_ok["verified_fields"])
+
+        # 2. Manual review (--no-submit / auto_submit=False) pauses cleanly at Review without submitting!
+        p_rev = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None):
+            _, rec_rev = jba.apply_linkedin_job(
+                p_rev,
+                None,
+                f"{self.server.base_url}/mock-linkedin/easy-job",
+                prof,
+                board_answers=ba,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=False,
+                screenshots_dir=self.tmp_path / "shots_li",
+            )
+        self.assertEqual(rec_rev["status"], "FILLED_PENDING_SUBMIT")
+        self.assertFalse(rec_rev["submitted"])
+
+        # 3. Unseen required question pauses cleanly (NEEDS_HUMAN_INPUT) — zero fabrication!
+        p_unseen = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None):
+            _, rec_un = jba.apply_linkedin_job(
+                p_unseen,
+                None,
+                f"{self.server.base_url}/mock-linkedin/easy-unseen",
+                prof,
+                board_answers=ba,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=True,
+                screenshots_dir=self.tmp_path / "shots_li",
+            )
+        self.assertEqual(rec_un["status"], "NEEDS_HUMAN_INPUT")
+        self.assertFalse(rec_un["submitted"])
+        self.assertTrue(any("lunar" in u["label"].lower() for u in rec_un["unanswered_required"]))
+
+    def test_e2e_linkedin_external_redirect_hands_off_to_ats_autofill(self) -> None:
+        """E2E LinkedIn External Apply -> redirects to company Greenhouse page -> hands off directly to ats_autofill."""
+        prof = {**self.profile, "candidate": self.cand}
+        page = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None), patch.object(af.time, "sleep", lambda _s: None):
+            _, rec = jba.apply_linkedin_job(
+                page,
+                None,
+                f"{self.server.base_url}/mock-linkedin/external-job",
+                prof,
+                ats_handoff_fn=af.process_application_tab,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=False,
+                screenshots_dir=self.tmp_path / "shots_li_ext",
+                snapshots_dir=None,
+            )
+        self.assertEqual(rec["apply_route"], "linkedin_external_career_site")
+        self.assertIn("/greenhouse/job/101", rec["redirected_to_url"])
+        self.assertIn("first_name", rec["verified_fields"])
+        self.assertIn("email", rec["verified_fields"])
+        self.assertTrue(rec["resume_verified"])
+        self.assertEqual(rec["status"], "FILLED_PENDING_SUBMIT")
+
+    def test_e2e_naukri_chatbot_drawer_and_company_site_redirect(self) -> None:
+        """E2E Naukri Recruiter Chatbot Drawer (radio + contenteditable + unseen pause) AND 'Apply on company site' -> Workday handoff."""
+        ba = json.loads((ROOT / "config" / "board_answers.example.json").read_text(encoding="utf-8"))
+        prof = {**self.profile, "candidate": self.cand}
+
+        # 1. Naukri Chatbot Drawer: Radio (.singleselect-radiobutton-container) + Contenteditable (div.textArea) -> SUBMITTED_CONFIRMED
+        p_chat = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None):
+            _, rec_chat = jba.apply_naukri_job(
+                p_chat,
+                None,
+                f"{self.server.base_url}/mock-naukri/chat-job",
+                prof,
+                board_answers=ba,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=True,
+                screenshots_dir=self.tmp_path / "shots_nk",
+            )
+        self.assertEqual(rec_chat["apply_route"], "naukri_chatbot")
+        self.assertEqual(rec_chat["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec_chat["submitted"])
+        self.assertEqual(len(rec_chat["chatbot_transcript"]), 2)
+        self.assertEqual(rec_chat["chatbot_transcript"][0]["widget"], "radio")
+        self.assertEqual(rec_chat["chatbot_transcript"][1]["widget"], "contenteditable")
+
+        # 2. Naukri Chatbot unseen question -> pauses cleanly (NEEDS_HUMAN_INPUT)
+        p_unseen = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None):
+            _, rec_un = jba.apply_naukri_job(
+                p_unseen,
+                None,
+                f"{self.server.base_url}/mock-naukri/chat-unseen",
+                prof,
+                board_answers=ba,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=True,
+                screenshots_dir=self.tmp_path / "shots_nk",
+            )
+        self.assertEqual(rec_un["status"], "NEEDS_HUMAN_INPUT")
+        self.assertFalse(rec_un["submitted"])
+        self.assertTrue(any("submarine" in u["label"].lower() for u in rec_un["unanswered_required"]))
+
+        # 3. Naukri "Apply on company site" (#company-site-button) -> Workday ats_autofill handoff!
+        p_ext = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None), patch.object(af.time, "sleep", lambda _s: None):
+            _, rec_ext = jba.apply_naukri_job(
+                p_ext,
+                None,
+                f"{self.server.base_url}/mock-naukri/external-job",
+                prof,
+                ats_handoff_fn=af.process_application_tab,
+                ats_resolver=af.resolve_verified_screening_answer,
+                scorer=af._option_match_score,
+                auto_submit=False,
+                screenshots_dir=self.tmp_path / "shots_nk",
+                snapshots_dir=None,
+            )
+        self.assertEqual(rec_ext["apply_route"], "naukri_external_career_site")
+        self.assertIn("/workday/apply/555", rec_ext["redirected_to_url"])
+        self.assertIn("first_name", rec_ext["verified_fields"])
+        self.assertTrue(rec_ext["resume_verified"])
+
+    def test_e2e_indeed_turnstile_pause_external_handoff_and_bullhorn_portal(self) -> None:
+        """E2E Indeed Cloudflare Turnstile clean pause, Indeed external career redirect, and Bullhorn Career Portal submit."""
+        prof = {
+            **self.profile,
+            "candidate": self.cand,
+            "verified_application_answers": {
+                **self.profile.get("verified_application_answers", {}),
+                "privacy_consent": "Yes",
+            },
+        }
+
+        # 1. Indeed Turnstile / CAPTCHA pauses immediately — NEVER bypasses!
+        p_cap = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None):
+            _, rec_cap = jba.apply_indeed_job(
+                p_cap,
+                None,
+                f"{self.server.base_url}/mock-indeed/turnstile",
+                prof,
+                auto_submit=True,
+                screenshots_dir=None,
+            )
+        self.assertEqual(rec_cap["status"], "CAPTCHA_PAUSED")
+        self.assertTrue(rec_cap["captcha_detected"])
+        self.assertFalse(rec_cap["submitted"])
+
+        # 2. Indeed "Apply on company site" -> Greenhouse ats_autofill handoff
+        p_ind_ext = HtmlBackedPage()
+        with patch.object(jba.time, "sleep", lambda _s: None), patch.object(af.time, "sleep", lambda _s: None):
+            _, rec_ind_ext = jba.apply_indeed_job(
+                p_ind_ext,
+                None,
+                f"{self.server.base_url}/mock-indeed/external-job",
+                prof,
+                ats_handoff_fn=af.process_application_tab,
+                auto_submit=False,
+                screenshots_dir=None,
+                snapshots_dir=None,
+            )
+        self.assertEqual(rec_ind_ext["apply_route"], "indeed_external_career_site")
+        self.assertIn("/greenhouse/job/101", rec_ind_ext["redirected_to_url"])
+        self.assertTrue(rec_ind_ext["resume_verified"])
+
+        # 3. Bullhorn Career Portal <novo-modal> form fill + data-automation-id="apply-modal-save" Submit!
+        p_bh = HtmlBackedPage()
+        with patch.object(af.time, "sleep", lambda _s: None):
+            _, rec_bh = af.process_application_tab(
+                p_bh,
+                None,
+                f"{self.server.base_url}/bullhorn/job/402",
+                f"{self.server.base_url}/bullhorn/job/402",
+                prof,
+                auto_submit=True,
+                use_gmail_otp=False,
+                screenshots_dir=self.tmp_path / "shots_bh",
+                snapshots_dir=None,
+            )
+        self.assertEqual(rec_bh["status"], "SUBMITTED_CONFIRMED")
+        self.assertTrue(rec_bh["submitted"])
+        self.assertTrue(rec_bh["resume_verified"])
+        self.assertIn("first_name", rec_bh["verified_fields"])
+        self.assertIn("email", rec_bh["verified_fields"])
 
 
 if __name__ == "__main__":

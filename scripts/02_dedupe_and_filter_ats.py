@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-Stage 2: Deduplicate discovered jobs and keep ONLY direct employer career sites
-or supported ATS links (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, etc.).
+Stage 2: Deduplicate discovered jobs, prefer direct employer/ATS links (Workday, Greenhouse,
+Lever, Ashby, Bullhorn, SmartRecruiters, etc.), and retain supported Google Jobs job-board links
+(LinkedIn, Naukri, Indeed, Instahyre, Wellfound) at lower priority so direct employer links always
+win when both exist while job-board-only postings route cleanly into scripts/job_board_appliers.py.
 """
 
 from __future__ import annotations
@@ -22,13 +24,14 @@ DEFAULT_OUTPUT = ROOT / "data" / "filtered" / "filtered_jobs.json"
 
 TRACKING_PARAM_PREFIXES = ("utm_", "fbclid", "gclid", "mc_", "trk", "ref", "src", "source", "li_", "gh_src")
 TRACKING_EXACT_KEYS = {"sa", "usg", "ved", "ei", "sxsrf", "si", "s", "origin", "from", "campaign", "medium"}
-KEEP_QUERY_KEYS = {"gh_jid", "jid", "jobid", "job_id", "id", "req", "reqid", "postingid", "openingid", "pid", "positionid"}
+KEEP_QUERY_KEYS = {"gh_jid", "jid", "jobid", "job_id", "id", "req", "reqid", "postingid", "openingid", "pid", "positionid", "jk", "vjk"}
 
 ATS_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
     ("workday", ("myworkdayjobs.com", "workday.com", "wd1.", "wd3.", "wd5.")),
     ("greenhouse", ("greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io")),
     ("lever", ("lever.co", "jobs.lever.co")),
     ("ashby", ("ashbyhq.com", "jobs.ashbyhq.com")),
+    ("bullhorn", ("bullhornstaffing.com",)),
     ("smartrecruiters", ("smartrecruiters.com",)),
     ("icims", ("icims.com",)),
     ("bamboohr", ("bamboohr.com",)),
@@ -48,6 +51,7 @@ ATS_PRIORITY = {
     "lever": 98,
     "ashby": 96,
     "workday": 94,
+    "bullhorn": 91,
     "smartrecruiters": 90,
     "oracle_cloud": 85,
     "icims": 82,
@@ -61,6 +65,9 @@ ATS_PRIORITY = {
     "company_career_site": 88,
     "linkedin": 65,
     "naukri": 64,
+    "indeed": 63,
+    "instahyre": 62,
+    "wellfound": 61,
 }
 
 
@@ -89,9 +96,9 @@ def clean_url(raw_url: str) -> str:
 
 
 def domain_matches(host: str, domain_list: list[str]) -> bool:
-    host = host.lower().lstrip("www.")
+    host = host.lower().removeprefix("www.")
     for d in domain_list:
-        dl = d.lower().lstrip("www.")
+        dl = d.lower().removeprefix("www.")
         if host == dl or host.endswith("." + dl):
             return True
     return False
@@ -129,6 +136,25 @@ def classify_url(
     if host == "naukri.com" or host.endswith(".naukri.com"):
         if "/job-listings" in path or "/mnjuser/" in path or "/job/" in path:
             return True, "naukri", ATS_PRIORITY["naukri"]
+        return False, "aggregator", 0
+
+    # Allow Indeed job postings returned by Google Jobs (priority 63 -> direct ATS 70-100 always wins!)
+    if host == "indeed.com" or host.endswith(".indeed.com"):
+        ql = (parsed.query or "").lower()
+        if any(p in path for p in ("/viewjob", "/rc/clk", "/pagead/clk", "/job/", "/jobs")) or "jk=" in ql or "vjk=" in ql or "smartapply.indeed.com" in host:
+            return True, "indeed", ATS_PRIORITY["indeed"]
+        return False, "aggregator", 0
+
+    # Allow Instahyre job postings (priority 62)
+    if host == "instahyre.com" or host.endswith(".instahyre.com"):
+        if any(p in path for p in ("/job-", "/jobs/", "/candidate/opportunities")):
+            return True, "instahyre", ATS_PRIORITY["instahyre"]
+        return False, "aggregator", 0
+
+    # Allow Wellfound job postings (priority 61)
+    if host == "wellfound.com" or host.endswith(".wellfound.com"):
+        if "/jobs/" in path or "/l/" in path:
+            return True, "wellfound", ATS_PRIORITY["wellfound"]
         return False, "aggregator", 0
 
     for ats_name, needles in ATS_PATTERNS:

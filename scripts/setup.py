@@ -33,6 +33,7 @@ def init_local_configs(root: pathlib.Path = ROOT) -> list[str]:
     created: list[str] = []
     pairs = [
         (root / "config" / "candidate_profile.example.json", root / "config" / "candidate_profile.json"),
+        (root / "config" / "board_answers.example.json", root / "config" / "board_answers.json"),
         (root / "config" / "resume_data.example.json", root / "config" / "resume_data.json"),
         (root / "config" / "naukri_preferences.example.md", root / "config" / "naukri_preferences.md"),
     ]
@@ -63,8 +64,12 @@ def install_plugin_bundle(
     dst_plugin = plugins_dir / PLUGIN_ID
     dst_plugin.parent.mkdir(parents=True, exist_ok=True)
     if dst_plugin.exists():
-        shutil.rmtree(dst_plugin)
-    shutil.copytree(src_plugin, dst_plugin)
+        try:
+            shutil.rmtree(dst_plugin)
+        except OSError:
+            # On Windows, Antigravity may hold a directory handle while running; overwrite in-place cleanly.
+            pass
+    shutil.copytree(src_plugin, dst_plugin, dirs_exist_ok=True)
 
     # Wire live mcp_config.json pointing directly to this clone's built-in stdio MCP server
     mcp_server_path = (root / "scripts" / "mcp_server.py").resolve()
@@ -122,8 +127,8 @@ def main() -> None:
     print("  1. Edit config/candidate_profile.json & config/resume_data.json with your real details (git-ignored).")
     print("  2. (Optional) Build an ATS .docx resume with Workday 2,000-char role checks:")
     print("       python scripts/build_resume_docx.py")
-    print("  3. Run active Google Jobs + direct portals discovery (safe dry-run):")
-    print("       python scripts/run_pipeline.py --source all --min-score 70 --mode dry-run")
+    print("  3. Run active Google Jobs discovery (exclusive default, safe dry-run):")
+    print("       python scripts/run_pipeline.py --source google --min-score 70 --mode dry-run")
     print("  4. Verify Chrome autofill safely against the local mock ATS server:")
     print("       python tests/test_e2e_validation.py --live-browser")
 

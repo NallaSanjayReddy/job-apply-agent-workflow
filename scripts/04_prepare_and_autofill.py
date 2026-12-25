@@ -35,10 +35,10 @@ AUTOFILL_REPORT_JSON = ROOT / "data" / "matched" / "autofill_report.json"
 ATS_AUTOFILL_SCRIPT = ROOT / "scripts" / "ats_autofill.py"
 
 AUTOFILL_SUPPORTED_ATS = {
-    "workday", "lever", "greenhouse", "ashby",
+    "workday", "lever", "greenhouse", "ashby", "bullhorn",
     "smartrecruiters", "workable", "bamboohr", "recruitee", "rippling",
     "oracle_cloud", "icims", "eightfold", "phenom", "jobvite", "successfactors", "taleo",
-    "company_career_site", "linkedin", "naukri",
+    "company_career_site", "linkedin", "naukri", "indeed", "instahyre", "wellfound",
 }
 # Once a job reaches one of these statuses, subsequent autofill/open-portals runs skip it to prevent duplicates.
 # PREPARED_DRY_RUN, AUTOFILL_FAILED, FILLED_PENDING_SUBMIT, NO_FORM_DETECTED, and VALIDATION_ERROR remain retryable!

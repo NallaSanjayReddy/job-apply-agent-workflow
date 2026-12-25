@@ -2,6 +2,7 @@
 config/candidate_profile.json
 config/candidate_profile.backup*.json
 config/imported_portal_answers.json
+config/board_answers.json
 config/resume_data.json
 config/naukri_preferences.md
 config/career_pages_catalog.json

@@ -41,7 +41,11 @@ chmod +x ./bootstrap.sh
 
 ## Step 2 — Drop Your Private Resume & Profile (Git-Ignored, Never Committed)
 
-The bootstrap creates three private local files from `.example` templates (all listed in `.gitignore`):
+The bootstrap creates four private local files from `.example` templates (all listed in `.gitignore`):
+- `config/candidate_profile.json`
+- `config/board_answers.json` *(verified Q&A for Naukri Recruiter Chatbot Drawer, LinkedIn Easy Apply & Indeed Apply)*
+- `config/resume_data.json`
+- `config/naukri_preferences.md`
 
 1. Copy your `.docx` or `.pdf` resume into **`./resume/`** (for example: `resume\My_Resume.docx`), **or** fill `config/resume_data.json` and generate a fresh Workday-safe ATS `.docx` with:
    ```powershell
@@ -83,18 +87,17 @@ Before touching any real company career portal, verify Chrome launches, fills fi
 
 ## Step 4 — Daily Run Commands
 
-### A. Scrape Google Jobs + LinkedIn + Naukri + Direct Portals → Score → Verified Auto-Apply Top 5
+### A. Default Exclusive Google Jobs Search → Score → Apply Across Direct ATS & Job Boards (LinkedIn Easy Apply, Naukri Chatbot, Indeed, Bullhorn & External Redirects)
 ```powershell
-# 1. Discover from Google Jobs + LinkedIn + Naukri + Direct Portals & score 0-100 (dry-run)
-.\.venv\Scripts\python.exe scripts\run_pipeline.py --source all --google-backend chrome --min-score 70 --mode dry-run --max-apply 10
+# 1. Discover exclusively via Google Jobs (default --source google) & score 0-100 (dry-run)
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --google-backend chrome --min-score 70 --mode dry-run --max-apply 10
 
-# Or pull LinkedIn or Naukri specifically:
-.\.venv\Scripts\python.exe scripts\run_pipeline.py --source linkedin --min-score 70 --mode dry-run
-.\.venv\Scripts\python.exe scripts\run_pipeline.py --source naukri --min-score 70 --mode dry-run
+# Or target specific companies strictly through Google Jobs:
+.\.venv\Scripts\python.exe scripts\run_pipeline.py --source google --companies "Stripe,Google,Uber,Microsoft,Razorpay" --min-score 70 --mode dry-run
 
-# 2. Review data\matched\match_report.md and data\matched\packets\*.md
+# 2. Review data\matched\match_report.md, data\matched\packets\*.md, and fill any needed answers in config\board_answers.json
 
-# 3a. Default Verified Auto-Apply (+ Continuous Chrome DevTools Inspection + Gmail Verification Code + Auto-Submit):
+# 3a. Default Verified Auto-Apply (routes direct ATS + Bullhorn to ats_autofill.py, and LinkedIn Easy Apply / Naukri Recruiter Chatbot / Indeed / External Company-Site Redirects via job_board_appliers.py):
 .\.venv\Scripts\python.exe scripts\04_prepare_and_autofill.py --mode auto-apply --max-apply 5
 
 # 3b. Optional manual-review mode (pause before Submit):

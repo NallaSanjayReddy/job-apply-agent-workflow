@@ -166,7 +166,12 @@ def extract_apply_links_from_anchors(anchors: list[tuple[str, str]]) -> list[dic
             "apply" in label.lower()
             or any(
                 hint in host or hint in path
-                for hint in ("myworkdayjobs", "greenhouse", "lever.co", "ashbyhq", "smartrecruiters", "icims", "career", "jobs", "apply", "job")
+                for hint in (
+                    "myworkdayjobs", "greenhouse", "lever.co", "ashbyhq", "smartrecruiters",
+                    "bullhornstaffing", "icims", "oraclecloud", "bamboohr", "workable",
+                    "linkedin.com/jobs", "naukri.com", "indeed.com", "instahyre.com", "wellfound.com",
+                    "career", "jobs", "apply", "job",
+                )
             )
         )
         if looks_like_apply and url not in seen:
@@ -230,9 +235,11 @@ def scrape_google_jobs_chrome(
     queries: list[dict[str, Any]],
     headless: bool = False,
     pause_on_captcha: bool = True,
+    cdp_port: int = 9222,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """
-    Actively search Google Jobs in an isolated Chrome/Playwright browser session.
+    Actively search Google Jobs in Chrome via Playwright (attaches to live CDP Chrome on port 9222
+    if already open, otherwise launches isolated Chrome / Playwright Chromium — never Microsoft Edge).
     Pauses cleanly for human completion on any consent/CAPTCHA gate (never bypasses).
     """
     try:
@@ -249,25 +256,41 @@ def scrape_google_jobs_chrome(
     errors: list[str] = []
     ISOLATED_CHROME_PROFILE.mkdir(parents=True, exist_ok=True)
 
+    def _cdp_available() -> bool:
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(f"http://127.0.0.1:{cdp_port}/json/version", timeout=1.0) as r:
+                if r.status == 200:
+                    banner = str(json.loads(r.read().decode("utf-8", errors="replace")).get("Browser") or "").lower()
+                    return "edg/" not in banner
+        except Exception:
+            pass
+        return False
+
     try:
         with sync_playwright() as pw:
-            try:
-                context = pw.chromium.launch_persistent_context(
-                    user_data_dir=str(ISOLATED_CHROME_PROFILE),
-                    channel="chrome",
-                    headless=headless,
-                    viewport={"width": 1440, "height": 900},
-                    locale="en-US",
-                )
-            except Exception:
-                context = pw.chromium.launch_persistent_context(
-                    user_data_dir=str(ISOLATED_CHROME_PROFILE),
-                    headless=headless,
-                    viewport={"width": 1440, "height": 900},
-                    locale="en-US",
-                )
-
-            page = context.pages[0] if context.pages else context.new_page()
+            attached_browser = None
+            if not headless and _cdp_available() and hasattr(pw.chromium, "connect_over_cdp"):
+                attached_browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{cdp_port}")
+                context = attached_browser.contexts[0] if attached_browser.contexts else attached_browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")
+                page = context.new_page()
+            else:
+                try:
+                    context = pw.chromium.launch_persistent_context(
+                        user_data_dir=str(ISOLATED_CHROME_PROFILE),
+                        channel="chrome",
+                        headless=headless,
+                        viewport={"width": 1440, "height": 900},
+                        locale="en-US",
+                    )
+                except Exception:
+                    context = pw.chromium.launch_persistent_context(
+                        user_data_dir=str(ISOLATED_CHROME_PROFILE),
+                        headless=headless,
+                        viewport={"width": 1440, "height": 900},
+                        locale="en-US",
+                    )
+                page = context.pages[0] if context.pages else context.new_page()
             page.set_default_timeout(12000)
 
             for q in queries:
@@ -415,7 +438,14 @@ def scrape_google_jobs_chrome(
                 print(f"[Google Jobs | Chrome] Extracted {count} jobs for '{query_text}' ({location or 'Any'})", flush=True)
                 time.sleep(random.uniform(2.5, 4.0))
 
-            context.close()
+            if attached_browser is not None:
+                try:
+                    page.close()
+                except Exception:
+                    pass
+                attached_browser.close()
+            else:
+                context.close()
     except Exception as exc:
         msg = f"Google Jobs Chrome Playwright error: {exc}"
         errors.append(msg)

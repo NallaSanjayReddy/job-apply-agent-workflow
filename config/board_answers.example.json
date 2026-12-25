@@ -1,0 +1,33 @@
+{
+  "note": "Copy to git-ignored config/board_answers.json (created automatically by scripts/setup.py). Store ONLY verified answers for Naukri Recruiter Chatbot Drawer, LinkedIn Easy Apply, and Indeed Apply screening questions. Any blank or REVIEW_REQUIRED entry is NEVER guessed and pauses cleanly (NEEDS_HUMAN_INPUT). Never put passwords, SSN, Aadhaar, PAN, passport, bank details, or DOB here.",
+  "unfollow_company_on_linkedin": true,
+  "fuzzy_match_cutoff": 0.78,
+  "skill_experience_years": {
+    "java": "4",
+    "spring boot": "4",
+    "microservices": "4",
+    "python": "3",
+    "sql": "4",
+    "kafka": "3",
+    "aws": "3",
+    "docker": "3",
+    "kubernetes": "2"
+  },
+  "qa_pairs": {
+    "how many years of total experience do you have": "4.5",
+    "what is your total work experience": "4.5",
+    "current location": "Bengaluru",
+    "preferred job location": "Bengaluru",
+    "are you comfortable commuting to this job's location": "REVIEW_REQUIRED",
+    "are you comfortable working in a hybrid setting": "Yes",
+    "are you willing to relocate": "REVIEW_REQUIRED",
+    "what is your notice period": "REVIEW_REQUIRED",
+    "how soon can you join": "REVIEW_REQUIRED",
+    "what is your current ctc": "REVIEW_REQUIRED",
+    "what is your expected ctc": "REVIEW_REQUIRED",
+    "do you require visa sponsorship": "REVIEW_REQUIRED",
+    "are you legally authorized to work in india": "REVIEW_REQUIRED",
+    "highest educational qualification": "B.Tech",
+    "have you completed bachelor's degree": "Yes"
+  }
+}

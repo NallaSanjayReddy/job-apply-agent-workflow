@@ -45,6 +45,7 @@ pimp = load_module("pimp", SCRIPTS / "import_portal_answers.py")
 livecdp = load_module("livecdp", SCRIPTS / "live_devtools_agent.py")
 wd = load_module("wd", SCRIPTS / "dom_widget_driver.py")
 gvs = load_module("gvs", SCRIPTS / "generate_validated_script.py")
+jba = load_module("jba", SCRIPTS / "job_board_appliers.py")
 
 
 class TestSdeJobWorkflow(unittest.TestCase):
@@ -273,6 +274,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "live_chrome_batch_act",
                 "live_chrome_eval_js",
                 "live_chrome_auto_apply",
+                "manage_board_answers",
                 "generate_validated_apply_script",
                 "record_application_result",
             ):
@@ -1450,8 +1452,9 @@ class TestSdeJobWorkflow(unittest.TestCase):
         self.assertEqual(nk_html_jobs[0]["apply_url"], "https://www.naukri.com/job-listings-backend-sde-groww-99887766")
         self.assertIn("Spring Boot", nk_html_jobs[0]["description"])
 
-        # 4. Stage 2 priority: Direct Greenhouse (100) beats LinkedIn (65) on duplicate;
-        #    standalone LinkedIn Easy Apply (65) & Naukri (64) are KEPT; non-job LinkedIn & Indeed are DROPPED!
+        # 4. Stage 2 priority: Direct Greenhouse (100) & Bullhorn (91) beat LinkedIn (65) / Naukri (64) / Indeed (63)
+        #    on duplicate; standalone LinkedIn/Naukri/Indeed/Instahyre/Wellfound job links ARE KEPT;
+        #    non-job LinkedIn profiles & spam aggregators (Jooble) are DROPPED!
         mixed_raw = [
             {
                 "title": "Senior Java Backend Engineer",
@@ -1462,7 +1465,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
                     {"url": "https://www.linkedin.com/jobs/view/4502200408", "platform": "LinkedIn"},
                     {"url": "https://boards.greenhouse.io/stripe/jobs/555123", "platform": "Company Direct"},
                 ],
-                "source": "linkedin_guest",
+                "source": "google_jobs_chrome",
             },
             {
                 "title": "SDE 2 - Distributed Systems (Java)",
@@ -1470,9 +1473,25 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "location": "Bengaluru, India",
                 "description": "Java, Spring Boot, Microservices, Kafka, Redis, PostgreSQL, AWS, 4+ years.",
                 "apply_url": "https://www.linkedin.com/jobs/view/4502299999",
-                "source": "linkedin_guest",
+                "source": "google_jobs_chrome",
             },
             nk_api_jobs[0],
+            {
+                "title": "Backend Software Engineer - Java",
+                "company": "IndeedDirectCo",
+                "location": "Bengaluru, India",
+                "description": "Java, Spring Boot, Kafka, Redis, PostgreSQL, AWS, 4+ years.",
+                "apply_url": "https://in.indeed.com/viewjob?jk=abc987654",
+                "source": "google_jobs_chrome",
+            },
+            {
+                "title": "Senior Backend Engineer (Java)",
+                "company": "BullhornClientCo",
+                "location": "Bengaluru, India",
+                "description": "Java 21, Spring Boot, Microservices, Kafka, AWS, 4+ years.",
+                "apply_url": "https://public-rest33.bullhornstaffing.com/portal/#/jobs/402",
+                "source": "google_jobs_chrome",
+            },
             {
                 "title": "Random Profile Link",
                 "company": "NoiseCo",
@@ -1486,7 +1505,7 @@ class TestSdeJobWorkflow(unittest.TestCase):
                 "company": "SpamAggregator",
                 "location": "India",
                 "description": "Java",
-                "apply_url": "https://www.indeed.com/viewjob?jk=999",
+                "apply_url": "https://www.jooble.org/desc/999888",
                 "source": "google_jobs",
             },
         ]
@@ -1496,20 +1515,74 @@ class TestSdeJobWorkflow(unittest.TestCase):
             blocked_domains=self.search_cfg["blocked_aggregator_domains"],
         )
         self.assertEqual(stats["dropped_non_direct_or_aggregator"], 2)
-        self.assertEqual(len(kept), 3)
+        self.assertEqual(len(kept), 5)
         by_co = {j["company"]: j for j in kept}
         self.assertEqual(by_co["Stripe"]["ats_platform"], "greenhouse")
+        self.assertEqual(by_co["BullhornClientCo"]["ats_platform"], "bullhorn")
         self.assertEqual(by_co["Razorpay"]["ats_platform"], "linkedin")
         self.assertEqual(by_co["Swiggy"]["ats_platform"], "naukri")
+        self.assertEqual(by_co["IndeedDirectCo"]["ats_platform"], "indeed")
 
-        # 5. Stage 3 & Stage 4 support LinkedIn & Naukri cleanly
+        # 5. Stage 3 & Stage 4 support LinkedIn, Naukri, Indeed & Bullhorn cleanly
         scored_li = s3.score_job(by_co["Razorpay"], self.profile)
         scored_nk = s3.score_job(by_co["Swiggy"], self.profile)
+        scored_in = s3.score_job(by_co["IndeedDirectCo"], self.profile)
+        scored_bh = s3.score_job(by_co["BullhornClientCo"], self.profile)
         self.assertEqual(scored_li["score_breakdown"]["ats_readiness"], 5)
         self.assertEqual(scored_nk["score_breakdown"]["ats_readiness"], 5)
+        self.assertEqual(scored_in["score_breakdown"]["ats_readiness"], 5)
+        self.assertEqual(scored_bh["score_breakdown"]["ats_readiness"], 7)
         self.assertEqual(scored_li["tier"], "HIGH")
-        self.assertIn("linkedin", s4.AUTOFILL_SUPPORTED_ATS)
-        self.assertIn("naukri", s4.AUTOFILL_SUPPORTED_ATS)
+        for plat in ("linkedin", "naukri", "indeed", "bullhorn", "instahyre", "wellfound"):
+            self.assertIn(plat, s4.AUTOFILL_SUPPORTED_ATS)
+
+    def test_google_jobs_is_exclusive_default_and_board_answer_store_redacts_secrets(self) -> None:
+        """Verify Google Jobs is the default discovery source and board_answers store enforces strict zero-fabrication & secret redaction."""
+        # 1. Confirm --source defaults to 'google' in Stage 1 and master orchestrator
+        s1_src = (SCRIPTS / "01_discover_jobs.py").read_text(encoding="utf-8")
+        rp_src = (SCRIPTS / "run_pipeline.py").read_text(encoding="utf-8")
+        self.assertIn('default="google"', s1_src)
+        self.assertIn('default="google"', rp_src)
+
+        # 2. Board detection covers all 5 job boards and returns None for direct ATS portals
+        self.assertEqual(jba.detect_job_board("https://www.linkedin.com/jobs/view/4502200408"), "linkedin")
+        self.assertEqual(jba.detect_job_board("https://www.naukri.com/job-listings-java-123"), "naukri")
+        self.assertEqual(jba.detect_job_board("https://in.indeed.com/viewjob?jk=abc123"), "indeed")
+        self.assertEqual(jba.detect_job_board("https://www.instahyre.com/job-42-backend"), "instahyre")
+        self.assertEqual(jba.detect_job_board("https://wellfound.com/jobs/999-java-sde"), "wellfound")
+        self.assertIsNone(jba.detect_job_board("https://boards.greenhouse.io/stripe/jobs/999"))
+        self.assertIsNone(jba.detect_job_board("https://public-rest33.bullhornstaffing.com/portal/#/jobs/402"))
+
+        # 3. Verified Q&A resolution: exact, fuzzy, skill YoE, profile fallback, REVIEW_REQUIRED refusal, and secret refusal
+        ba = json.loads((ROOT / "config" / "board_answers.example.json").read_text(encoding="utf-8"))
+        hit_exact = jba.resolve_board_answer("How many years of total experience do you have?", self.profile, ba, ats_resolver=af.resolve_verified_screening_answer)
+        self.assertIsNotNone(hit_exact)
+        self.assertEqual(hit_exact[1], "4.5")
+
+        hit_fuzzy = jba.resolve_board_answer("How many years of total work experience have you got?", self.profile, ba, ats_resolver=af.resolve_verified_screening_answer)
+        self.assertIsNotNone(hit_fuzzy)
+        self.assertEqual(hit_fuzzy[1], "4.5")
+
+        hit_skill = jba.resolve_board_answer("How many years of hands-on experience do you have with Spring Boot?", self.profile, ba, ats_resolver=af.resolve_verified_screening_answer)
+        self.assertIsNotNone(hit_skill)
+        self.assertEqual(hit_skill[1], "4")
+
+        # REVIEW_REQUIRED & unseen questions MUST return None (zero fabrication!)
+        self.assertIsNone(jba.resolve_board_answer("What is your expected CTC?", self.profile, ba, ats_resolver=af.resolve_verified_screening_answer))
+        self.assertIsNone(jba.resolve_board_answer("Do you have an active security clearance for lunar missions?", self.profile, ba, ats_resolver=af.resolve_verified_screening_answer))
+        self.assertIsNone(jba.resolve_board_answer("Enter your Social Security Number", self.profile, ba, ats_resolver=af.resolve_verified_screening_answer))
+
+        # 4. Safe persistence refuses secrets and REVIEW_REQUIRED
+        with tempfile.TemporaryDirectory() as tmp:
+            ba_path = pathlib.Path(tmp) / "board_answers.json"
+            bad_secret = jba.save_board_answer("Enter your Aadhaar Number", "1234-5678-9012", path=ba_path)
+            self.assertFalse(bad_secret["ok"])
+            bad_review = jba.save_board_answer("Expected CTC", "REVIEW_REQUIRED", path=ba_path)
+            self.assertFalse(bad_review["ok"])
+            good = jba.save_board_answer("Are you open to Bengaluru hybrid?", "Yes", path=ba_path)
+            self.assertTrue(good["ok"])
+            reloaded = jba.load_board_answers(ba_path)
+            self.assertEqual(reloaded["qa_pairs"]["are you open to bengaluru hybrid"], "Yes")
 
     def test_oracle_jpmorgan_pin_parsing_company_hints_and_env_credentials(self) -> None:
         """Verify Oracle/JPMorgan Gmail PIN parsing, host company hints, and masked job_userid/job_password loading."""

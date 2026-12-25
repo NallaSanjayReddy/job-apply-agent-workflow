@@ -120,7 +120,7 @@ try {
         Write-Log "Running 4-stage direct-portal & Google Jobs discovery pipeline (dry-run) using $pythonExe..."
         Push-Location $repoRoot
         try {
-            $out = & $pythonExe (Join-Path $repoRoot 'scripts\run_pipeline.py') --source all --min-score $MinScore --mode dry-run --max-apply 10 2>&1
+            $out = & $pythonExe (Join-Path $repoRoot 'scripts\run_pipeline.py') --source google --min-score $MinScore --mode dry-run --max-apply 10 2>&1
             $code = $LASTEXITCODE
             ($out | Out-String).Trim() | ForEach-Object { if ($_) { Add-Content -Path $logFile -Value $_ -Encoding UTF8 } }
             Write-Log "Pipeline finished with exit code $code."

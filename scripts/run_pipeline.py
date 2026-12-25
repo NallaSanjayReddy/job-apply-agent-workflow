@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Master CLI Orchestrator for the Self-Contained SDE Direct-Career-Portal Workflow:
-  Stage 1: Discover jobs (Direct Company Portals JSON APIs + optional Google Jobs Chrome Playwright)
-  Stage 2: Deduplicate & keep ONLY direct employer / ATS links (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, etc.)
+Master CLI Orchestrator for the Self-Contained Google-Jobs-First SDE Application Workflow:
+  Stage 1: Discover jobs (Google Jobs Search EXCLUSIVE DEFAULT via Chrome/Playwright or SerpApi; optional --source portals/registry/linkedin/naukri/all)
+  Stage 2: Deduplicate, prioritize direct employer/ATS links (Workday, Greenhouse, Lever, Ashby, Bullhorn, etc.), and retain job-board links (LinkedIn, Naukri, Indeed, Instahyre, Wellfound)
   Stage 3: SDE Job Role Matcher (0-100 relevance scoring + pending queue + Markdown scorecard)
-  Stage 4: Generate per-job prep packets + verified Chrome DevTools auto-apply & Gmail OTP submission
+  Stage 4: Generate per-job prep packets + verified Chrome DevTools auto-apply across direct ATS portals AND job boards (LinkedIn Easy Apply + external redirect, Naukri 1-click & Recruiter Chatbot + company-site redirect, Indeed Apply + external redirect, Bullhorn, Instahyre, Wellfound)
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ def run_step(label: str, cmd: list[str]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained Google Jobs, LinkedIn, Naukri & Direct Career Portal workflow.")
-    parser.add_argument("--source", choices=("google", "portals", "registry", "linkedin", "naukri", "all"), default="all")
+    parser = argparse.ArgumentParser(description="Run the 4-stage self-contained Google-Jobs-First SDE application workflow (with LinkedIn, Naukri, Indeed, Bullhorn & direct ATS apply).")
+    parser.add_argument("--source", choices=("google", "portals", "registry", "linkedin", "naukri", "all"), default="google")
     parser.add_argument("--google-backend", choices=("auto", "chrome", "serpapi"), default="auto")
     parser.add_argument("--linkedin-backend", choices=("auto", "guest", "chrome"), default="auto")
     parser.add_argument("--linkedin-url", default="", help="Optional pasted LinkedIn Jobs search or alert URL.")

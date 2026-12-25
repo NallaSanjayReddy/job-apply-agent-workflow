@@ -58,6 +58,7 @@ def _load_sibling(name: str, filename: str):
 _otp_mod = _load_sibling("gmail_otp_reader_mod", "gmail_otp_reader.py")
 _devtools_mod = _load_sibling("devtools_inspector_mod", "devtools_inspector.py")
 _wd_mod = _load_sibling("dom_widget_driver_mod", "dom_widget_driver.py")
+_boards_mod = _load_sibling("job_board_appliers_mod", "job_board_appliers.py")
 
 # Hard guard: NEVER fill these in default autofill mode.
 # In opt-in --auto-submit mode, verified non-REVIEW_REQUIRED answers from candidate_profile.json
@@ -87,6 +88,7 @@ CONFIRMATION_TEXT_RE = re.compile(
     r"(?:your\s+)?application\s+(?:has\s+been\s+|was\s+)?(?:successfully\s+)?(?:submitted|received)|"
     r"we\s+(?:have\s+)?received\s+your\s+application|"
     r"your\s+application\s+is\s+complete|"
+    r"you\s+will\s+be\s+contacted|"
     r"application\s+confirmation\s*(?:number|code|id)?\s*[:#])",
     re.I,
 )
@@ -375,6 +377,7 @@ VERIFY_CODE_BUTTON_SELECTORS = [
 
 SUBMIT_BUTTON_SELECTORS = [
     "button[data-automation-id='bottom-navigation-next-button']:has-text('Submit')",
+    "button[data-automation-id='apply-modal-save']",
     "button[id='submit_app']",
     "button[type='submit']:has-text('Submit Application')",
     "button[type='submit']:has-text('Submit application')",
@@ -1757,6 +1760,7 @@ def _infer_ats_hint(url: str) -> str:
         ("lever", "lever.co"),
         ("ashby", "ashbyhq"),
         ("smartrecruiters", "smartrecruiters"),
+        ("bullhorn", "bullhornstaffing"),
         ("icims", "icims"),
         ("oracle", "oraclecloud"),
     ):
@@ -2117,6 +2121,32 @@ def process_application_tab(
         if rem is None:
             return otp_timeout_s
         return max(3, min(otp_timeout_s, int(rem) - 3))
+
+    # Delegate LinkedIn, Naukri, Indeed, Instahyre & Wellfound postings to dedicated job-board appliers
+    # (which handle native Easy Apply / Naukri Recruiter Chatbot AND external company career-site handoff back here!)
+    board_kind = _boards_mod.detect_job_board(orig_url)
+    if board_kind is not None:
+        return _boards_mod.apply_job_board_tab(
+            page,
+            ctx,
+            orig_url,
+            profile,
+            board=board_kind,
+            ats_handoff_fn=process_application_tab,
+            ats_resolver=resolve_verified_screening_answer,
+            scorer=_option_match_score,
+            idx=idx,
+            company=company,
+            auto_submit=auto_submit,
+            use_gmail_otp=use_gmail_otp,
+            skip_goto=skip_goto,
+            max_steps=max_steps,
+            screenshots_dir=screenshots_dir,
+            snapshots_dir=snapshots_dir,
+            otp_timeout_s=otp_timeout_s,
+            deadline=deadline,
+            code_fetcher=code_fetcher,
+        )
 
     cand = dict(profile.get("candidate", {}))
     env_userid, _ = load_career_credentials()

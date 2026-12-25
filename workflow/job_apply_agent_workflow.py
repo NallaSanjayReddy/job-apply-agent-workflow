@@ -34,7 +34,7 @@ _spec = importlib.util.spec_from_file_location("posting_guard", str(ROOT / "scri
 _guard = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_guard)
 
-source = args.get("source", "all")
+source = args.get("source", "google")
 google_backend = args.get("google_backend", "auto")
 google_query = str(args.get("google_query", "") or "")
 google_location = str(args.get("google_location", "") or "")

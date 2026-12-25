@@ -116,6 +116,7 @@
     "jobs.ashbyhq.com",
     "smartrecruiters.com",
     "jobs.smartrecruiters.com",
+    "bullhornstaffing.com",
     "icims.com",
     "bamboohr.com",
     "jobvite.com",
@@ -140,7 +141,6 @@
     "atlassian.com"
   ],
   "blocked_aggregator_domains": [
-    "indeed.com",
     "glassdoor.com",
     "glassdoor.co.in",
     "ziprecruiter.com",
