@@ -1,14 +1,14 @@
 {
   "name": "job-apply-agent-workflow",
-  "displayName": "Job Apply Agent Workflow (Google Jobs + 600+ Portals + Naukri + ATS Resume)",
-  "version": "1.1.0",
-  "description": "100% self-contained multi-agent job search and application bundle: active Google Jobs + 602-company career portal scrapers, 0-100 SDE Role Matcher, prompt-injection JD guard, DOM read-back ATS autofill with post-submit confirmation, ATS .docx resume builder, Naukri profile/apply skills, and built-in stdio MCP server.",
+  "displayName": "Job Apply Agent Workflow (Google Jobs + LinkedIn + Naukri + 602 Portals)",
+  "version": "2.0.0",
+  "description": "100% self-contained Agent-First job search and application bundle: Google Jobs + LinkedIn Jobs + Naukri.com + 602-company career portal scrapers, 0-100 SDE Role Matcher, prompt-injection JD guard, live Chrome DevTools Eyes & Hands (22 MCP tools), credential-safe job_userid/job_password login, Oracle/JPMorgan Gmail PIN gate, Autofill-with-Resume + 14-step multi-page wizards, universal 15+ DOM/React component driver, validation-driven script generator, ATS .docx resume builder, and 10 bundled skills.",
   "suggestedPrompts": [
-    "Search Google Jobs for Senior Java Backend roles in Bengaluru and score matches in dry-run mode",
+    "Fetch fresh Senior Java / Backend SDE jobs from LinkedIn, Naukri, Google Jobs, and direct portals, score them 0-100, and show top matches",
+    "Interactively apply to my top 5 HIGH-relevance jobs yourself using agentic-interactive-apply (sign in via job_userid/job_password, click Autofill with Resume, walk multi-page sections, fetch Gmail OTP/PIN, submit, visually confirm, and log)",
+    "Use dom-react-script-generator to validate the live HTML, JavaScript, React components, and all DOM widgets on this open job page, generate a script in scripts/custom/, and run it",
     "Scrape Microsoft, Google, Amazon, Atlassian, Groww, Razorpay, Stripe, and Databricks and rank top SDE roles",
-    "Interactively apply to my top 5 HIGH-relevance jobs yourself using agentic-interactive-apply (inspect DOM + screenshots, fill every field, fetch Gmail OTP, submit, and confirm)",
     "Build my ATS .docx resume from config/resume_data.json and enforce Workday's 2,000-character role limit",
-    "Create and run a project-local Playwright Chrome script in scripts/custom/ for a custom company career portal",
-    "Refresh my Naukri resume and review Recommended Jobs against config/naukri_preferences.md"
+    "Refresh my Naukri resume and apply to matching Recommended Jobs against config/naukri_preferences.md"
   ]
 }
